@@ -11,6 +11,22 @@ llama-cpp-sys-2 編譯時找不到 libclang.dll，所以程式還沒啟動就停
 bat
 winget install LLVM.LLVM
 
+---
+建立 .vsconfig 一個列出要安裝元件的檔案。 欲了解更多資訊，請參閱 建立 .vsconfig 檔案。
+
+開啟管理員指令提示字元。
+
+執行下列指令碼：
+
+Windows 命令提示字元
+winget install -e --id Microsoft.VisualStudio.Enterprise.Insiders --override "--passive --
+
+---
+此版本使用 CPack 打包，CPack 已包含在發行版中
+
+https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-windows-x86_64.msi
+---
+
 啟動瀏覽器介面：
 
 ```bash
