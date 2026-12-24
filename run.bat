@@ -16,6 +16,32 @@ if errorlevel 1 (
     exit /b 1
 )
 
+set "LLVM_BIN="
+if defined LIBCLANG_PATH (
+    if exist "%LIBCLANG_PATH%\libclang.dll" set "LLVM_BIN=%LIBCLANG_PATH%"
+    if exist "%LIBCLANG_PATH%\clang.dll" set "LLVM_BIN=%LIBCLANG_PATH%"
+)
+if not defined LLVM_BIN if exist "%ProgramFiles%\LLVM\bin\libclang.dll" set "LLVM_BIN=%ProgramFiles%\LLVM\bin"
+if not defined LLVM_BIN if exist "%ProgramFiles(x86)%\LLVM\bin\libclang.dll" set "LLVM_BIN=%ProgramFiles(x86)%\LLVM\bin"
+if not defined LLVM_BIN if exist "C:\LLVM\bin\libclang.dll" set "LLVM_BIN=C:\LLVM\bin"
+if not defined LLVM_BIN (
+    for /f "delims=" %%F in ('where libclang.dll 2^>nul') do if not defined LLVM_BIN set "LLVM_BIN=%%~dpF"
+)
+if not defined LLVM_BIN (
+    echo LLVM libclang.dll was not found. The Rust llama.cpp dependency
+    echo requires libclang.dll before the studio can be compiled.
+    echo.
+    echo Install LLVM with this command:
+    echo     winget install LLVM.LLVM
+    echo Then run run.bat again. If LLVM is installed elsewhere, set
+    echo LIBCLANG_PATH to the folder containing libclang.dll.
+    echo.
+    pause
+    exit /b 1
+)
+set "LIBCLANG_PATH=%LLVM_BIN%"
+set "PATH=%LLVM_BIN%;%PATH%"
+
 echo Starting Rust Writing Studio...
 echo Startup output is saved to:
 echo %LOG_FILE%
