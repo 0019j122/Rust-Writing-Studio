@@ -61,6 +61,7 @@ nav { display: grid; gap: 6px; }
   overflow-wrap: anywhere;
 }
 .compare-panel > strong { display: block; font-size: 13px; margin: 7px 0 12px; }
+.sidebar-hint { display: block; margin: 7px 0 10px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .staff-check-list { display: grid; gap: 4px; max-height: 190px; overflow-y: auto; margin: 8px 0; }
 .staff-check, .owner-check {
   display: flex;
@@ -132,6 +133,7 @@ pre {
   font-family: "Yu Gothic", "PingFang TC", monospace; line-height: 1.8;
   color: #3f3b35;
 }
+.generation-context { display: block; margin-top: 12px; color: var(--muted); line-height: 1.6; }
 
 .workflow-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
 .workflow-item { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; border-bottom: 1px solid var(--line); padding: 12px 4px; align-items: start; }

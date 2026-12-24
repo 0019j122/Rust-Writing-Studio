@@ -1,5 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 let staff = [];
+let workflowSteps = [];
 let currentProject = localStorage.getItem("writing-studio-project") || "main";
 
 function toast(message) {
@@ -65,7 +66,7 @@ function renderStaffComparison() {
   const selected = staff.filter((person) => selectedIds.includes(person.id));
   $("#staff-comparison").innerHTML = selected.length
     ? selected.map((person) => `<div><strong>${escapeHtml(person.name)}</strong><small>${escapeHtml(person.role)} · ${escapeHtml(person.tag || "尚未設定專長")}</small></div>`).join("")
-    : "勾選人員以比對職位與專長";
+    : "搜尋並勾選人員，快速查看職位與專長。";
 }
 
 function renderOwnerOptions(selected = []) {
@@ -96,16 +97,42 @@ async function loadAgents() {
       </details>
     </article>
   `).join("");
-  $("#quick-role").innerHTML = staff.map((person) =>
-    `<option value="${escapeHtml(person.name)}">${escapeHtml(person.name)} · ${escapeHtml(person.role)}</option>`
-  ).join("");
   renderStaffChecks();
   renderOwnerOptions();
 }
 
+function updateQuickRoles() {
+  const step = workflowSteps.find((item) => item.id === $("#quick-step").value)
+    || workflowSteps[0];
+  if (!step) {
+    $("#quick-role").innerHTML = '<option value="">請先新增流程階段</option>';
+    $("#generation-context").textContent = "新增流程階段並指派工作人員後，即可開始生成。";
+    return;
+  }
+  const owners = staff.filter((person) => step.owners.includes(person.name));
+  $("#quick-role").innerHTML = owners.length
+    ? owners.map((person) =>
+      `<option value="${escapeHtml(person.name)}">${escapeHtml(person.name)} · ${escapeHtml(person.role)}</option>`
+    ).join("")
+    : '<option value="">此階段尚未指派工作人員</option>';
+  $("#generation-context").textContent = owners.length
+    ? `本次會執行「${step.name}」，並由 ${owners.map((person) => person.name).join("、")} 的職責共同提供流程脈絡；生成稿會記入此專案流程紀錄。`
+    : `「${step.name}」尚未指派人員。請先到「寫作流程」編輯階段並指派工作人員。`;
+}
+
 async function loadWorkflow() {
-  const steps = await api("/api/workflow");
-  $("#workflow-list").innerHTML = steps.map((step, index) => `
+  workflowSteps = await api("/api/workflow");
+  const preferred = localStorage.getItem(`writing-studio-step:${currentProject}`);
+  $("#quick-step").innerHTML = workflowSteps.length
+    ? workflowSteps.map((step) =>
+      `<option value="${escapeHtml(step.id)}">${escapeHtml(step.name)}</option>`
+    ).join("")
+    : '<option value="">尚無流程階段</option>';
+  if (workflowSteps.some((step) => step.id === preferred)) {
+    $("#quick-step").value = preferred;
+  }
+  updateQuickRoles();
+  $("#workflow-list").innerHTML = workflowSteps.map((step, index) => `
     <article class="workflow-item">
       <span>${index + 1}</span>
       <div>
@@ -134,10 +161,12 @@ async function loadModels() {
   const models = await api("/api/models");
   const select = $("#model-path-full");
   const preferred = localStorage.getItem(`writing-studio-model:${currentProject}`);
+  const typedPath = localStorage.getItem(`writing-studio-model-path:${currentProject}`);
   select.innerHTML = `<option value="">選擇已上傳模型</option>` + models.map((model) =>
     `<option value="${escapeHtml(model.path)}">${escapeHtml(model.name)}</option>`
   ).join("");
   if (models.some((model) => model.path === preferred)) select.value = preferred;
+  $("#model-path").value = typedPath || select.value || "";
 }
 
 async function refreshWorkspace() {
@@ -189,6 +218,11 @@ $("#create-project").addEventListener("click", async () => {
 
 $("#staff-search").addEventListener("input", renderStaffChecks);
 
+$("#quick-step").addEventListener("change", (event) => {
+  localStorage.setItem(`writing-studio-step:${currentProject}`, event.target.value);
+  updateQuickRoles();
+});
+
 $("#upload-model").addEventListener("click", async () => {
   const file = $("#model-upload").files[0];
   if (!file) return toast("請先選擇 GGUF 檔案");
@@ -215,6 +249,16 @@ $("#upload-model").addEventListener("click", async () => {
 
 $("#model-path-full").addEventListener("change", (event) => {
   localStorage.setItem(`writing-studio-model:${currentProject}`, event.target.value);
+  if (event.target.value) {
+    $("#model-path").value = event.target.value;
+    localStorage.setItem(`writing-studio-model-path:${currentProject}`, event.target.value);
+  }
+});
+
+$("#model-path").addEventListener("change", (event) => {
+  const path = event.target.value.trim();
+  localStorage.setItem(`writing-studio-model-path:${currentProject}`, path);
+  if (path) localStorage.setItem(`writing-studio-model:${currentProject}`, path);
 });
 
 $("#init-button").addEventListener("click", async () => {
@@ -361,10 +405,15 @@ $("#workflow-list").addEventListener("click", async (event) => {
 });
 
 $("#generate-button").addEventListener("click", async () => {
-  const model = $("#model-path-full").value.trim();
+  const model = $("#model-path").value.trim() || $("#model-path-full").value.trim();
   const prompt = $("#quick-prompt").value.trim();
-  if (!model) return toast("請先在「GGUF 模型」頁設定模型路徑");
+  if (!model) return toast("請輸入 GGUF 模型路徑，或到模型頁選取已上傳模型");
   if (!prompt) return toast("請輸入生成提示");
+  const step = workflowSteps.find((item) => item.id === $("#quick-step").value);
+  if (!step) return toast("請先建立寫作流程階段");
+  if (!step.owners.includes($("#quick-role").value)) {
+    return toast("所選階段尚未指派執行角色，請到「寫作流程」設定");
+  }
   const button = $("#generate-button");
   button.disabled = true;
   $("#generation-output").textContent = "正在載入模型並生成...";
@@ -374,6 +423,7 @@ $("#generate-button").addEventListener("click", async () => {
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({
         model, role:$("#quick-role").value, prompt,
+        workflow_step_id:step.id,
         gpu_layers:Number($("#gpu-layers").value || 0),
         context:Number($("#context-size").value || 4096),
         tokens:Number($("#max-tokens").value || 512)

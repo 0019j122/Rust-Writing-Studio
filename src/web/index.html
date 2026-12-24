@@ -27,8 +27,9 @@
       <small id="project-folder" class="folder-path"></small>
     </section>
     <section class="compare-panel">
-      <p class="eyebrow">STAFF CHECK</p>
-      <strong>工作人員核對</strong>
+      <p class="eyebrow">TEAM DIRECTORY</p>
+      <strong>團隊查詢／對照</strong>
+      <small class="sidebar-hint">搜尋專長並比對人員；流程指派請到「寫作流程」設定。</small>
       <input id="staff-search" type="search" placeholder="搜尋姓名或職位">
       <div id="staff-check-list" class="staff-check-list"></div>
       <div id="staff-comparison" class="staff-comparison">勾選人員以比對職位與專長</div>
@@ -72,8 +73,15 @@
           <div class="panel-heading">
             <div><p class="eyebrow">GENERATION</p><h2>快速生成</h2></div>
           </div>
-          <label>角色
+          <label>寫作流程階段
+            <select id="quick-step"></select>
+          </label>
+          <label>本階段執行角色
             <select id="quick-role"></select>
+          </label>
+          <label>GGUF 模型路徑
+            <input id="model-path" type="text" placeholder="/完整路徑/模型.gguf">
+            <small>可直接貼上路徑，或從 GGUF 模型頁選取已上傳模型。</small>
           </label>
           <label>生成提示
             <textarea id="quick-prompt" rows="5" placeholder="請輸入場景、衝突或需要修改的段落"></textarea>
@@ -87,6 +95,7 @@
           <div><p class="eyebrow">OUTPUT</p><h2>生成結果</h2></div>
         </div>
         <pre id="generation-output">尚未生成內容。</pre>
+        <small id="generation-context" class="generation-context">生成內容會依所選階段與該階段指派人員處理。</small>
       </section>
     </section>
 

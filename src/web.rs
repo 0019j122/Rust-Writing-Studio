@@ -95,6 +95,7 @@ struct GenerateRequest {
     model: String,
     role: String,
     prompt: String,
+    workflow_step_id: String,
     #[serde(default)]
     gpu_layers: u32,
     #[serde(default = "default_context")]
@@ -1077,11 +1078,51 @@ async fn generate(
         Err(error) => return api_error(error),
     };
     let profile = match load_config(&root) {
-        Ok(config) => config
-            .agents
-            .into_iter()
-            .find(|agent| agent.name == request.role)
-            .map(|agent| {
+        Ok(config) => {
+            let Some(step) = config
+                .workflow
+                .iter()
+                .find(|step| step.id == request.workflow_step_id)
+            else {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(ApiResponse {
+                        ok: false,
+                        message: "請選擇有效的寫作流程階段".to_string(),
+                    }),
+                );
+            };
+            if !step.owners.iter().any(|owner| owner == &request.role) {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(ApiResponse {
+                        ok: false,
+                        message: "所選角色未指派在這個流程階段".to_string(),
+                    }),
+                );
+            }
+            let Some(agent) = config
+                .agents
+                .iter()
+                .find(|agent| agent.name == request.role)
+            else {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(ApiResponse {
+                        ok: false,
+                        message: "找不到所選工作人員".to_string(),
+                    }),
+                );
+            };
+            let assigned = config
+                .agents
+                .iter()
+                .filter(|agent| step.owners.contains(&agent.name))
+                .map(|agent| format!("{}（{}；專長：{}）", agent.name, agent.role, agent.tag))
+                .collect::<Vec<_>>()
+                .join("、");
+            format!(
+                "{}\n你目前正在執行寫作流程的「{}」階段。這個階段指派的工作人員為：{}。請以「{}」的專業主責完成此階段任務，參考同階段同事的專長；只輸出符合此階段用途的內容。",
                 format!(
                     "{}\n工作人員設定：姓名{}，職位{}，年齡{}，專長／標籤{}。",
                     crate::role_prompt(&agent.name),
@@ -1089,19 +1130,36 @@ async fn generate(
                     agent.role,
                     agent.age,
                     agent.tag
-                )
-            })
-            .unwrap_or_else(|| crate::role_prompt(&request.role).to_string()),
+                ),
+                step.name,
+                assigned,
+                agent.name
+            )
+        }
+        Err(error) => return api_error(error),
+    };
+    let step_name = match load_config(&root) {
+        Ok(config) => config
+            .workflow
+            .into_iter()
+            .find(|step| step.id == request.workflow_step_id)
+            .map(|step| step.name)
+            .unwrap_or_else(|| "寫作階段".to_string()),
         Err(error) => return api_error(error),
     };
     match generate_text(&request, &profile) {
-        Ok(text) => (
-            StatusCode::OK,
-            Json(ApiResponse {
-                ok: true,
-                message: text,
-            }),
-        ),
+        Ok(text) => {
+            match append_workflow_draft(&root, &step_name, &request.role, &request.prompt, &text) {
+                Ok(()) => (
+                    StatusCode::OK,
+                    Json(ApiResponse {
+                        ok: true,
+                        message: text,
+                    }),
+                ),
+                Err(error) => api_error(error),
+            }
+        }
         Err(error) => (
             StatusCode::BAD_REQUEST,
             Json(ApiResponse {
@@ -1180,4 +1238,63 @@ fn generate_text(request: &GenerateRequest, role_prompt: &str) -> io::Result<Str
         position += 1;
     }
     Ok(output)
+}
+
+fn append_workflow_draft(
+    root: &std::path::Path,
+    step_name: &str,
+    role: &str,
+    prompt: &str,
+    output: &str,
+) -> io::Result<()> {
+    let path = root.join("manuscript").join("workflow-drafts.md");
+    let parent = path
+        .parent()
+        .ok_or_else(|| io::Error::other("無法解析流程稿件路徑"))?;
+    fs::create_dir_all(parent)?;
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(io::Error::other)?
+        .as_secs();
+    use std::io::Write as _;
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)?;
+    writeln!(
+        file,
+        "\n\n---\n\n## {step_name}｜{role}｜{timestamp}\n\n**任務提示：** {prompt}\n\n{output}"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::append_workflow_draft;
+    use std::{fs, time::SystemTime};
+
+    #[test]
+    fn workflow_generations_are_appended_to_project_draft_log() {
+        let unique = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock should be after the Unix epoch")
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "rust-writing-studio-workflow-test-{}-{unique}",
+            std::process::id()
+        ));
+
+        append_workflow_draft(&root, "構思撰寫", "霧島蒼", "開場場景", "第一稿")
+            .expect("first workflow draft should be written");
+        append_workflow_draft(&root, "檢討", "月縞澪", "檢查衝突", "檢討意見")
+            .expect("review should be appended");
+
+        let log = fs::read_to_string(root.join("manuscript/workflow-drafts.md"))
+            .expect("workflow draft log should exist");
+        assert!(log.contains("構思撰寫｜霧島蒼"));
+        assert!(log.contains("第一稿"));
+        assert!(log.contains("檢討｜月縞澪"));
+        assert!(log.contains("檢討意見"));
+
+        fs::remove_dir_all(root).expect("temporary workflow test data should be removed");
+    }
 }
