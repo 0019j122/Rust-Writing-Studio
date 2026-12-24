@@ -1,2 +1,23 @@
-# Rust-Writing-Studio
-寫作、日本輕小說、小說
+# Rust Writing Studio
+
+Rust 製作的輕量小說寫作工作室，用終端建立章節、整理大綱與查看進度。
+
+## 快速開始
+
+```bash
+cargo run -- init
+cargo run -- chapter "序章：相遇"
+cargo run -- status
+```
+
+預設寫作資料放在 `manuscript/`：
+
+- `outline.md`：故事大綱與章節規劃
+- `chapters/`：章節 Markdown 檔案
+- `notes/`：角色、設定與靈感筆記
+
+## 指令
+
+- `init [資料夾]`：建立新的寫作工作室
+- `chapter "章節標題" [資料夾]`：建立章節並加入章節清單
+- `status [資料夾]`：統計章節與字數
