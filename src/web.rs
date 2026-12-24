@@ -42,6 +42,25 @@ struct ChapterRequest {
     title: String,
 }
 
+#[derive(Serialize)]
+struct ChapterSummary {
+    filename: String,
+    title: String,
+    words: usize,
+}
+
+#[derive(Serialize)]
+struct ChapterDocument {
+    filename: String,
+    title: String,
+    content: String,
+}
+
+#[derive(Deserialize)]
+struct SaveChapterRequest {
+    content: String,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct Agent {
     id: String,
@@ -97,6 +116,8 @@ struct GenerateRequest {
     prompt: String,
     workflow_step_id: String,
     #[serde(default)]
+    chapter_context: String,
+    #[serde(default)]
     gpu_layers: u32,
     #[serde(default = "default_context")]
     context: u32,
@@ -126,6 +147,11 @@ pub fn serve(address: &str) -> io::Result<()> {
             .route("/api/status", get(status))
             .route("/api/init", post(init_studio))
             .route("/api/chapter", post(create_chapter))
+            .route("/api/chapters", get(chapters))
+            .route(
+                "/api/chapters/{filename}",
+                get(get_chapter).put(save_chapter),
+            )
             .route("/api/projects", get(projects).post(create_project))
             .route(
                 "/api/models",
@@ -306,6 +332,120 @@ async fn create_chapter(
                 message: error.to_string(),
             }),
         ),
+    }
+}
+
+async fn chapters(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Vec<ChapterSummary>>, (StatusCode, Json<ApiResponse>)> {
+    let root = selected_root(&state, &headers).map_err(api_error)?;
+    let directory = root.join("manuscript").join("chapters");
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Ok(Json(Vec::new()));
+        }
+        Err(error) => return Err(api_error(error)),
+    };
+
+    let mut chapters = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(api_error)?;
+        let path = entry.path();
+        if !path.is_file()
+            || !path
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
+        {
+            continue;
+        }
+        let content = fs::read_to_string(&path).map_err(api_error)?;
+        let filename = entry.file_name().to_string_lossy().to_string();
+        let title = content
+            .lines()
+            .find(|line| !line.trim().is_empty())
+            .unwrap_or(&filename)
+            .trim_start_matches('#')
+            .trim()
+            .to_string();
+        let words = content
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .count();
+        chapters.push(ChapterSummary {
+            filename,
+            title,
+            words,
+        });
+    }
+    chapters.sort_by(|left, right| left.filename.cmp(&right.filename));
+    Ok(Json(chapters))
+}
+
+fn chapter_path(root: &std::path::Path, filename: &str) -> io::Result<PathBuf> {
+    let path = std::path::Path::new(filename);
+    if filename.contains(['/', '\\'])
+        || path.components().count() != 1
+        || path.file_name().and_then(|name| name.to_str()) != Some(filename)
+        || !path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
+    {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "章節檔名無效"));
+    }
+    let path = root.join("manuscript").join("chapters").join(path);
+    if !path.is_file() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "找不到這個章節"));
+    }
+    Ok(path)
+}
+
+async fn get_chapter(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    AxumPath(filename): AxumPath<String>,
+) -> Result<Json<ChapterDocument>, (StatusCode, Json<ApiResponse>)> {
+    let root = selected_root(&state, &headers).map_err(api_error)?;
+    let path = chapter_path(&root, &filename).map_err(api_error)?;
+    let content = fs::read_to_string(&path).map_err(api_error)?;
+    let title = content
+        .lines()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or(&filename)
+        .trim_start_matches('#')
+        .trim()
+        .to_string();
+    Ok(Json(ChapterDocument {
+        filename,
+        title,
+        content,
+    }))
+}
+
+async fn save_chapter(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    AxumPath(filename): AxumPath<String>,
+    Json(request): Json<SaveChapterRequest>,
+) -> (StatusCode, Json<ApiResponse>) {
+    let root = match selected_root(&state, &headers) {
+        Ok(root) => root,
+        Err(error) => return api_error(error),
+    };
+    let path = match chapter_path(&root, &filename) {
+        Ok(path) => path,
+        Err(error) => return api_error(error),
+    };
+    match fs::write(path, request.content) {
+        Ok(()) => (
+            StatusCode::OK,
+            Json(ApiResponse {
+                ok: true,
+                message: "章節內容已儲存".to_string(),
+            }),
+        ),
+        Err(error) => api_error(error),
     }
 }
 
@@ -1193,10 +1333,25 @@ fn generate_text(request: &GenerateRequest, role_prompt: &str) -> io::Result<Str
         .new_context(&backend, context_params)
         .map_err(|error| io::Error::other(format!("建立模型上下文失敗：{error}")))?;
 
-    let full_prompt = format!("{}\n\n使用者：{}\n助理：", role_prompt, request.prompt);
+    let chapter_context = request.chapter_context.trim();
+    let full_prompt = if chapter_context.is_empty() {
+        format!("{}\n\n使用者：{}\n助理：", role_prompt, request.prompt)
+    } else {
+        format!(
+            "{}\n\n目前正在編輯的章節內容（請保持設定與前文一致）：\n{}\n\n本次任務：{}\n助理：",
+            role_prompt, chapter_context, request.prompt
+        )
+    };
     let tokens = model.vocab().tokenize(full_prompt.as_bytes(), true, false);
     if tokens.is_empty() {
         return Err(io::Error::other("提示詞沒有產生任何模型 token"));
+    }
+    let context_limit = request.context.max(512) as usize;
+    if tokens.len().saturating_add(request.tokens as usize) > context_limit {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "章節內容與提示超過模型上下文長度；請縮短章節、增加上下文長度或減少生成 Token。",
+        ));
     }
 
     let mut batch = LlamaBatch::new(tokens.len().max(512), 1);
@@ -1269,7 +1424,7 @@ fn append_workflow_draft(
 
 #[cfg(test)]
 mod tests {
-    use super::append_workflow_draft;
+    use super::{append_workflow_draft, chapter_path};
     use std::{fs, time::SystemTime};
 
     #[test]
@@ -1296,5 +1451,28 @@ mod tests {
         assert!(log.contains("檢討意見"));
 
         fs::remove_dir_all(root).expect("temporary workflow test data should be removed");
+    }
+
+    #[test]
+    fn chapter_lookup_only_accepts_markdown_files_inside_chapter_folder() {
+        let unique = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock should be after the Unix epoch")
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "rust-writing-studio-chapter-test-{}-{unique}",
+            std::process::id()
+        ));
+        let chapters = root.join("manuscript").join("chapters");
+        fs::create_dir_all(&chapters).expect("chapter folder should be created");
+        fs::write(chapters.join("001-opening.md"), "# Opening\n")
+            .expect("chapter fixture should be written");
+
+        assert!(chapter_path(&root, "001-opening.md").is_ok());
+        assert!(chapter_path(&root, "../secret.md").is_err());
+        assert!(chapter_path(&root, "..\\secret.md").is_err());
+        assert!(chapter_path(&root, "notes.txt").is_err());
+
+        fs::remove_dir_all(root).expect("temporary chapter test data should be removed");
     }
 }

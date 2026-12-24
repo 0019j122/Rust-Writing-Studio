@@ -2,6 +2,19 @@ const $ = (selector) => document.querySelector(selector);
 let staff = [];
 let workflowSteps = [];
 let currentProject = localStorage.getItem("writing-studio-project") || "main";
+let currentChapter = "";
+let editorDirty = false;
+let generatedText = "";
+
+function resetChapterEditor() {
+  currentChapter = "";
+  editorDirty = false;
+  $("#chapter-editor").value = "";
+  $("#chapter-editor").disabled = true;
+  $("#save-chapter").disabled = true;
+  $("#editor-title").textContent = "選取一個章節";
+  $("#editor-status").textContent = "選取章節後可在此閱讀與編輯。";
+}
 
 function toast(message) {
   const element = $("#toast");
@@ -44,31 +57,6 @@ async function refreshProjects() {
     projects.find((project) => project.id === currentProject)?.folder || "";
 }
 
-function renderStaffChecks() {
-  const search = $("#staff-search").value.trim().toLocaleLowerCase();
-  const matching = staff.filter((person) =>
-    `${person.name} ${person.role} ${person.tag}`.toLocaleLowerCase().includes(search)
-  );
-  $("#staff-check-list").innerHTML = matching.map((person) => `
-    <label class="staff-check">
-      <input type="checkbox" value="${escapeHtml(person.id)}" data-staff-check>
-      <span>${escapeHtml(person.name)}<small>${escapeHtml(person.role)}</small></span>
-    </label>
-  `).join("");
-  $("#staff-check-list").querySelectorAll("[data-staff-check]").forEach((input) => {
-    input.addEventListener("change", renderStaffComparison);
-  });
-  renderStaffComparison();
-}
-
-function renderStaffComparison() {
-  const selectedIds = [...document.querySelectorAll("[data-staff-check]:checked")].map((input) => input.value);
-  const selected = staff.filter((person) => selectedIds.includes(person.id));
-  $("#staff-comparison").innerHTML = selected.length
-    ? selected.map((person) => `<div><strong>${escapeHtml(person.name)}</strong><small>${escapeHtml(person.role)} · ${escapeHtml(person.tag || "尚未設定專長")}</small></div>`).join("")
-    : "搜尋並勾選人員，快速查看職位與專長。";
-}
-
 function renderOwnerOptions(selected = []) {
   $("#step-owners").innerHTML = staff.map((person) => `
     <label class="owner-check">
@@ -97,7 +85,6 @@ async function loadAgents() {
       </details>
     </article>
   `).join("");
-  renderStaffChecks();
   renderOwnerOptions();
 }
 
@@ -169,12 +156,43 @@ async function loadModels() {
   $("#model-path").value = typedPath || select.value || "";
 }
 
+async function loadChapters() {
+  const chapters = await api("/api/chapters");
+  $("#chapter-list").innerHTML = chapters.length
+    ? chapters.map((chapter) => `
+      <button class="chapter-link ${chapter.filename === currentChapter ? "active" : ""}"
+        data-chapter="${escapeHtml(chapter.filename)}">
+        <span>${escapeHtml(chapter.title)}</span>
+        <small>${chapter.words} 字</small>
+      </button>
+    `).join("")
+    : '<small class="empty-chapters">還沒有章節</small>';
+  if (currentChapter && !chapters.some((chapter) => chapter.filename === currentChapter)) {
+    resetChapterEditor();
+  }
+}
+
+async function openChapter(filename) {
+  if (editorDirty && !confirm("目前章節有未儲存修改。捨棄修改並開啟其他章節？")) return;
+  const chapter = await api(`/api/chapters/${encodeURIComponent(filename)}`);
+  currentChapter = chapter.filename;
+  $("#editor-title").textContent = chapter.title;
+  $("#chapter-editor").value = chapter.content;
+  $("#chapter-editor").disabled = false;
+  $("#save-chapter").disabled = false;
+  $("#editor-status").textContent = "已載入章節；編輯後按「儲存修改」。生成時會參考目前編輯器中的正文。";
+  editorDirty = false;
+  $("#insert-generation").disabled = !generatedText;
+  await loadChapters();
+}
+
 async function refreshWorkspace() {
   await refreshProjects();
   await refreshStatus();
   await loadAgents();
   await loadWorkflow();
   await loadModels();
+  await loadChapters();
 }
 
 document.querySelectorAll(".nav-item").forEach((button) => {
@@ -188,7 +206,15 @@ document.querySelectorAll(".nav-item").forEach((button) => {
 });
 
 $("#project-select").addEventListener("change", async (event) => {
+  if (editorDirty && !confirm("目前章節有未儲存修改。切換專案會捨棄這些修改，仍要繼續嗎？")) {
+    event.target.value = currentProject;
+    return;
+  }
   currentProject = event.target.value;
+  resetChapterEditor();
+  generatedText = "";
+  $("#insert-generation").disabled = true;
+  $("#generation-output").textContent = "尚未生成內容。";
   localStorage.setItem("writing-studio-project", currentProject);
   try {
     await refreshWorkspace();
@@ -207,6 +233,10 @@ $("#create-project").addEventListener("click", async () => {
       body: JSON.stringify({name})
     });
     currentProject = data.project.id;
+    resetChapterEditor();
+    generatedText = "";
+    $("#insert-generation").disabled = true;
+    $("#generation-output").textContent = "尚未生成內容。";
     localStorage.setItem("writing-studio-project", currentProject);
     $("#project-name").value = "";
     await refreshWorkspace();
@@ -215,8 +245,6 @@ $("#create-project").addEventListener("click", async () => {
     toast(error.message);
   }
 });
-
-$("#staff-search").addEventListener("input", renderStaffChecks);
 
 $("#quick-step").addEventListener("change", (event) => {
   localStorage.setItem(`writing-studio-step:${currentProject}`, event.target.value);
@@ -285,11 +313,62 @@ $("#chapter-button").addEventListener("click", async () => {
     toast(data.message);
     $("#chapter-title").value = "";
     await refreshStatus();
+    await loadChapters();
+    const chapters = await api("/api/chapters");
+    if (chapters.length) await openChapter(chapters[chapters.length - 1].filename);
   } catch (error) {
     toast(error.message);
   } finally {
     button.disabled = false;
   }
+});
+
+$("#chapter-list").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-chapter]");
+  if (!button) return;
+  try {
+    await openChapter(button.dataset.chapter);
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+$("#chapter-editor").addEventListener("input", () => {
+  editorDirty = true;
+  $("#editor-status").textContent = "有尚未儲存的修改。";
+});
+
+$("#save-chapter").addEventListener("click", async () => {
+  if (!currentChapter) return;
+  const button = $("#save-chapter");
+  button.disabled = true;
+  try {
+    const result = await api(`/api/chapters/${encodeURIComponent(currentChapter)}`, {
+      method:"PUT",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({content:$("#chapter-editor").value})
+    });
+    editorDirty = false;
+    $("#editor-status").textContent = result.message;
+    await loadChapters();
+    await refreshStatus();
+    toast(result.message);
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#insert-generation").addEventListener("click", () => {
+  if (!currentChapter) return toast("請先從左側選取目標章節");
+  if (!generatedText) return toast("目前沒有可加入的生成結果");
+  const editor = $("#chapter-editor");
+  const separator = editor.value.trim() ? "\n\n" : "";
+  editor.value = `${editor.value}${separator}${generatedText}`;
+  editorDirty = true;
+  $("#editor-status").textContent = "已加入生成結果，請檢查後按「儲存修改」。";
+  editor.focus();
 });
 
 $("#add-agent").addEventListener("click", async () => {
@@ -416,6 +495,8 @@ $("#generate-button").addEventListener("click", async () => {
   }
   const button = $("#generate-button");
   button.disabled = true;
+  generatedText = "";
+  $("#insert-generation").disabled = true;
   $("#generation-output").textContent = "正在載入模型並生成...";
   try {
     const data = await api("/api/generate", {
@@ -424,12 +505,15 @@ $("#generate-button").addEventListener("click", async () => {
       body:JSON.stringify({
         model, role:$("#quick-role").value, prompt,
         workflow_step_id:step.id,
+        chapter_context:currentChapter ? $("#chapter-editor").value : "",
         gpu_layers:Number($("#gpu-layers").value || 0),
         context:Number($("#context-size").value || 4096),
         tokens:Number($("#max-tokens").value || 512)
       })
     });
     $("#generation-output").textContent = data.message;
+    generatedText = data.message;
+    $("#insert-generation").disabled = !currentChapter || !generatedText;
   } catch (error) {
     $("#generation-output").textContent = `生成失敗：${error.message}`;
   } finally {

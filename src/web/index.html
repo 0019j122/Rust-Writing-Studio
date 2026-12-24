@@ -26,13 +26,11 @@
       </label>
       <small id="project-folder" class="folder-path"></small>
     </section>
-    <section class="compare-panel">
-      <p class="eyebrow">TEAM DIRECTORY</p>
-      <strong>團隊查詢／對照</strong>
-      <small class="sidebar-hint">搜尋專長並比對人員；流程指派請到「寫作流程」設定。</small>
-      <input id="staff-search" type="search" placeholder="搜尋姓名或職位">
-      <div id="staff-check-list" class="staff-check-list"></div>
-      <div id="staff-comparison" class="staff-comparison">勾選人員以比對職位與專長</div>
+    <section class="project-chapters">
+      <p class="eyebrow">PROJECT CHAPTERS</p>
+      <strong>專案章節</strong>
+      <small class="sidebar-hint">選取章節即可查看、修改，並作為生成時的上下文。</small>
+      <div id="chapter-list" class="chapter-list"></div>
     </section>
     <nav>
       <button class="nav-item active" data-view="studio">工作室</button>
@@ -90,12 +88,22 @@
         </section>
       </div>
 
+      <section class="panel chapter-editor-panel">
+        <div class="panel-heading">
+          <div><p class="eyebrow">MANUSCRIPT</p><h2 id="editor-title">選取一個章節</h2></div>
+          <button id="save-chapter" class="secondary" disabled>儲存修改</button>
+        </div>
+        <textarea id="chapter-editor" rows="18" placeholder="從左側選取章節，或先新增章節。這裡的正文會提供給生成流程作為上下文。" disabled></textarea>
+        <small id="editor-status" class="generation-context">選取章節後可在此閱讀與編輯。</small>
+      </section>
+
       <section class="panel">
         <div class="panel-heading">
           <div><p class="eyebrow">OUTPUT</p><h2>生成結果</h2></div>
         </div>
         <pre id="generation-output">尚未生成內容。</pre>
         <small id="generation-context" class="generation-context">生成內容會依所選階段與該階段指派人員處理。</small>
+        <button id="insert-generation" class="secondary" disabled>將生成結果加入目前章節</button>
       </section>
     </section>
 
