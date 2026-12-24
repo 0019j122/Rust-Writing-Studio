@@ -21,3 +21,7 @@ cargo run -- status
 - `init [資料夾]`：建立新的寫作工作室
 - `chapter "章節標題" [資料夾]`：建立章節並加入章節清單
 - `status [資料夾]`：統計章節與字數
+- `model load "模型.gguf" [--gpu-layers 0]`：載入並驗證 GGUF 模型
+- `model generate "模型.gguf" "角色" "提示詞" [--gpu-layers 0] [--ctx 4096] [--tokens 512]`：載入模型並生成稿件片段
+- `agents [資料夾]`：建立並列出工作室角色設定
+- `workflow [資料夾]`：建立標準六階段寫作流程

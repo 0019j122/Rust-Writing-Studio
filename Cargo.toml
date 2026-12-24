@@ -6,3 +6,6 @@ edition = "2024"
 [[bin]]
 name = "studio"
 path = "src/main.rs"
+
+[dependencies]
+llama-cpp-2 = "0.1.161"
