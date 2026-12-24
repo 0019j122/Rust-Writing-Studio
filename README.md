@@ -4,6 +4,13 @@ Rust 製作的輕量小說寫作工作室，用終端建立章節、整理大綱
 
 ## 快速開始
 
+llama-cpp-sys-2 編譯時找不到 libclang.dll，所以程式還沒啟動就停止了；記錄裡同一錯誤重複出現多次。
+
+請在 Windows 命令提示字元執行：
+
+bat
+winget install LLVM.LLVM
+
 啟動瀏覽器介面：
 
 ```bash
