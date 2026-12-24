@@ -3,7 +3,12 @@
 Rust 製作的輕量小說寫作工作室，用終端建立章節、整理大綱與查看進度。
 
 ## 快速開始
+---
+開始使用 Rust，請下載安裝程序
 
+https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe
+
+---
 llama-cpp-sys-2 編譯時找不到 libclang.dll，所以程式還沒啟動就停止了；記錄裡同一錯誤重複出現多次。
 
 請在 Windows 命令提示字元執行：
