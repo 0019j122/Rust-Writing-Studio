@@ -37,6 +37,7 @@
       <button class="nav-item" data-view="workflow">寫作流程</button>
       <button class="nav-item" data-view="agents">角色名單</button>
       <button class="nav-item" data-view="model">GGUF 模型</button>
+      <button class="nav-item" data-view="storage">資料庫存放</button>
     </nav>
   </aside>
 
@@ -76,6 +77,13 @@
           </label>
           <label>本階段執行角色
             <select id="quick-role"></select>
+          </label>
+          <label>生成目的
+            <select id="generation-purpose">
+              <option value="general">一般</option>
+              <option value="r18">R18（僅限成年角色）</option>
+            </select>
+            <small id="purpose-hint">依照一般小說創作方向生成。</small>
           </label>
           <label>GGUF 模型路徑
             <input id="model-path" type="text" placeholder="/完整路徑/模型.gguf">
@@ -176,6 +184,24 @@
           <p class="note">模型需要足夠記憶體；GPU 層數可依硬體調整。</p>
         </section>
       </div>
+    </section>
+
+    <section class="view" id="view-storage">
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">PROJECT STORAGE</p>
+            <h2>資料庫存放</h2>
+          </div>
+          <button id="refresh-storage" class="secondary">重新整理</button>
+        </div>
+        <p class="storage-note">這裡列出目前專案資料夾中的實際保存檔案；章節與設定以檔案保存，模型則放在專案的 models 資料夾。</p>
+        <label>搜尋保存項目
+          <input id="storage-search" type="search" placeholder="搜尋章節、設定或模型檔名">
+        </label>
+        <p id="storage-summary" class="generation-context">載入專案保存資料…</p>
+        <div id="storage-list" class="storage-list"></div>
+      </section>
     </section>
   </main>
 

@@ -5,6 +5,32 @@ let currentProject = localStorage.getItem("writing-studio-project") || "main";
 let currentChapter = "";
 let editorDirty = false;
 let generatedText = "";
+let storageItems = [];
+
+function isAdultAge(age) {
+  const years = Number.parseInt(String(age).replace(/\D/g, ""), 10);
+  return Number.isFinite(years) && years >= 18;
+}
+
+function updatePurposeHint() {
+  const agent = staff.find((person) => person.name === $("#quick-role").value);
+  const r18Option = $('#generation-purpose option[value="r18"]');
+  const eligible = Boolean(agent && isAdultAge(agent.age));
+  r18Option.disabled = !eligible;
+  if (!eligible && $("#generation-purpose").value === "r18") {
+    $("#generation-purpose").value = "general";
+  }
+  $("#purpose-hint").textContent = eligible
+    ? "R18 僅限成年工作人員負責；涉及親密情節的角色也必須明確為成年人。"
+    : "目前執行角色未設定為成年人，只能使用一般生成目的。";
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
 
 function resetChapterEditor() {
   currentChapter = "";
@@ -102,6 +128,7 @@ function updateQuickRoles() {
       `<option value="${escapeHtml(person.name)}">${escapeHtml(person.name)} · ${escapeHtml(person.role)}</option>`
     ).join("")
     : '<option value="">此階段尚未指派工作人員</option>';
+  updatePurposeHint();
   $("#generation-context").textContent = owners.length
     ? `本次會執行「${step.name}」，並由 ${owners.map((person) => person.name).join("、")} 的職責共同提供流程脈絡；生成稿會記入此專案流程紀錄。`
     : `「${step.name}」尚未指派人員。請先到「寫作流程」編輯階段並指派工作人員。`;
@@ -186,6 +213,37 @@ async function openChapter(filename) {
   await loadChapters();
 }
 
+function renderStorage() {
+  const search = $("#storage-search").value.trim().toLocaleLowerCase();
+  const visible = storageItems.filter((item) =>
+    `${item.name} ${item.category} ${item.path} ${item.kind}`
+      .toLocaleLowerCase()
+      .includes(search)
+  );
+  const totalBytes = storageItems.reduce((sum, item) => sum + item.size, 0);
+  const modelCount = storageItems.filter((item) => item.kind === "GGUF 模型").length;
+  $("#storage-summary").textContent =
+    `共 ${storageItems.length} 個保存項目・${formatBytes(totalBytes)}；GGUF 模型 ${modelCount} 個。資料只列出目前選取的專案資料夾。`;
+  $("#storage-list").innerHTML = visible.length
+    ? visible.map((item) => `
+      <article class="storage-item">
+        <div class="storage-icon">${item.kind === "GGUF 模型" ? "AI" : item.kind === "Markdown 文件" ? "文" : "設"}</div>
+        <div class="storage-info">
+          <strong>${escapeHtml(item.name)}</strong>
+          <small>${escapeHtml(item.category)} · ${escapeHtml(item.kind)}</small>
+          <code>${escapeHtml(item.path)}</code>
+        </div>
+        <span class="storage-size">${formatBytes(item.size)}</span>
+      </article>
+    `).join("")
+    : '<p class="empty-chapters">沒有符合的保存項目。</p>';
+}
+
+async function loadStorage() {
+  storageItems = await api("/api/storage");
+  renderStorage();
+}
+
 async function refreshWorkspace() {
   await refreshProjects();
   await refreshStatus();
@@ -193,6 +251,7 @@ async function refreshWorkspace() {
   await loadWorkflow();
   await loadModels();
   await loadChapters();
+  await loadStorage();
 }
 
 document.querySelectorAll(".nav-item").forEach((button) => {
@@ -250,6 +309,20 @@ $("#quick-step").addEventListener("change", (event) => {
   localStorage.setItem(`writing-studio-step:${currentProject}`, event.target.value);
   updateQuickRoles();
 });
+
+$("#quick-role").addEventListener("change", updatePurposeHint);
+$("#generation-purpose").addEventListener("change", updatePurposeHint);
+
+$("#refresh-storage").addEventListener("click", async () => {
+  try {
+    await loadStorage();
+    toast("專案保存清單已更新");
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+$("#storage-search").addEventListener("input", renderStorage);
 
 $("#upload-model").addEventListener("click", async () => {
   const file = $("#model-upload").files[0];
@@ -493,6 +566,10 @@ $("#generate-button").addEventListener("click", async () => {
   if (!step.owners.includes($("#quick-role").value)) {
     return toast("所選階段尚未指派執行角色，請到「寫作流程」設定");
   }
+  const agent = staff.find((person) => person.name === $("#quick-role").value);
+  if ($("#generation-purpose").value === "r18" && !isAdultAge(agent?.age)) {
+    return toast("R18 僅限設定年齡 18 歲以上的工作人員執行");
+  }
   const button = $("#generate-button");
   button.disabled = true;
   generatedText = "";
@@ -506,6 +583,7 @@ $("#generate-button").addEventListener("click", async () => {
         model, role:$("#quick-role").value, prompt,
         workflow_step_id:step.id,
         chapter_context:currentChapter ? $("#chapter-editor").value : "",
+        purpose:$("#generation-purpose").value,
         gpu_layers:Number($("#gpu-layers").value || 0),
         context:Number($("#context-size").value || 4096),
         tokens:Number($("#max-tokens").value || 512)

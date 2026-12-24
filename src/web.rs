@@ -84,6 +84,15 @@ struct Project {
     folder: String,
 }
 
+#[derive(Serialize)]
+struct StorageItem {
+    name: String,
+    category: String,
+    path: String,
+    size: u64,
+    kind: String,
+}
+
 #[derive(Serialize, Deserialize)]
 struct StudioConfig {
     agents: Vec<Agent>,
@@ -117,12 +126,18 @@ struct GenerateRequest {
     workflow_step_id: String,
     #[serde(default)]
     chapter_context: String,
+    #[serde(default = "default_purpose")]
+    purpose: String,
     #[serde(default)]
     gpu_layers: u32,
     #[serde(default = "default_context")]
     context: u32,
     #[serde(default = "default_tokens")]
     tokens: u32,
+}
+
+fn default_purpose() -> String {
+    "general".to_string()
 }
 
 fn default_context() -> u32 {
@@ -145,6 +160,7 @@ pub fn serve(address: &str) -> io::Result<()> {
             .route("/styles.css", get(styles))
             .route("/app.js", get(app_js))
             .route("/api/status", get(status))
+            .route("/api/storage", get(storage))
             .route("/api/init", post(init_studio))
             .route("/api/chapter", post(create_chapter))
             .route("/api/chapters", get(chapters))
@@ -267,6 +283,84 @@ fn api_error(error: io::Error) -> (StatusCode, Json<ApiResponse>) {
             message: error.to_string(),
         }),
     )
+}
+
+async fn storage(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Vec<StorageItem>>, (StatusCode, Json<ApiResponse>)> {
+    let root = selected_root(&state, &headers).map_err(api_error)?;
+    let mut items = Vec::new();
+    let directories = [
+        ("稿件與筆記", root.join("manuscript")),
+        ("GGUF 模型", root.join("models")),
+    ];
+
+    for (category, directory) in directories {
+        collect_storage_files(&root, &directory, category, &mut items).map_err(api_error)?;
+    }
+
+    for filename in ["studio-settings.json", "project-name.txt"] {
+        let path = root.join(filename);
+        if path.is_file() {
+            let metadata = fs::metadata(&path).map_err(api_error)?;
+            items.push(StorageItem {
+                name: filename.to_string(),
+                category: "專案設定".to_string(),
+                path: filename.to_string(),
+                size: metadata.len(),
+                kind: "設定檔".to_string(),
+            });
+        }
+    }
+    items.sort_by(|left, right| {
+        left.category
+            .cmp(&right.category)
+            .then_with(|| left.path.cmp(&right.path))
+    });
+    Ok(Json(items))
+}
+
+fn collect_storage_files(
+    root: &std::path::Path,
+    directory: &std::path::Path,
+    category: &str,
+    items: &mut Vec<StorageItem>,
+) -> io::Result<()> {
+    if !directory.exists() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_storage_files(root, &path, category, items)?;
+            continue;
+        }
+        if !path.is_file() {
+            continue;
+        }
+        let metadata = fs::metadata(&path)?;
+        let relative = path
+            .strip_prefix(root)
+            .map_err(io::Error::other)?
+            .to_string_lossy()
+            .replace('\\', "/");
+        let kind = match path.extension().and_then(|extension| extension.to_str()) {
+            Some("md") => "Markdown 文件",
+            Some("gguf") => "GGUF 模型",
+            Some("json") => "JSON 設定",
+            _ => "檔案",
+        };
+        items.push(StorageItem {
+            name: entry.file_name().to_string_lossy().to_string(),
+            category: category.to_string(),
+            path: relative,
+            size: metadata.len(),
+            kind: kind.to_string(),
+        });
+    }
+    Ok(())
 }
 
 async fn init_studio(
@@ -1212,6 +1306,15 @@ async fn generate(
             }),
         );
     }
+    if request.purpose != "general" && request.purpose != "r18" {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiResponse {
+                ok: false,
+                message: "生成目的只能選擇一般或 R18".to_string(),
+            }),
+        );
+    }
 
     let root = match selected_root(&state, &headers) {
         Ok(root) => root,
@@ -1254,6 +1357,15 @@ async fn generate(
                     }),
                 );
             };
+            if request.purpose == "r18" && !is_adult_age(&agent.age) {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(ApiResponse {
+                        ok: false,
+                        message: "R18 僅可由設定年齡 18 歲以上的工作人員執行；請選成年角色或調整角色資料。".to_string(),
+                    }),
+                );
+            }
             let assigned = config
                 .agents
                 .iter()
@@ -1261,6 +1373,11 @@ async fn generate(
                 .map(|agent| format!("{}（{}；專長：{}）", agent.name, agent.role, agent.tag))
                 .collect::<Vec<_>>()
                 .join("、");
+            let purpose_instruction = if request.purpose == "r18" {
+                "\n生成目的：R18 成人向內容。僅描寫明確年滿18歲的虛構成年人，且親密互動必須出於自願。不得描寫、暗示或性化未成年人；若章節上下文包含未成年角色，讓其完全遠離性內容，相關情節改為非情色內容。"
+            } else {
+                "\n生成目的：一般小說內容；避免加入未要求的情色描寫。"
+            };
             format!(
                 "{}\n你目前正在執行寫作流程的「{}」階段。這個階段指派的工作人員為：{}。請以「{}」的專業主責完成此階段任務，參考同階段同事的專長；只輸出符合此階段用途的內容。",
                 format!(
@@ -1274,7 +1391,7 @@ async fn generate(
                 step.name,
                 assigned,
                 agent.name
-            )
+            ) + purpose_instruction
         }
         Err(error) => return api_error(error),
     };
@@ -1308,6 +1425,11 @@ async fn generate(
             }),
         ),
     }
+}
+
+fn is_adult_age(age: &str) -> bool {
+    let years: String = age.chars().filter(char::is_ascii_digit).collect();
+    years.parse::<u32>().is_ok_and(|years| years >= 18)
 }
 
 fn generate_text(request: &GenerateRequest, role_prompt: &str) -> io::Result<String> {
@@ -1424,7 +1546,7 @@ fn append_workflow_draft(
 
 #[cfg(test)]
 mod tests {
-    use super::{append_workflow_draft, chapter_path};
+    use super::{append_workflow_draft, chapter_path, is_adult_age};
     use std::{fs, time::SystemTime};
 
     #[test]
@@ -1474,5 +1596,14 @@ mod tests {
         assert!(chapter_path(&root, "notes.txt").is_err());
 
         fs::remove_dir_all(root).expect("temporary chapter test data should be removed");
+    }
+
+    #[test]
+    fn r18_age_check_requires_an_explicit_adult_age() {
+        assert!(is_adult_age("18歲"));
+        assert!(is_adult_age("35 years old"));
+        assert!(!is_adult_age("17歲"));
+        assert!(!is_adult_age("成年"));
+        assert!(!is_adult_age(""));
     }
 }

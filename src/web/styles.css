@@ -139,6 +139,21 @@ pre {
 }
 .chapter-editor-panel textarea { min-height: 300px; }
 .generation-context { display: block; margin-top: 12px; color: var(--muted); line-height: 1.6; }
+.storage-list { display: grid; gap: 8px; margin-top: 16px; }
+.storage-item {
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 12px;
+  align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 9px;
+}
+.storage-icon {
+  width: 36px; height: 36px; display: grid; place-items: center;
+  border-radius: 8px; background: #eee7d8; color: var(--red);
+  font-family: Georgia, serif; font-size: 13px; font-weight: 700;
+}
+.storage-info { min-width: 0; }
+.storage-info strong, .storage-info small, .storage-info code { display: block; }
+.storage-info small { margin-top: 4px; color: var(--muted); font-size: 11px; }
+.storage-info code { margin-top: 6px; overflow-wrap: anywhere; color: #77736d; font-size: 10px; }
+.storage-size { color: var(--muted); font-size: 12px; white-space: nowrap; }
 
 .workflow-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
 .workflow-item { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; border-bottom: 1px solid var(--line); padding: 12px 4px; align-items: start; }
@@ -192,7 +207,7 @@ pre {
 @media (max-width: 900px) {
   body { grid-template-columns: 1fr; }
   .sidebar { position: relative; height: auto; max-height: 70vh; border-right: 0; border-bottom: 1px solid var(--line); }
-  nav { grid-template-columns: repeat(4, 1fr); }
+  nav { grid-template-columns: repeat(3, 1fr); }
   main { padding: 24px 18px 50px; }
   .grid.two, .workflow-list { grid-template-columns: 1fr; }
   .agent-grid, .owner-options { grid-template-columns: repeat(2, 1fr); }
