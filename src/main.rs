@@ -11,8 +11,10 @@ use llama_cpp_2::model::LlamaModel;
 use llama_cpp_2::model::params::LlamaModelParams;
 use llama_cpp_2::sampling::LlamaSampler;
 
+mod web;
+
 fn usage() -> &'static str {
-    "用法:\n  studio init [資料夾]\n  studio chapter \"章節標題\" [資料夾]\n  studio status [資料夾]\n  studio agents [資料夾]\n  studio workflow [資料夾]\n  studio model load \"模型.gguf\" [--gpu-layers 數量]\n  studio model generate \"模型.gguf\" \"角色\" \"提示詞\" [--gpu-layers 數量] [--ctx 數量] [--tokens 數量]"
+    "用法:\n  studio web [網址]  網頁版工作室\n  studio init [資料夾]\n  studio chapter \"章節標題\" [資料夾]\n  studio status [資料夾]\n  studio agents [資料夾]\n  studio workflow [資料夾]\n  studio model load \"模型.gguf\" [--gpu-layers 數量]\n  studio model generate \"模型.gguf\" \"角色\" \"提示詞\" [--gpu-layers 數量] [--ctx 數量] [--tokens 數量]"
 }
 
 fn main() {
@@ -25,6 +27,7 @@ fn main() {
 fn run() -> io::Result<()> {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
+        Some("web") => web::serve(args.get(1).map(String::as_str).unwrap_or("127.0.0.1:3000")),
         Some("init") => init(
             args.get(1)
                 .map_or_else(|| PathBuf::from("."), PathBuf::from),
@@ -53,10 +56,11 @@ fn run() -> io::Result<()> {
                 .map_or_else(|| PathBuf::from("."), PathBuf::from),
         ),
         Some("model") => model_command(&args[1..]),
-        Some("help") | Some("--help") | Some("-h") | None => {
+        Some("help") | Some("--help") | Some("-h") => {
             println!("{}", usage());
             Ok(())
         }
+        None => web::serve("127.0.0.1:3000"),
         Some(command) => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!("未知指令「{command}」\n{}", usage()),
@@ -88,7 +92,7 @@ fn init(root: PathBuf) -> io::Result<()> {
     Ok(())
 }
 
-fn init_agents(root: PathBuf) -> io::Result<()> {
+pub(crate) fn init_agents(root: PathBuf) -> io::Result<()> {
     let agents = root.join("manuscript").join("agents");
     fs::create_dir_all(&agents)?;
 
@@ -179,7 +183,7 @@ fn init_agents(root: PathBuf) -> io::Result<()> {
     Ok(())
 }
 
-fn init_workflow(root: PathBuf) -> io::Result<()> {
+pub(crate) fn init_workflow(root: PathBuf) -> io::Result<()> {
     let workflow = root.join("manuscript").join("WORKFLOW.md");
     write_if_missing(
         &workflow,

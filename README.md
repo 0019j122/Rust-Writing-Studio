@@ -4,6 +4,18 @@ Rust 製作的輕量小說寫作工作室，用終端建立章節、整理大綱
 
 ## 快速開始
 
+啟動瀏覽器介面：
+
+```bash
+cargo run
+# 或指定網址
+cargo run -- web 127.0.0.1:3000
+```
+
+然後開啟 `http://127.0.0.1:3000`。
+
+## 傳統指令
+
 ```bash
 cargo run -- init
 cargo run -- chapter "序章：相遇"
