@@ -15,6 +15,24 @@
         <span>Writing Studio</span>
       </div>
     </div>
+    <section class="project-switcher">
+      <p class="eyebrow">PROJECT FOLDER</p>
+      <label>專案資料夾名稱
+        <input id="project-name" type="text" placeholder="例如：星海冒險">
+      </label>
+      <button id="create-project" class="primary">建立專案資料夾</button>
+      <label>切換專案
+        <select id="project-select"></select>
+      </label>
+      <small id="project-folder" class="folder-path"></small>
+    </section>
+    <section class="compare-panel">
+      <p class="eyebrow">STAFF CHECK</p>
+      <strong>工作人員核對</strong>
+      <input id="staff-search" type="search" placeholder="搜尋姓名或職位">
+      <div id="staff-check-list" class="staff-check-list"></div>
+      <div id="staff-comparison" class="staff-comparison">勾選人員以比對職位與專長</div>
+    </section>
     <nav>
       <button class="nav-item active" data-view="studio">工作室</button>
       <button class="nav-item" data-view="workflow">寫作流程</button>
@@ -54,20 +72,8 @@
           <div class="panel-heading">
             <div><p class="eyebrow">GENERATION</p><h2>快速生成</h2></div>
           </div>
-          <label>GGUF 模型路徑
-            <input id="model-path" type="text" placeholder="/home/user/models/model.gguf">
-          </label>
           <label>角色
-            <select id="quick-role">
-              <option>曉夏目</option>
-              <option>霧島蒼</option>
-              <option>月縞澪</option>
-              <option>櫻峰爽子</option>
-              <option>獨樂川月奈</option>
-              <option>陰戶 操奈子</option>
-              <option>横浦里絵</option>
-              <option>劉川莉央</option>
-            </select>
+            <select id="quick-role"></select>
           </label>
           <label>生成提示
             <textarea id="quick-prompt" rows="5" placeholder="請輸入場景、衝突或需要修改的段落"></textarea>
@@ -90,6 +96,13 @@
           <div><p class="eyebrow">PROCESS</p><h2>八階段寫作流程</h2></div>
         </div>
         <div id="workflow-list" class="workflow-list"></div>
+        <div class="editor-form">
+          <h3>新增流程階段</h3>
+          <label>階段名稱<input id="step-name" type="text" placeholder="例如：世界觀檢查"></label>
+          <p class="field-title">指派工作人員（可複選）</p>
+          <div id="step-owners" class="owner-options"></div>
+          <button id="add-step" class="primary">新增階段</button>
+        </div>
       </section>
     </section>
 
@@ -99,6 +112,16 @@
           <div><p class="eyebrow">TEAM</p><h2>工作室角色</h2></div>
         </div>
         <div id="agent-grid" class="agent-grid"></div>
+        <div class="editor-form">
+          <h3>新增工作人員</h3>
+          <div class="grid two">
+            <label>姓名<input id="agent-name" type="text" placeholder="姓名"></label>
+            <label>職位<input id="agent-role" type="text" placeholder="編輯、檢討者…"></label>
+            <label>年齡<input id="agent-age" type="text" placeholder="選填"></label>
+            <label>專長／標籤<input id="agent-tag" type="text" placeholder="例如：角色對白"></label>
+          </div>
+          <button id="add-agent" class="primary">新增工作人員</button>
+        </div>
       </section>
     </section>
 
@@ -108,8 +131,12 @@
           <div class="panel-heading">
             <div><p class="eyebrow">GGUF</p><h2>模型設定</h2></div>
           </div>
-          <label>模型路徑
-            <input id="model-path-full" type="text" placeholder="/models/your-model.gguf">
+          <label>選擇本機 GGUF 模型
+            <input id="model-upload" type="file" accept=".gguf">
+          </label>
+          <button id="upload-model" class="secondary">上傳模型到目前專案</button>
+          <label>目前使用模型
+            <select id="model-path-full"><option value="">尚未上傳模型</option></select>
           </label>
           <label>GPU 層數
             <input id="gpu-layers" type="number" value="0" min="0">
@@ -125,8 +152,8 @@
           <p class="eyebrow">HOW TO USE</p>
           <h2>載入本機 GGUF</h2>
           <ol>
-            <li>準備支援的 `.gguf` 模型檔案。</li>
-            <li>在模型設定中填入完整路徑。</li>
+            <li>按「選擇檔案」挑選電腦中的 `.gguf` 模型。</li>
+            <li>按上傳，模型會存入目前專案資料夾。</li>
             <li>回到工作室選擇角色並輸入提示。</li>
           </ol>
           <p class="note">模型需要足夠記憶體；GPU 層數可依硬體調整。</p>

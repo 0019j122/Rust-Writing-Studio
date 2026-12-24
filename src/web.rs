@@ -5,10 +5,10 @@ use std::path::PathBuf;
 
 use axum::{
     Json, Router,
-    extract::State,
+    extract::{DefaultBodyLimit, Multipart, Path as AxumPath, State},
     http::{StatusCode, header},
     response::{Html, IntoResponse, Response},
-    routing::{get, post},
+    routing::{get, post, put},
 };
 use llama_cpp_2::context::params::LlamaContextParams;
 use llama_cpp_2::llama_backend::LlamaBackend;
@@ -17,6 +17,7 @@ use llama_cpp_2::model::LlamaModel;
 use llama_cpp_2::model::params::LlamaModelParams;
 use llama_cpp_2::sampling::LlamaSampler;
 use serde::{Deserialize, Serialize};
+use tokio::io::AsyncWriteExt;
 
 #[derive(Clone)]
 struct AppState {
@@ -39,6 +40,54 @@ struct ApiResponse {
 #[derive(Deserialize)]
 struct ChapterRequest {
     title: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Agent {
+    id: String,
+    name: String,
+    role: String,
+    age: String,
+    tag: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct WorkflowStep {
+    id: String,
+    name: String,
+    owners: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct Project {
+    id: String,
+    name: String,
+    folder: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct StudioConfig {
+    agents: Vec<Agent>,
+    workflow: Vec<WorkflowStep>,
+}
+
+#[derive(Deserialize)]
+struct AgentInput {
+    name: String,
+    role: String,
+    age: String,
+    tag: String,
+}
+
+#[derive(Deserialize)]
+struct WorkflowInput {
+    name: String,
+    owners: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct ProjectInput {
+    name: String,
 }
 
 #[derive(Deserialize)]
@@ -76,8 +125,17 @@ pub fn serve(address: &str) -> io::Result<()> {
             .route("/api/status", get(status))
             .route("/api/init", post(init_studio))
             .route("/api/chapter", post(create_chapter))
-            .route("/api/agents", get(agents))
-            .route("/api/workflow", get(workflow))
+            .route("/api/projects", get(projects).post(create_project))
+            .route(
+                "/api/models",
+                get(models)
+                    .post(upload_model)
+                    .layer(DefaultBodyLimit::max(40 * 1024 * 1024 * 1024usize)),
+            )
+            .route("/api/agents", get(agents).post(create_agent))
+            .route("/api/agents/{id}", put(update_agent).delete(remove_agent))
+            .route("/api/workflow", get(workflow).post(create_step))
+            .route("/api/workflow/{id}", put(update_step).delete(remove_step))
             .route("/api/generate", post(generate))
             .with_state(state);
 
@@ -112,8 +170,37 @@ async fn app_js() -> Response {
         .into_response()
 }
 
-async fn status(State(state): State<AppState>) -> Json<StatusResponse> {
-    let chapters_dir = state.root.join("manuscript").join("chapters");
+fn selected_root(state: &AppState, headers: &axum::http::HeaderMap) -> io::Result<PathBuf> {
+    let project_id = headers
+        .get("x-project-id")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("main");
+    if project_id == "main" {
+        return Ok(state.root.clone());
+    }
+    if project_id.is_empty()
+        || !project_id.chars().all(|character| {
+            character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-'
+        })
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "無效的專案資料夾",
+        ));
+    }
+    let root = state.root.join("projects").join(project_id);
+    if !root.is_dir() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "找不到指定專案"));
+    }
+    Ok(root)
+}
+
+async fn status(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<StatusResponse>, (StatusCode, Json<ApiResponse>)> {
+    let root = selected_root(&state, &headers).map_err(api_error)?;
+    let chapters_dir = root.join("manuscript").join("chapters");
     let manuscript = chapters_dir.exists();
     let mut chapters = 0usize;
     let mut words = 0usize;
@@ -133,15 +220,37 @@ async fn status(State(state): State<AppState>) -> Json<StatusResponse> {
         }
     }
 
-    Json(StatusResponse {
+    Ok(Json(StatusResponse {
         chapters,
         words,
         manuscript,
-    })
+    }))
 }
 
-async fn init_studio(State(state): State<AppState>) -> (StatusCode, Json<ApiResponse>) {
-    match init_manuscript(&state.root) {
+fn api_error(error: io::Error) -> (StatusCode, Json<ApiResponse>) {
+    let status = match error.kind() {
+        io::ErrorKind::NotFound => StatusCode::NOT_FOUND,
+        io::ErrorKind::InvalidInput => StatusCode::BAD_REQUEST,
+        _ => StatusCode::INTERNAL_SERVER_ERROR,
+    };
+    (
+        status,
+        Json(ApiResponse {
+            ok: false,
+            message: error.to_string(),
+        }),
+    )
+}
+
+async fn init_studio(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> (StatusCode, Json<ApiResponse>) {
+    let root = match selected_root(&state, &headers) {
+        Ok(root) => root,
+        Err(error) => return api_error(error),
+    };
+    match init_manuscript(&root) {
         Ok(message) => (StatusCode::OK, Json(ApiResponse { ok: true, message })),
         Err(error) => (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -169,8 +278,13 @@ fn init_manuscript(root: &std::path::Path) -> io::Result<String> {
 
 async fn create_chapter(
     State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
     Json(request): Json<ChapterRequest>,
 ) -> (StatusCode, Json<ApiResponse>) {
+    let root = match selected_root(&state, &headers) {
+        Ok(root) => root,
+        Err(error) => return api_error(error),
+    };
     let title = request.title.trim();
     if title.is_empty() {
         return (
@@ -182,7 +296,7 @@ async fn create_chapter(
         );
     }
 
-    match create_chapter_file(&state.root, title) {
+    match create_chapter_file(&root, title) {
         Ok(message) => (StatusCode::OK, Json(ApiResponse { ok: true, message })),
         Err(error) => (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -234,33 +348,720 @@ fn slug(title: &str) -> String {
         .collect()
 }
 
-async fn agents() -> Json<serde_json::Value> {
-    Json(serde_json::json!([
-        {"name":"月縞澪","role":"閱讀與檢討","age":"35歲","tag":"企業課長"},
-        {"name":"櫻峰爽子","role":"閱讀與檢討","age":"17歲","tag":"美術部部長"},
-        {"name":"獨樂川月奈","role":"閱讀與檢討","age":"31歲","tag":"國語教師"},
-        {"name":"陰戶 操奈子","role":"閱讀與檢討","age":"35歲","tag":"文學女教師"},
-        {"name":"横浦里絵","role":"閱讀與檢討","age":"16歲","tag":"圖書委員"},
-        {"name":"劉川莉央","role":"編輯","age":"32歲","tag":"旅行作家"},
-        {"name":"霧島蒼","role":"輕小說作家","age":"28歲","tag":"設定廚"},
-        {"name":"曉夏目","role":"總撰寫","age":"—","tag":"風格化分身"}
-    ]))
+fn default_config() -> StudioConfig {
+    let people = [
+        ("月縞澪", "閱讀與檢討", "35歲", "企業課長"),
+        ("櫻峰爽子", "閱讀與檢討", "17歲", "美術部部長"),
+        ("獨樂川月奈", "閱讀與檢討", "31歲", "國語教師"),
+        ("陰戶 操奈子", "閱讀與檢討", "35歲", "文學女教師"),
+        ("横浦里絵", "閱讀與檢討", "16歲", "圖書委員"),
+        ("劉川莉央", "編輯", "32歲", "旅行作家"),
+        ("霧島蒼", "輕小說作家", "28歲", "設定廚"),
+        ("曉夏目", "總撰寫", "—", "風格化分身"),
+    ];
+    let agents: Vec<Agent> = people
+        .iter()
+        .map(|(name, role, age, tag)| Agent {
+            id: slug(name),
+            name: (*name).to_string(),
+            role: (*role).to_string(),
+            age: (*age).to_string(),
+            tag: (*tag).to_string(),
+        })
+        .collect();
+    let owners = |names: &[&str]| names.iter().map(|name| (*name).to_string()).collect();
+    let steps = [
+        (
+            "閱讀",
+            &[
+                "月縞澪",
+                "櫻峰爽子",
+                "獨樂川月奈",
+                "陰戶 操奈子",
+                "横浦里絵",
+            ][..],
+        ),
+        ("構思撰寫", &["霧島蒼"][..]),
+        (
+            "檢討",
+            &[
+                "月縞澪",
+                "櫻峰爽子",
+                "獨樂川月奈",
+                "陰戶 操奈子",
+                "横浦里絵",
+            ][..],
+        ),
+        ("修改撰寫", &["霧島蒼", "劉川莉央"][..]),
+        (
+            "檢討",
+            &[
+                "月縞澪",
+                "櫻峰爽子",
+                "獨樂川月奈",
+                "陰戶 操奈子",
+                "横浦里絵",
+            ][..],
+        ),
+        ("總撰寫", &["曉夏目"][..]),
+        (
+            "閱讀檢查",
+            &[
+                "月縞澪",
+                "櫻峰爽子",
+                "獨樂川月奈",
+                "陰戶 操奈子",
+                "横浦里絵",
+            ][..],
+        ),
+        ("定稿總撰寫", &["曉夏目"][..]),
+    ];
+    StudioConfig {
+        agents,
+        workflow: steps
+            .iter()
+            .enumerate()
+            .map(|(index, (name, owners_list))| WorkflowStep {
+                id: format!("step-{}", index + 1),
+                name: (*name).to_string(),
+                owners: owners(owners_list),
+            })
+            .collect(),
+    }
 }
 
-async fn workflow() -> Json<serde_json::Value> {
-    Json(serde_json::json!([
-        {"step":1,"name":"閱讀","owner":"全體閱讀人員"},
-        {"step":2,"name":"構思撰寫","owner":"霧島蒼"},
-        {"step":3,"name":"檢討","owner":"月縞澪・櫻峰爽子・獨樂川月奈・陰戶 操奈子・横浦里絵"},
-        {"step":4,"name":"修改撰寫","owner":"霧島蒼・劉川莉央"},
-        {"step":5,"name":"檢討","owner":"全體"},
-        {"step":6,"name":"總撰寫","owner":"曉夏目"},
-        {"step":7,"name":"閱讀檢查","owner":"全體"},
-        {"step":8,"name":"定稿總撰寫","owner":"曉夏目"}
-    ]))
+fn config_path(root: &std::path::Path) -> PathBuf {
+    root.join("studio-settings.json")
 }
 
-async fn generate(Json(request): Json<GenerateRequest>) -> (StatusCode, Json<ApiResponse>) {
+fn load_config(root: &std::path::Path) -> io::Result<StudioConfig> {
+    let path = config_path(root);
+    if !path.exists() {
+        return Ok(default_config());
+    }
+    let contents = fs::read_to_string(path)?;
+    serde_json::from_str(&contents).map_err(io::Error::other)
+}
+
+fn save_config(root: &std::path::Path, config: &StudioConfig) -> io::Result<()> {
+    fs::create_dir_all(root)?;
+    let contents = serde_json::to_string_pretty(config).map_err(io::Error::other)?;
+    fs::write(config_path(root), contents)
+}
+
+async fn agents(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Vec<Agent>>, (StatusCode, Json<ApiResponse>)> {
+    let root = selected_root(&state, &headers).map_err(api_error)?;
+    let config = load_config(&root).map_err(api_error)?;
+    Ok(Json(config.agents))
+}
+
+async fn create_agent(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Json(input): Json<AgentInput>,
+) -> (StatusCode, Json<ApiResponse>) {
+    let root = match selected_root(&state, &headers) {
+        Ok(root) => root,
+        Err(error) => return api_error(error),
+    };
+    if input.name.trim().is_empty() || input.role.trim().is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiResponse {
+                ok: false,
+                message: "姓名與職位不可空白".to_string(),
+            }),
+        );
+    }
+    let mut config = match load_config(&root) {
+        Ok(config) => config,
+        Err(error) => return api_error(error),
+    };
+    if config
+        .agents
+        .iter()
+        .any(|agent| agent.name == input.name.trim())
+    {
+        return (
+            StatusCode::CONFLICT,
+            Json(ApiResponse {
+                ok: false,
+                message: "這個姓名已存在，請改用不同姓名".to_string(),
+            }),
+        );
+    }
+    let agent = Agent {
+        id: unique_id(
+            &input.name,
+            config.agents.iter().map(|item| item.id.as_str()),
+        ),
+        name: input.name.trim().to_string(),
+        role: input.role.trim().to_string(),
+        age: input.age.trim().to_string(),
+        tag: input.tag.trim().to_string(),
+    };
+    config.agents.push(agent);
+    match save_config(&root, &config) {
+        Ok(()) => (
+            StatusCode::OK,
+            Json(ApiResponse {
+                ok: true,
+                message: "工作人員已新增".to_string(),
+            }),
+        ),
+        Err(error) => api_error(error),
+    }
+}
+
+async fn remove_agent(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> (StatusCode, Json<ApiResponse>) {
+    let root = match selected_root(&state, &headers) {
+        Ok(root) => root,
+        Err(error) => return api_error(error),
+    };
+    let mut config = match load_config(&root) {
+        Ok(config) => config,
+        Err(error) => return api_error(error),
+    };
+    let Some(removed) = config.agents.iter().find(|agent| agent.id == id).cloned() else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(ApiResponse {
+                ok: false,
+                message: "找不到工作人員".to_string(),
+            }),
+        );
+    };
+    config.agents.retain(|agent| agent.id != id);
+    for step in &mut config.workflow {
+        step.owners.retain(|owner| owner != &removed.name);
+    }
+    match save_config(&root, &config) {
+        Ok(()) => (
+            StatusCode::OK,
+            Json(ApiResponse {
+                ok: true,
+                message: "工作人員已移除".to_string(),
+            }),
+        ),
+        Err(error) => api_error(error),
+    }
+}
+
+async fn update_agent(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    AxumPath(id): AxumPath<String>,
+    Json(input): Json<AgentInput>,
+) -> (StatusCode, Json<ApiResponse>) {
+    let root = match selected_root(&state, &headers) {
+        Ok(root) => root,
+        Err(error) => return api_error(error),
+    };
+    if input.name.trim().is_empty() || input.role.trim().is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiResponse {
+                ok: false,
+                message: "姓名與職位不可空白".to_string(),
+            }),
+        );
+    }
+    let mut config = match load_config(&root) {
+        Ok(config) => config,
+        Err(error) => return api_error(error),
+    };
+    if config
+        .agents
+        .iter()
+        .any(|agent| agent.id != id && agent.name == input.name.trim())
+    {
+        return (
+            StatusCode::CONFLICT,
+            Json(ApiResponse {
+                ok: false,
+                message: "這個姓名已存在，請改用不同姓名".to_string(),
+            }),
+        );
+    }
+    let Some(agent) = config.agents.iter_mut().find(|agent| agent.id == id) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(ApiResponse {
+                ok: false,
+                message: "找不到工作人員".to_string(),
+            }),
+        );
+    };
+    let old_name = agent.name.clone();
+    agent.name = input.name.trim().to_string();
+    agent.role = input.role.trim().to_string();
+    agent.age = input.age.trim().to_string();
+    agent.tag = input.tag.trim().to_string();
+    let new_name = agent.name.clone();
+    if old_name != new_name {
+        for step in &mut config.workflow {
+            for owner in &mut step.owners {
+                if *owner == old_name {
+                    *owner = new_name.clone();
+                }
+            }
+        }
+    }
+    match save_config(&root, &config) {
+        Ok(()) => (
+            StatusCode::OK,
+            Json(ApiResponse {
+                ok: true,
+                message: "工作人員設定已更新".to_string(),
+            }),
+        ),
+        Err(error) => api_error(error),
+    }
+}
+
+async fn workflow(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Vec<WorkflowStep>>, (StatusCode, Json<ApiResponse>)> {
+    let root = selected_root(&state, &headers).map_err(api_error)?;
+    let config = load_config(&root).map_err(api_error)?;
+    Ok(Json(config.workflow))
+}
+
+async fn create_step(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Json(input): Json<WorkflowInput>,
+) -> (StatusCode, Json<ApiResponse>) {
+    let root = match selected_root(&state, &headers) {
+        Ok(root) => root,
+        Err(error) => return api_error(error),
+    };
+    if input.name.trim().is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiResponse {
+                ok: false,
+                message: "流程名稱不可空白".to_string(),
+            }),
+        );
+    }
+    let mut config = match load_config(&root) {
+        Ok(config) => config,
+        Err(error) => return api_error(error),
+    };
+    let valid_names: Vec<&str> = config
+        .agents
+        .iter()
+        .map(|agent| agent.name.as_str())
+        .collect();
+    if input
+        .owners
+        .iter()
+        .any(|owner| !valid_names.contains(&owner.as_str()))
+    {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiResponse {
+                ok: false,
+                message: "流程職位只能指派名單中的工作人員".to_string(),
+            }),
+        );
+    }
+    let id = unique_id(
+        &input.name,
+        config.workflow.iter().map(|step| step.id.as_str()),
+    );
+    config.workflow.push(WorkflowStep {
+        id,
+        name: input.name.trim().to_string(),
+        owners: input.owners,
+    });
+    match save_config(&root, &config) {
+        Ok(()) => (
+            StatusCode::OK,
+            Json(ApiResponse {
+                ok: true,
+                message: "流程階段已新增".to_string(),
+            }),
+        ),
+        Err(error) => api_error(error),
+    }
+}
+
+async fn update_step(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    AxumPath(id): AxumPath<String>,
+    Json(input): Json<WorkflowInput>,
+) -> (StatusCode, Json<ApiResponse>) {
+    let root = match selected_root(&state, &headers) {
+        Ok(root) => root,
+        Err(error) => return api_error(error),
+    };
+    if input.name.trim().is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiResponse {
+                ok: false,
+                message: "流程名稱不可空白".to_string(),
+            }),
+        );
+    }
+    let mut config = match load_config(&root) {
+        Ok(config) => config,
+        Err(error) => return api_error(error),
+    };
+    let valid_names: Vec<&str> = config
+        .agents
+        .iter()
+        .map(|agent| agent.name.as_str())
+        .collect();
+    if input
+        .owners
+        .iter()
+        .any(|owner| !valid_names.contains(&owner.as_str()))
+    {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiResponse {
+                ok: false,
+                message: "流程職位只能指派名單中的工作人員".to_string(),
+            }),
+        );
+    }
+    let Some(step) = config.workflow.iter_mut().find(|step| step.id == id) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(ApiResponse {
+                ok: false,
+                message: "找不到流程階段".to_string(),
+            }),
+        );
+    };
+    step.name = input.name.trim().to_string();
+    step.owners = input.owners;
+    match save_config(&root, &config) {
+        Ok(()) => (
+            StatusCode::OK,
+            Json(ApiResponse {
+                ok: true,
+                message: "流程階段已更新".to_string(),
+            }),
+        ),
+        Err(error) => api_error(error),
+    }
+}
+
+async fn remove_step(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> (StatusCode, Json<ApiResponse>) {
+    let root = match selected_root(&state, &headers) {
+        Ok(root) => root,
+        Err(error) => return api_error(error),
+    };
+    let mut config = match load_config(&root) {
+        Ok(config) => config,
+        Err(error) => return api_error(error),
+    };
+    let original_len = config.workflow.len();
+    config.workflow.retain(|step| step.id != id);
+    if config.workflow.len() == original_len {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(ApiResponse {
+                ok: false,
+                message: "找不到流程階段".to_string(),
+            }),
+        );
+    }
+    match save_config(&root, &config) {
+        Ok(()) => (
+            StatusCode::OK,
+            Json(ApiResponse {
+                ok: true,
+                message: "流程階段已移除".to_string(),
+            }),
+        ),
+        Err(error) => api_error(error),
+    }
+}
+
+fn unique_id<'a>(name: &str, existing: impl Iterator<Item = &'a str>) -> String {
+    let base = slug(name);
+    let existing: Vec<String> = existing.map(str::to_string).collect();
+    if !existing.contains(&base) {
+        return base;
+    }
+    let mut suffix = 2;
+    loop {
+        let candidate = format!("{base}-{suffix}");
+        if !existing.contains(&candidate) {
+            return candidate;
+        }
+        suffix += 1;
+    }
+}
+
+async fn projects(State(state): State<AppState>) -> Json<Vec<Project>> {
+    let mut projects = vec![Project {
+        id: "main".to_string(),
+        name: "目前專案".to_string(),
+        folder: state.root.display().to_string(),
+    }];
+    let directory = state.root.join("projects");
+    if let Ok(entries) = fs::read_dir(directory) {
+        for entry in entries.flatten().filter(|entry| entry.path().is_dir()) {
+            let id = entry.file_name().to_string_lossy().to_string();
+            let name = fs::read_to_string(entry.path().join("project-name.txt"))
+                .unwrap_or_else(|_| id.clone());
+            projects.push(Project {
+                id,
+                name,
+                folder: entry.path().display().to_string(),
+            });
+        }
+    }
+    Json(projects)
+}
+
+async fn create_project(
+    State(state): State<AppState>,
+    Json(input): Json<ProjectInput>,
+) -> (StatusCode, Json<serde_json::Value>) {
+    let name = input.name.trim();
+    if name.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"ok":false,"message":"請輸入專案名稱"})),
+        );
+    }
+    let projects_dir = state.root.join("projects");
+    if let Err(error) = fs::create_dir_all(&projects_dir) {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"ok":false,"message":error.to_string()})),
+        );
+    }
+    let mut id = folder_slug(name);
+    if id.is_empty() {
+        id = "project".to_string();
+    }
+    let mut candidate = id.clone();
+    let mut suffix = 2;
+    while projects_dir.join(&candidate).exists() {
+        candidate = format!("{id}-{suffix}");
+        suffix += 1;
+    }
+    let folder = projects_dir.join(&candidate);
+    let create_result = (|| -> io::Result<()> {
+        fs::create_dir_all(folder.join("manuscript").join("chapters"))?;
+        fs::create_dir_all(folder.join("manuscript").join("notes"))?;
+        fs::write(folder.join("project-name.txt"), name)?;
+        fs::write(
+            folder.join("manuscript").join("outline.md"),
+            "# 故事大綱\n\n## 核心衝突\n\n## 主角\n\n## 章節規劃\n\n",
+        )?;
+        save_config(&folder, &default_config())
+    })();
+    match create_result {
+        Ok(()) => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "ok":true,
+                "message":format!("已建立專案：{name}"),
+                "project":{"id":candidate,"name":name,"folder":folder.display().to_string()}
+            })),
+        ),
+        Err(error) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"ok":false,"message":error.to_string()})),
+        ),
+    }
+}
+
+async fn models(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, Json<ApiResponse>)> {
+    let root = selected_root(&state, &headers).map_err(api_error)?;
+    let directory = root.join("models");
+    let mut models = Vec::new();
+    if let Ok(entries) = fs::read_dir(&directory) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file()
+                && path
+                    .extension()
+                    .is_some_and(|extension| extension.eq_ignore_ascii_case("gguf"))
+            {
+                models.push(serde_json::json!({
+                    "name":entry.file_name().to_string_lossy(),
+                    "path":path.display().to_string()
+                }));
+            }
+        }
+    }
+    models.sort_by(|left, right| left["name"].as_str().cmp(&right["name"].as_str()));
+    Ok(Json(models))
+}
+
+async fn upload_model(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    mut multipart: Multipart,
+) -> (StatusCode, Json<serde_json::Value>) {
+    let root = match selected_root(&state, &headers) {
+        Ok(root) => root,
+        Err(error) => {
+            let (status, response) = api_error(error);
+            return (
+                status,
+                Json(serde_json::json!({"ok":false,"message":response.0.message})),
+            );
+        }
+    };
+    let directory = root.join("models");
+    if let Err(error) = fs::create_dir_all(&directory) {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"ok":false,"message":error.to_string()})),
+        );
+    }
+
+    let field = match multipart.next_field().await {
+        Ok(Some(field)) => field,
+        Ok(None) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({"ok":false,"message":"請選擇 GGUF 檔案"})),
+            );
+        }
+        Err(error) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({"ok":false,"message":error.to_string()})),
+            );
+        }
+    };
+    let Some(filename) = field
+        .file_name()
+        .and_then(|name| std::path::Path::new(name).file_name())
+        .and_then(|name| name.to_str())
+        .map(str::to_string)
+    else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"ok":false,"message":"無法讀取上傳檔名"})),
+        );
+    };
+    if !filename.to_ascii_lowercase().ends_with(".gguf") {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"ok":false,"message":"只接受 .gguf 模型檔案"})),
+        );
+    }
+
+    let stem = std::path::Path::new(&filename)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("model");
+    let safe_stem = folder_slug(stem);
+    let mut candidate = format!("{safe_stem}.gguf");
+    let mut suffix = 2;
+    while directory.join(&candidate).exists() {
+        candidate = format!("{safe_stem}-{suffix}.gguf");
+        suffix += 1;
+    }
+    let target = directory.join(&candidate);
+    let temporary = directory.join(format!(".{candidate}.uploading"));
+    let mut file = match tokio::fs::File::create(&temporary).await {
+        Ok(file) => file,
+        Err(error) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({"ok":false,"message":error.to_string()})),
+            );
+        }
+    };
+    let mut field = field;
+    loop {
+        match field.chunk().await {
+            Ok(Some(chunk)) => {
+                if let Err(error) = file.write_all(&chunk).await {
+                    let _ = tokio::fs::remove_file(&temporary).await;
+                    return (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(serde_json::json!({"ok":false,"message":error.to_string()})),
+                    );
+                }
+            }
+            Ok(None) => break,
+            Err(error) => {
+                let _ = tokio::fs::remove_file(&temporary).await;
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({"ok":false,"message":error.to_string()})),
+                );
+            }
+        }
+    }
+    if let Err(error) = file.flush().await {
+        let _ = tokio::fs::remove_file(&temporary).await;
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"ok":false,"message":error.to_string()})),
+        );
+    }
+    drop(file);
+    if let Err(error) = tokio::fs::rename(&temporary, &target).await {
+        let _ = tokio::fs::remove_file(&temporary).await;
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"ok":false,"message":error.to_string()})),
+        );
+    }
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({
+            "ok":true,
+            "message":format!("模型已上傳：{candidate}"),
+            "model":{"name":candidate,"path":target.display().to_string()}
+        })),
+    )
+}
+
+fn folder_slug(name: &str) -> String {
+    let mut output = String::new();
+    for character in name.chars() {
+        if character.is_ascii_alphanumeric() {
+            output.push(character.to_ascii_lowercase());
+        } else if !output.is_empty() && !output.ends_with('-') {
+            output.push('-');
+        }
+    }
+    let slug = output.trim_matches('-');
+    if slug.is_empty() {
+        "project".to_string()
+    } else {
+        slug.to_string()
+    }
+}
+
+async fn generate(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Json(request): Json<GenerateRequest>,
+) -> (StatusCode, Json<ApiResponse>) {
     if request.model.trim().is_empty() {
         return (
             StatusCode::BAD_REQUEST,
@@ -271,7 +1072,29 @@ async fn generate(Json(request): Json<GenerateRequest>) -> (StatusCode, Json<Api
         );
     }
 
-    match generate_text(&request) {
+    let root = match selected_root(&state, &headers) {
+        Ok(root) => root,
+        Err(error) => return api_error(error),
+    };
+    let profile = match load_config(&root) {
+        Ok(config) => config
+            .agents
+            .into_iter()
+            .find(|agent| agent.name == request.role)
+            .map(|agent| {
+                format!(
+                    "{}\n工作人員設定：姓名{}，職位{}，年齡{}，專長／標籤{}。",
+                    crate::role_prompt(&agent.name),
+                    agent.name,
+                    agent.role,
+                    agent.age,
+                    agent.tag
+                )
+            })
+            .unwrap_or_else(|| crate::role_prompt(&request.role).to_string()),
+        Err(error) => return api_error(error),
+    };
+    match generate_text(&request, &profile) {
         Ok(text) => (
             StatusCode::OK,
             Json(ApiResponse {
@@ -289,7 +1112,7 @@ async fn generate(Json(request): Json<GenerateRequest>) -> (StatusCode, Json<Api
     }
 }
 
-fn generate_text(request: &GenerateRequest) -> io::Result<String> {
+fn generate_text(request: &GenerateRequest, role_prompt: &str) -> io::Result<String> {
     let path = std::path::Path::new(&request.model);
     if !path.is_file() {
         return Err(io::Error::new(
@@ -312,11 +1135,7 @@ fn generate_text(request: &GenerateRequest) -> io::Result<String> {
         .new_context(&backend, context_params)
         .map_err(|error| io::Error::other(format!("建立模型上下文失敗：{error}")))?;
 
-    let full_prompt = format!(
-        "{}\n\n使用者：{}\n助理：",
-        crate::role_prompt(&request.role),
-        request.prompt
-    );
+    let full_prompt = format!("{}\n\n使用者：{}\n助理：", role_prompt, request.prompt);
     let tokens = model.vocab().tokenize(full_prompt.as_bytes(), true, false);
     if tokens.is_empty() {
         return Err(io::Error::other("提示詞沒有產生任何模型 token"));

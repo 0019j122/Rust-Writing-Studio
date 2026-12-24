@@ -25,6 +25,7 @@ body {
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
   padding: 28px 18px;
   border-right: 1px solid var(--line);
   background: #ebe6da;
@@ -41,6 +42,43 @@ body {
 .brand span { color: var(--muted); font-size: 11px; margin-top: 3px; }
 
 nav { display: grid; gap: 6px; }
+.project-switcher, .compare-panel {
+  border-top: 1px solid var(--line);
+  padding: 18px 0;
+  margin-bottom: 4px;
+}
+.project-switcher label { font-size: 12px; margin: 12px 0; }
+.project-switcher input, .project-switcher select, .compare-panel input {
+  padding: 9px;
+  font-size: 12px;
+}
+.project-switcher .primary { width: 100%; padding: 9px; font-size: 12px; }
+.folder-path {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.compare-panel > strong { display: block; font-size: 13px; margin: 7px 0 12px; }
+.staff-check-list { display: grid; gap: 4px; max-height: 190px; overflow-y: auto; margin: 8px 0; }
+.staff-check, .owner-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 6px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.staff-check:hover, .owner-check:hover { background: rgba(255,255,255,.55); }
+.staff-check input, .owner-check input { width: auto; margin: 3px 0 0; accent-color: var(--red); }
+.staff-check small, .owner-check small { display: block; color: var(--muted); margin-top: 2px; }
+.staff-comparison { font-size: 11px; color: var(--muted); line-height: 1.5; }
+.staff-comparison div { border-top: 1px solid var(--line); padding: 6px 0; }
+.staff-comparison strong, .staff-comparison small { display: block; }
+.staff-comparison strong { color: var(--ink); }
+.staff-comparison small { margin-top: 3px; }
 .nav-item {
   border: 0; border-radius: 8px; background: transparent;
   text-align: left; padding: 12px 14px; color: #59554f;
@@ -96,16 +134,21 @@ pre {
 }
 
 .workflow-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
-.workflow-item { display: grid; grid-template-columns: 38px 1fr; gap: 10px; border-bottom: 1px solid var(--line); padding: 12px 4px; }
+.workflow-item { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; border-bottom: 1px solid var(--line); padding: 12px 4px; align-items: start; }
 .workflow-item span {
   width: 30px; height: 30px; border: 1px solid var(--gold); border-radius: 50%;
   display: grid; place-items: center; color: var(--red); font-size: 12px;
 }
 .workflow-item strong, .workflow-item small { display: block; }
 .workflow-item small { color: var(--muted); margin-top: 5px; }
+.step-edit { margin-top: 8px; }
+.step-edit summary { color: var(--red); cursor: pointer; font-size: 11px; }
+.step-edit > input { margin: 8px 0; padding: 8px; font-size: 12px; }
+.step-owner-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin-bottom: 8px; }
+.step-edit .secondary { padding: 7px 10px; font-size: 11px; }
 
 .agent-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
-.agent-card { border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-height: 145px; }
+.agent-card { position: relative; border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-height: 145px; }
 .agent-card .avatar {
   width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
   background: #eee7d8; color: var(--red); margin-bottom: 18px;
@@ -113,6 +156,20 @@ pre {
 .agent-card strong { display: block; }
 .agent-card small { color: var(--muted); display: block; margin-top: 5px; }
 .agent-card .tag { display: inline-block; margin-top: 12px; color: var(--red); font-size: 12px; }
+.remove-button {
+  border: 1px solid #e6d3ce; border-radius: 6px; background: transparent;
+  color: var(--red); cursor: pointer; font-size: 11px; padding: 5px 8px;
+}
+.agent-card .remove-button { position: absolute; top: 12px; right: 12px; }
+.remove-button:hover { background: #faeeeb; }
+.agent-edit { margin-top: 12px; }
+.agent-edit summary { color: var(--red); cursor: pointer; font-size: 11px; }
+.agent-edit input { margin-top: 7px; padding: 8px; font-size: 12px; }
+.agent-edit .secondary { width: 100%; padding: 8px; margin-top: 7px; font-size: 11px; }
+.editor-form { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 18px; }
+.editor-form h3 { margin: 0 0 16px; font-family: Georgia, serif; }
+.field-title { color: #605d57; font-size: 13px; margin: 0 0 8px; }
+.owner-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 0 16px; }
 .model-guide { background: #26241f; color: #f7f2e7; }
 .model-guide .eyebrow { color: #d4b77d; }
 .model-guide ol { line-height: 2; padding-left: 20px; }
@@ -127,9 +184,9 @@ pre {
 
 @media (max-width: 900px) {
   body { grid-template-columns: 1fr; }
-  .sidebar { position: relative; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .sidebar { position: relative; height: auto; max-height: 70vh; border-right: 0; border-bottom: 1px solid var(--line); }
   nav { grid-template-columns: repeat(4, 1fr); }
   main { padding: 24px 18px 50px; }
   .grid.two, .workflow-list { grid-template-columns: 1fr; }
-  .agent-grid { grid-template-columns: repeat(2, 1fr); }
+  .agent-grid, .owner-options { grid-template-columns: repeat(2, 1fr); }
 }

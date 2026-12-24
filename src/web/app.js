@@ -1,15 +1,25 @@
 const $ = (selector) => document.querySelector(selector);
+let staff = [];
+let currentProject = localStorage.getItem("writing-studio-project") || "main";
 
 function toast(message) {
   const element = $("#toast");
   element.textContent = message;
   element.classList.add("show");
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => element.classList.remove("show"), 2600);
+  toast.timer = setTimeout(() => element.classList.remove("show"), 2800);
 }
 
-async function api(path, options) {
-  const response = await fetch(path, options);
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+}
+
+async function api(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  headers.set("X-Project-Id", currentProject);
+  const response = await fetch(path, {...options, headers});
   const data = await response.json();
   if (!response.ok) throw new Error(data.message || "請求失敗");
   return data;
@@ -22,26 +32,120 @@ async function refreshStatus() {
   $("#project-state").textContent = data.manuscript ? "已初始化" : "未初始化";
 }
 
+async function refreshProjects() {
+  const projects = await api("/api/projects");
+  $("#project-select").innerHTML = projects.map((project) =>
+    `<option value="${escapeHtml(project.id)}">${escapeHtml(project.name)}</option>`
+  ).join("");
+  if (!projects.some((project) => project.id === currentProject)) currentProject = "main";
+  $("#project-select").value = currentProject;
+  $("#project-folder").textContent =
+    projects.find((project) => project.id === currentProject)?.folder || "";
+}
+
+function renderStaffChecks() {
+  const search = $("#staff-search").value.trim().toLocaleLowerCase();
+  const matching = staff.filter((person) =>
+    `${person.name} ${person.role} ${person.tag}`.toLocaleLowerCase().includes(search)
+  );
+  $("#staff-check-list").innerHTML = matching.map((person) => `
+    <label class="staff-check">
+      <input type="checkbox" value="${escapeHtml(person.id)}" data-staff-check>
+      <span>${escapeHtml(person.name)}<small>${escapeHtml(person.role)}</small></span>
+    </label>
+  `).join("");
+  $("#staff-check-list").querySelectorAll("[data-staff-check]").forEach((input) => {
+    input.addEventListener("change", renderStaffComparison);
+  });
+  renderStaffComparison();
+}
+
+function renderStaffComparison() {
+  const selectedIds = [...document.querySelectorAll("[data-staff-check]:checked")].map((input) => input.value);
+  const selected = staff.filter((person) => selectedIds.includes(person.id));
+  $("#staff-comparison").innerHTML = selected.length
+    ? selected.map((person) => `<div><strong>${escapeHtml(person.name)}</strong><small>${escapeHtml(person.role)} · ${escapeHtml(person.tag || "尚未設定專長")}</small></div>`).join("")
+    : "勾選人員以比對職位與專長";
+}
+
+function renderOwnerOptions(selected = []) {
+  $("#step-owners").innerHTML = staff.map((person) => `
+    <label class="owner-check">
+      <input type="checkbox" value="${escapeHtml(person.name)}" ${selected.includes(person.name) ? "checked" : ""}>
+      <span>${escapeHtml(person.name)}<small>${escapeHtml(person.role)}</small></span>
+    </label>
+  `).join("");
+}
+
 async function loadAgents() {
-  const agents = await api("/api/agents");
-  $("#agent-grid").innerHTML = agents.map((agent) => `
+  staff = await api("/api/agents");
+  $("#agent-grid").innerHTML = staff.map((person) => `
     <article class="agent-card">
-      <div class="avatar">${agent.name[0]}</div>
-      <strong>${agent.name}</strong>
-      <small>${agent.age}・${agent.role}</small>
-      <span class="tag">${agent.tag}</span>
+      <button class="remove-button" data-remove-agent="${escapeHtml(person.id)}" aria-label="移除 ${escapeHtml(person.name)}">移除</button>
+      <div class="avatar">${escapeHtml([...person.name][0] || "?")}</div>
+      <strong>${escapeHtml(person.name)}</strong>
+      <small>${escapeHtml(person.age)}・${escapeHtml(person.role)}</small>
+      <span class="tag">${escapeHtml(person.tag || "尚未設定專長")}</span>
+      <details class="agent-edit">
+        <summary>編輯資料</summary>
+        <input data-agent-name="${escapeHtml(person.id)}" value="${escapeHtml(person.name)}" aria-label="姓名">
+        <input data-agent-role="${escapeHtml(person.id)}" value="${escapeHtml(person.role)}" aria-label="職位">
+        <input data-agent-age="${escapeHtml(person.id)}" value="${escapeHtml(person.age)}" aria-label="年齡">
+        <input data-agent-tag="${escapeHtml(person.id)}" value="${escapeHtml(person.tag)}" aria-label="專長">
+        <button class="secondary save-agent" data-save-agent="${escapeHtml(person.id)}">儲存設定</button>
+      </details>
     </article>
   `).join("");
+  $("#quick-role").innerHTML = staff.map((person) =>
+    `<option value="${escapeHtml(person.name)}">${escapeHtml(person.name)} · ${escapeHtml(person.role)}</option>`
+  ).join("");
+  renderStaffChecks();
+  renderOwnerOptions();
 }
 
 async function loadWorkflow() {
   const steps = await api("/api/workflow");
-  $("#workflow-list").innerHTML = steps.map((step) => `
+  $("#workflow-list").innerHTML = steps.map((step, index) => `
     <article class="workflow-item">
-      <span>${step.step}</span>
-      <div><strong>${step.name}</strong><small>${step.owner}</small></div>
+      <span>${index + 1}</span>
+      <div>
+        <strong>${escapeHtml(step.name)}</strong>
+        <small>${step.owners.map(escapeHtml).join("、") || "尚未指派工作人員"}</small>
+        <details class="step-edit">
+          <summary>調整階段／指派</summary>
+          <input data-step-name="${escapeHtml(step.id)}" value="${escapeHtml(step.name)}" aria-label="階段名稱">
+          <div class="step-owner-options">
+            ${staff.map((person) => `
+              <label class="owner-check">
+                <input type="checkbox" data-step-owner="${escapeHtml(step.id)}" value="${escapeHtml(person.name)}" ${step.owners.includes(person.name) ? "checked" : ""}>
+                <span>${escapeHtml(person.name)}<small>${escapeHtml(person.role)}</small></span>
+              </label>
+            `).join("")}
+          </div>
+          <button class="secondary save-step" data-save-step="${escapeHtml(step.id)}">儲存變更</button>
+        </details>
+      </div>
+      <button class="remove-button" data-remove-step="${escapeHtml(step.id)}" aria-label="移除 ${escapeHtml(step.name)}">移除</button>
     </article>
   `).join("");
+}
+
+async function loadModels() {
+  const models = await api("/api/models");
+  const select = $("#model-path-full");
+  const preferred = localStorage.getItem(`writing-studio-model:${currentProject}`);
+  select.innerHTML = `<option value="">選擇已上傳模型</option>` + models.map((model) =>
+    `<option value="${escapeHtml(model.path)}">${escapeHtml(model.name)}</option>`
+  ).join("");
+  if (models.some((model) => model.path === preferred)) select.value = preferred;
+}
+
+async function refreshWorkspace() {
+  await refreshProjects();
+  await refreshStatus();
+  await loadAgents();
+  await loadWorkflow();
+  await loadModels();
 }
 
 document.querySelectorAll(".nav-item").forEach((button) => {
@@ -49,17 +153,75 @@ document.querySelectorAll(".nav-item").forEach((button) => {
     document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
     button.classList.add("active");
     document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
-    const view = $(`#view-${button.dataset.view}`);
-    view.classList.add("active");
+    $(`#view-${button.dataset.view}`).classList.add("active");
     $("#page-title").textContent = button.textContent;
   });
 });
 
+$("#project-select").addEventListener("change", async (event) => {
+  currentProject = event.target.value;
+  localStorage.setItem("writing-studio-project", currentProject);
+  try {
+    await refreshWorkspace();
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+$("#create-project").addEventListener("click", async () => {
+  const name = $("#project-name").value.trim();
+  if (!name) return toast("請輸入專案資料夾名稱");
+  try {
+    const data = await api("/api/projects", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({name})
+    });
+    currentProject = data.project.id;
+    localStorage.setItem("writing-studio-project", currentProject);
+    $("#project-name").value = "";
+    await refreshWorkspace();
+    toast(data.message);
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+$("#staff-search").addEventListener("input", renderStaffChecks);
+
+$("#upload-model").addEventListener("click", async () => {
+  const file = $("#model-upload").files[0];
+  if (!file) return toast("請先選擇 GGUF 檔案");
+  if (!file.name.toLowerCase().endsWith(".gguf")) return toast("只接受 .gguf 模型檔案");
+  const button = $("#upload-model");
+  button.disabled = true;
+  button.textContent = "正在上傳大型模型…";
+  const form = new FormData();
+  form.append("model", file);
+  try {
+    const data = await api("/api/models", {method:"POST", body:form});
+    await loadModels();
+    $("#model-path-full").value = data.model.path;
+    localStorage.setItem(`writing-studio-model:${currentProject}`, data.model.path);
+    $("#model-upload").value = "";
+    toast(data.message);
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "上傳模型到目前專案";
+  }
+});
+
+$("#model-path-full").addEventListener("change", (event) => {
+  localStorage.setItem(`writing-studio-model:${currentProject}`, event.target.value);
+});
+
 $("#init-button").addEventListener("click", async () => {
   try {
-    const data = await api("/api/init", { method: "POST" });
+    const data = await api("/api/init", {method:"POST"});
     toast(data.message);
-    await refreshStatus();
+    await refreshWorkspace();
   } catch (error) {
     toast(error.message);
   }
@@ -72,9 +234,9 @@ $("#chapter-button").addEventListener("click", async () => {
   button.disabled = true;
   try {
     const data = await api("/api/chapter", {
-      method: "POST",
-      headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({title})
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({title})
     });
     toast(data.message);
     $("#chapter-title").value = "";
@@ -86,26 +248,135 @@ $("#chapter-button").addEventListener("click", async () => {
   }
 });
 
-$("#generate-button").addEventListener("click", async () => {
-  const model = $("#model-path").value.trim() || $("#model-path-full").value.trim();
-  const prompt = $("#quick-prompt").value.trim();
-  if (!model) return toast("請填入 GGUF 模型路徑");
-  if (!prompt) return toast("請輸入生成提示");
+$("#add-agent").addEventListener("click", async () => {
+  const input = {
+    name:$("#agent-name").value.trim(),
+    role:$("#agent-role").value.trim(),
+    age:$("#agent-age").value.trim(),
+    tag:$("#agent-tag").value.trim()
+  };
+  if (!input.name || !input.role) return toast("姓名與職位為必填欄位");
+  try {
+    const data = await api("/api/agents", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(input)
+    });
+    ["#agent-name", "#agent-role", "#agent-age", "#agent-tag"].forEach((selector) => $(selector).value = "");
+    await loadAgents();
+    await loadWorkflow();
+    toast(data.message);
+  } catch (error) {
+    toast(error.message);
+  }
+});
 
+$("#agent-grid").addEventListener("click", async (event) => {
+  const saveButton = event.target.closest("[data-save-agent]");
+  if (saveButton) {
+    const id = saveButton.dataset.saveAgent;
+    const input = {
+      name:$(`[data-agent-name="${CSS.escape(id)}"]`).value.trim(),
+      role:$(`[data-agent-role="${CSS.escape(id)}"]`).value.trim(),
+      age:$(`[data-agent-age="${CSS.escape(id)}"]`).value.trim(),
+      tag:$(`[data-agent-tag="${CSS.escape(id)}"]`).value.trim()
+    };
+    if (!input.name || !input.role) return toast("姓名與職位不可空白");
+    try {
+      const data = await api(`/api/agents/${encodeURIComponent(id)}`, {
+        method:"PUT",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(input)
+      });
+      await loadAgents();
+      await loadWorkflow();
+      toast(data.message);
+    } catch (error) {
+      toast(error.message);
+    }
+    return;
+  }
+  const button = event.target.closest("[data-remove-agent]");
+  if (!button) return;
+  if (!confirm("確定移除此工作人員？流程中的指派也會一併清除。")) return;
+  try {
+    const data = await api(`/api/agents/${encodeURIComponent(button.dataset.removeAgent)}`, {method:"DELETE"});
+    await loadAgents();
+    await loadWorkflow();
+    toast(data.message);
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+$("#add-step").addEventListener("click", async () => {
+  const name = $("#step-name").value.trim();
+  const owners = [...$("#step-owners").querySelectorAll("input:checked")].map((input) => input.value);
+  if (!name) return toast("請輸入流程階段名稱");
+  try {
+    const data = await api("/api/workflow", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name, owners})
+    });
+    $("#step-name").value = "";
+    renderOwnerOptions();
+    await loadWorkflow();
+    toast(data.message);
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+$("#workflow-list").addEventListener("click", async (event) => {
+  const saveButton = event.target.closest("[data-save-step]");
+  if (saveButton) {
+    const id = saveButton.dataset.saveStep;
+    const name = $(`[data-step-name="${CSS.escape(id)}"]`).value.trim();
+    const owners = [...document.querySelectorAll(`[data-step-owner="${CSS.escape(id)}"]:checked`)].map((input) => input.value);
+    if (!name) return toast("流程階段名稱不可空白");
+    try {
+      const data = await api(`/api/workflow/${encodeURIComponent(id)}`, {
+        method:"PUT",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name, owners})
+      });
+      await loadWorkflow();
+      toast(data.message);
+    } catch (error) {
+      toast(error.message);
+    }
+    return;
+  }
+  const button = event.target.closest("[data-remove-step]");
+  if (!button) return;
+  if (!confirm("確定移除此流程階段？")) return;
+  try {
+    const data = await api(`/api/workflow/${encodeURIComponent(button.dataset.removeStep)}`, {method:"DELETE"});
+    await loadWorkflow();
+    toast(data.message);
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+$("#generate-button").addEventListener("click", async () => {
+  const model = $("#model-path-full").value.trim();
+  const prompt = $("#quick-prompt").value.trim();
+  if (!model) return toast("請先在「GGUF 模型」頁設定模型路徑");
+  if (!prompt) return toast("請輸入生成提示");
   const button = $("#generate-button");
   button.disabled = true;
   $("#generation-output").textContent = "正在載入模型並生成...";
   try {
     const data = await api("/api/generate", {
-      method: "POST",
-      headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({
-        model,
-        role: $("#quick-role").value,
-        prompt,
-        gpu_layers: Number($("#gpu-layers").value || 0),
-        context: Number($("#context-size").value || 4096),
-        tokens: Number($("#max-tokens").value || 512)
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        model, role:$("#quick-role").value, prompt,
+        gpu_layers:Number($("#gpu-layers").value || 0),
+        context:Number($("#context-size").value || 4096),
+        tokens:Number($("#max-tokens").value || 512)
       })
     });
     $("#generation-output").textContent = data.message;
@@ -116,6 +387,4 @@ $("#generate-button").addEventListener("click", async () => {
   }
 });
 
-refreshStatus();
-loadAgents();
-loadWorkflow();
+refreshWorkspace().catch((error) => toast(error.message));
