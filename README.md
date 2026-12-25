@@ -1,72 +1,41 @@
-# Rust Writing Studio
+# 紙鳶 Studio — Rust Writing Studio
 
-Rust 製作的輕量小說寫作工作室，用終端建立章節、整理大綱與查看進度。
+以 Rust、Axum 打造的本機輕小說工作室網頁。提供章節編輯、閱讀與編輯流程、GGUF 本機生成、Obsidian Markdown 互通，以及可自訂的 Markdown Skills。
 
-## 快速開始
----
-開始使用 Rust，請下載安裝程序
+## 啟動
 
-https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe
-
----
-llama-cpp-sys-2 編譯時找不到 libclang.dll，所以程式還沒啟動就停止了；記錄裡同一錯誤重複出現多次。
-
-請在 Windows 命令提示字元執行：
-
-bat
-winget install LLVM.LLVM
-
----
-建立 .vsconfig 一個列出要安裝元件的檔案。 欲了解更多資訊，請參閱 建立 .vsconfig 檔案。
-
-開啟管理員指令提示字元。
-
-執行下列指令碼：
-
-Windows 命令提示字元
-winget install -e --id Microsoft.VisualStudio.Enterprise.Insiders --override "--passive --
-
----
-此版本使用 CPack 打包，CPack 已包含在發行版中
-
-https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-windows-x86_64.msi
-
----
-
-啟動瀏覽器介面：
+需要 Rust stable 與 Cargo：
 
 ```bash
-cargo run
-# 或指定網址
 cargo run -- web 127.0.0.1:3000
 ```
 
-然後開啟 `http://127.0.0.1:3000`。
+瀏覽 `http://127.0.0.1:3000`。Windows 可執行 `run-server.bat`。預設工作室資料儲存在 `studio-data/`，可用 `STUDIO_DATA_DIR` 環境變數指定其他目錄。
 
-Windows 使用者可雙擊 `run.bat`。首次啟動會編譯程式，可能需要幾分鐘；啟動器會先檢查 Rust Cargo 與 LLVM `libclang.dll`，等待網站就緒，若失敗則停留並顯示錯誤。若尚未安裝 LLVM，可在命令提示字元執行 `winget install LLVM.LLVM`，再重新啟動。詳細啟動記錄會寫入 `logs/studio-startup.log`。Windows 建置需要 Rust、Visual Studio C++ Build Tools、CMake 與 LLVM/Clang。
+## 工作室功能
 
-網頁版可從左側建立及切換專案資料夾、瀏覽各章節；選取章節即可查看與修改，生成時會將目前正文帶入上下文，生成結果也能加入章節。快速生成支援一般與 R18 目的；R18 僅允許成年工作人員執行，並限制親密情節角色為明確成年人。左側「資料庫存放」列出目前專案實際保存的章節、流程稿、設定和 GGUF 模型檔案及其大小（資料目前以專案檔案保存）。角色名單和流程階段都能新增、編輯指派或移除。快速生成會要求選擇流程階段與該階段負責人，結果追加至 `manuscript/workflow-drafts.md`。主工作室支援直接輸入 GGUF 模型路徑，也可在「GGUF 模型」頁上傳模型至目前專案。
+- **章節寫作**：建立、修改及保存 Markdown 章節；稿件存於 `studio-data/chapters/`。
+- **工作室編制**：閱讀檢討組、編輯部及總撰寫分工。
+- **閱讀與檢討**：第一輪閱讀檢查、第二輪意見彙整、定稿檢查；需載入 GGUF 模型。
+- **GGUF 生成**：指定既有 `.gguf` 檔案路徑，或上傳至 `studio-data/models/`。需另外安裝 `llama.cpp`，並確保 `llama-cli` 可從系統 `PATH` 執行。生成使用本機 `llama-cli`，不呼叫雲端模型 API。
+- **Obsidian**：設定 Vault 資料夾後，可瀏覽並匯入 Markdown 筆記，或將稿件匯出至 Vault 的 `Rust Writing Studio/` 資料夾。
+- **Skills**：使用內建章節生成、長篇大綱、對話、審稿和校對流程；也可新增 Markdown Skill，內容存於 `studio-data/skills/`。
 
-## 傳統指令
+任何浪漫或親密情節的角色必須明確成年且彼此合意；不支援未成年人性化內容、強迫或剝削。生成提示使用通用輕小說技巧，不仿寫特定在世作家的獨特文風。
 
-```bash
-cargo run -- init
-cargo run -- chapter "序章：相遇"
-cargo run -- status
-```
+## 資料與注意事項
 
-預設寫作資料放在 `manuscript/`：
+- 模型路徑、Obsidian Vault 路徑設定存於 `studio-data/settings.json`。
+- 模型上傳上限為 20 GB；本機指定模型路徑可避免複製大型檔案。
+- 預設只監聽 `127.0.0.1`。不要在未加入身分驗證與傳輸保護時，將服務公開到不受信任的網路。
+- 傳統命令列小說專案指令尚未在目前版本重建；目前提供的是網頁工作室。
 
-- `outline.md`：故事大綱與章節規劃
-- `chapters/`：章節 Markdown 檔案
-- `notes/`：角色、設定與靈感筆記
+## API
 
-## 指令
-
-- `init [資料夾]`：建立新的寫作工作室
-- `chapter "章節標題" [資料夾]`：建立章節並加入章節清單
-- `status [資料夾]`：統計章節與字數
-- `model load "模型.gguf" [--gpu-layers 0]`：載入並驗證 GGUF 模型
-- `model generate "模型.gguf" "角色" "提示詞" [--gpu-layers 0] [--ctx 4096] [--tokens 512]`：載入模型並生成稿件片段
-- `agents [資料夾]`：建立並列出工作室角色設定
-- `workflow [資料夾]`：建立標準六階段寫作流程
+- `GET /api/health`：服務狀態
+- `GET /api/workspace`：工作室章節、成員與設定
+- `POST /api/chapter`、`PUT /api/chapter/{id}`：建立與保存章節
+- `POST /api/model/select`、`POST /api/model/upload`：設定或上傳 GGUF
+- `POST /api/generate`：本機模型生成
+- `POST /api/vault`、`GET /api/vault/notes`、`POST /api/vault/import`、`POST /api/vault/export`：Obsidian 互通
+- `GET /api/skills`、`POST /api/skills`：列出與新增 Skills
