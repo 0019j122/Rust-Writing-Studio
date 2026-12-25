@@ -130,7 +130,10 @@ async fn main() {
         .route("/api/health", get(|| async { Json(json!({"ok": true})) }))
         .route("/api/workspace", get(workspace))
         .route("/api/chapter", post(create_chapter))
-        .route("/api/chapter/{id}", put(save_chapter).delete(delete_chapter))
+        .route(
+            "/api/chapter/{id}",
+            put(save_chapter).delete(delete_chapter),
+        )
         .route(
             "/api/model/upload",
             post(upload_model).layer(DefaultBodyLimit::disable()),
@@ -426,7 +429,11 @@ async fn update_runtime_settings(
     let mut settings = state.settings.lock().map_err(ApiError::internal)?.clone();
     if let Some(path) = request.llama_cli_path {
         let trimmed = path.trim().to_owned();
-        settings.llama_cli_path = if trimmed.is_empty() { None } else { Some(trimmed) };
+        settings.llama_cli_path = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed)
+        };
     }
     if let Some(layers) = request.gpu_layers {
         settings.gpu_layers = Some(layers.clamp(0, 999));
@@ -455,7 +462,7 @@ async fn generate(
     })?;
     let skill_id = request.skill.as_deref().unwrap_or("chapter");
     let skill = match skill_id {
-        "chapter" | "outline" | "dialogue" | "review" | "proofread" => {
+        "chapter" | "outline" | "dialogue" | "review" | "revision" | "proofread" => {
             skill_instruction(skill_id).to_owned()
         }
         custom_id
@@ -500,8 +507,9 @@ async fn generate(
         .unwrap_or_else(|| "llama-cli".to_owned());
     let gpu_layers = settings.gpu_layers.unwrap_or(999);
 
+    let command_path = llama_cli.clone();
     let output = tokio::task::spawn_blocking(move || {
-        Command::new(&llama_cli)
+        Command::new(&command_path)
             .arg("-m")
             .arg(model)
             .arg("-p")
@@ -520,7 +528,7 @@ async fn generate(
     .map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             ApiError::bad_request(format!(
-                "找不到 llama-cli（目前設定：{llama_cli}）。請安裝 llama.cpp，或在「模型 & 知識庫」填入 llama-cli.exe 的完整路徑；若已安裝，請確認已加入 PATH 或在下方填入完整路徑。"
+                "找不到 llama-cli（目前設定：{llama_cli}）。請安裝含 GPU 後端的 llama.cpp，將 llama-cli 加入啟動工作室時的 PATH 並重新啟動伺服器，或在「模型與知識庫」填入執行檔完整路徑。"
             ))
         } else {
             ApiError::internal(error)
@@ -549,6 +557,9 @@ fn skill_instruction(id: &str) -> &'static str {
         "outline" => "依三幕式總綱、螺旋升級卷綱、目標—阻礙—代價章綱，建立可執行的大綱。",
         "dialogue" => "寫一段有角色差異的對話，以行動、停頓與潛台詞推進情節。",
         "review" => "檢查角色一致性、因果、節奏、資訊增量和章尾鉤子，先列具體問題再給修改稿。",
+        "revision" => {
+            "根據提供的審稿意見修訂既有章節。保留原作角色、世界觀、視角和重要情節，只處理指出的問題；直接輸出完整修訂稿，不要附加解說或審稿報告。"
+        }
         "proofread" => "校對繁體中文語句、用詞一致性、標點和段落節奏，不改動核心情節。",
         _ => "以明確目標、阻礙、意外轉折、代價與章尾鉤子寫出有波浪節奏的輕小說章節。",
     }
@@ -704,6 +715,7 @@ async fn skills(State(state): State<AppState>) -> Result<Json<Value>, ApiError> 
             {"id":"outline","name":"長篇三級大綱","description":"總綱 → 卷綱 → 章綱"},
             {"id":"dialogue","name":"角色對話工作坊","description":"動作、表情與潛台詞"},
             {"id":"review","name":"雙輪檢討彙整","description":"閱讀檢查、編輯彙整、修改方向"},
+            {"id":"revision","name":"依檢討意見修訂","description":"保留原作核心，依審稿意見完成修訂稿"},
             {"id":"proofread","name":"繁體中文校對","description":"用詞、標點與段落節奏"}
         ],
         "custom": custom

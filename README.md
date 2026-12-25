@@ -17,7 +17,8 @@ cargo run -- web 127.0.0.1:3000
 - **章節寫作**：建立、修改及保存 Markdown 章節；稿件存於 `studio-data/chapters/`。
 - **工作室編制**：閱讀檢討組、編輯部及總撰寫分工。
 - **閱讀與檢討**：第一輪閱讀檢查、第二輪意見彙整、定稿檢查；需載入 GGUF 模型。
-- **GGUF 生成**：指定既有 `.gguf` 檔案路徑，或上傳至 `studio-data/models/`。需另外安裝 `llama.cpp`，並確保 `llama-cli` 可從系統 `PATH` 執行。生成使用本機 `llama-cli`，不呼叫雲端模型 API。
+- **GGUF 生成**：指定既有 `.gguf` 檔案路徑，或上傳至 `studio-data/models/`。需另外安裝含 CUDA、Metal 或 Vulkan GPU 後端的 `llama.cpp`，並確保啟動工作室時 `llama-cli` 可從 `PATH` 執行；也可在「模型與知識庫」填執行檔完整路徑。預設 `-ngl 999` 會要求盡量將模型層卸載至 GPU。VRAM 不足時調低 GPU 層數可讓剩餘層使用主記憶體/CPU；要避免 CPU 回退，模型與 KV 快取需能完整放入 VRAM。生成使用本機 `llama-cli`，不呼叫雲端模型 API。
+- **檢討與修訂**：閱讀與檢討頁可執行「檢討 → 修訂 → 複核」三階段流程；修訂稿只會放入寫作台草稿，不會自動覆寫原稿，確認後再手動儲存。
 - **Obsidian**：設定 Vault 資料夾後，可瀏覽並匯入 Markdown 筆記，或將稿件匯出至 Vault 的 `Rust Writing Studio/` 資料夾。
 - **Skills**：使用內建章節生成、長篇大綱、對話、審稿和校對流程；也可新增 Markdown Skill，內容存於 `studio-data/skills/`。
 

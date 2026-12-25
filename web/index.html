@@ -298,15 +298,16 @@
     }
     function writerPage() {
       const chapter = selectedChapter();
+      const hasUnsavedDraft = chapter && Boolean(state.drafts[chapter.id]);
       const draft = chapter && state.drafts[chapter.id] ? state.drafts[chapter.id] : chapter;
       const stages = ["人物角色設定", "大綱劇情", "情節", "撰寫"];
       const skillOptions = state.skills.map(skill => `<option value="${esc(skill.id)}">${esc(skill.name)}</option>`).join("");
       return heading("寫作桌 · Manuscript", "把腦海裡的世界，寫下來。", "章節自動以 Markdown 保存於本機；選擇模型與 Skill 後，可從構想延伸成初稿。", `<button class="button secondary" data-action="new-chapter">＋　新章節</button>`) +
         `<div class="writer-layout">
-          <aside class="card chapter-list"><div class="list-head"><span>作品章節</span><button class="button ghost small" data-action="new-chapter">＋</button></div>${state.chapters.length ? state.chapters.map(ch => `<div class="chapter-choice ${state.selected===ch.id?"active":""}"><button class="chapter-open" data-open="${esc(ch.id)}"><strong>${esc(ch.title)}</strong><span>${ch.words.toLocaleString()} ? ? ${stamp(ch.updated)}</span></button><button class="chapter-delete" data-delete-chapter="${esc(ch.id)}" title="刪除章節" aria-label="刪除章節">✕</button></div>`).join("") : `<div class="empty">還沒有章節。<br>點擊＋建立第一章。</div>`}</aside>
+          <aside class="card chapter-list"><div class="list-head"><span>作品章節</span><button class="button ghost small" data-action="new-chapter">＋</button></div>${state.chapters.length ? state.chapters.map(ch => `<div class="chapter-choice ${state.selected===ch.id?"active":""}"><button class="chapter-open" data-open="${esc(ch.id)}"><strong>${esc(ch.title)}</strong><span>${ch.words.toLocaleString()} 字 · ${stamp(ch.updated)}</span></button><button class="chapter-delete" data-delete-chapter="${esc(ch.id)}" title="刪除章節" aria-label="刪除章節">✕</button></div>`).join("") : `<div class="empty">還沒有章節。<br>點擊＋建立第一章。</div>`}</aside>
           <div>
             <section class="card editor-card">
-              <div class="editor-toolbar"><div class="editor-state"><i></i><span id="save-state">${chapter ? "本機 Markdown 稿件" : "新稿尚未建立"}</span></div><div class="toolbar-actions"><button class="button secondary small" data-action="export-vault" ${state.settings.vault_path?"":"title='先連接 Obsidian Vault'"}>↗ 存入 Obsidian</button><button class="button small" data-action="save-chapter" ${chapter?"":"disabled"}>儲存稿件</button></div></div>
+              <div class="editor-toolbar"><div class="editor-state"><i></i><span id="save-state">${hasUnsavedDraft ? "有未儲存的修改" : chapter ? "本機 Markdown 稿件" : "新稿尚未建立"}</span></div><div class="toolbar-actions"><button class="button secondary small" data-action="export-vault" ${state.settings.vault_path?"":"title='先連接 Obsidian Vault'"}>↗ 存入 Obsidian</button><button class="button small" data-action="save-chapter" ${chapter?"":"disabled"}>儲存稿件</button></div></div>
               <div class="editor-inputs"><input id="chapter-title" class="text-input" placeholder="章節標題，例如：第一話・雨停之前" value="${esc(draft?.title || "")}" ${chapter?"":"disabled"}></div>
               <textarea id="chapter-content" class="editor-area" placeholder="先寫下一個畫面。可以是不合時宜的腳步聲、一封寄錯的信，或主角忽然想起的某句話……" ${chapter?"":"disabled"}>${esc(draft?.content.replace(/^#.*(?:\r?\n)?/, "").trimStart() || "")}</textarea>
               <div class="editor-footer"><span>UTF-8　·　Markdown</span><span id="word-count">${draft?.words || 0} 字</span></div>
@@ -332,7 +333,9 @@
       ];
       return heading("讀稿室 · Editorial", "好故事，值得被認真讀兩遍。", "把稿件交給不同視角，從讀者感受走到可執行的修改清單。") +
         `<div class="grid review-grid">${items.map((item,index)=>`<article class="card review-card"><div class="review-icon">${item[0]}</div><h3>${item[1]}</h3><p>${item[2]}</p><button class="button secondary small" data-review="${index}">${index===0?"執行閱讀檢查":index===1?"整理編輯意見":"開始定稿檢查"}　→</button></article>`).join("")}</div>
-        <article class="card review-output" id="review-output">${state.review ? esc(state.review) : "選取章節後，選擇檢討階段即可生成審稿報告。意見不會直接改動原稿。"}</article>`;
+        <div style="margin-top:17px"><button class="button" data-action="review-revise-review">✧　檢討 → 修訂 → 複核</button><span class="hint" style="margin-left:10px">完整跑過三階段，原稿不會被自動覆寫。</span></div>
+        <article class="card review-output" id="review-output">${state.review ? esc(state.review) : "選取章節後，可單獨檢查，或執行「檢討 → 修訂 → 複核」。修改稿先放入寫作台草稿，確認後再手動儲存。"}</article>
+        ${state.review ? `<div style="margin-top:12px"><button class="button secondary small" data-page="write">查看寫作台中的草稿　→</button></div>` : ""}`;
     }
     function teamPage() {
       const teams = [...new Set(state.members.map(member=>member.group))];
@@ -359,7 +362,7 @@
             <label class="field" style="margin-top:10px">llama-cli 路徑（可選）<input id="llama-cli-path" class="text-input" placeholder="例如 C:\\llama.cpp\\llama-cli.exe（留空則使用 PATH）" value="${esc(llamaCli)}"></label>
             <label class="field" style="margin-top:10px">GPU 層數（-ngl，越大越多 GPU；999 = 盡量全 GPU）<input id="gpu-layers" class="text-input" type="number" min="0" max="999" value="${esc(String(gpuLayers))}"></label>
             <div style="display:flex;gap:8px;margin-top:10px"><button class="button secondary small" data-action="save-runtime">儲存推論設定</button></div>
-            <div class="integration-note">需要先安裝 <code>llama.cpp</code>。若出現「找不到 llama-cli」，請填入 <code>llama-cli.exe</code> 的完整路徑，或將其加入 PATH。GPU 生成使用 <code>-ngl</code>（預設 999，會優先把模型層卸載到 GPU/VRAM，不足時由記憶體承接）。</div>
+            <div class="integration-note">需要安裝含 GPU 後端的 <code>llama.cpp</code>（CUDA、Metal 或 Vulkan），並將 <code>llama-cli</code> 加入啟動工作室時的 PATH；也可填執行檔完整路徑。GPU 層數預設 999，會要求盡量將模型層放入 VRAM。VRAM 不足時可調低層數，剩餘層由主記憶體/CPU 處理；若要避免 CPU 回退，模型與 KV 快取必須能完整放進 VRAM。</div>
           </section>
           <section class="card integration-card"><div class="integration-heading"><div class="integration-mark">◎</div><div><h2>Obsidian Vault</h2><p>匯入 Markdown 筆記 / 匯出章節</p></div></div>
             <label class="field">Vault 資料夾路徑<input id="vault-path" class="text-input" placeholder="C:\\Users\\you\\Documents\\MyVault" value="${esc(vault)}"></label>
@@ -416,11 +419,61 @@ function renderNotes() {
         };
       }
     }
+    async function reviewReviseReview(button) {
+      captureEditor();
+      const saved = selectedChapter();
+      const chapter = saved && state.drafts[saved.id] ? state.drafts[saved.id] : saved;
+      if (!chapter) return toast("請先建立並選取一個章節。", true);
+      if (!chapter.content.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
+      const request = async (brief, context, skill, stage) => {
+        const result = await api("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: chapter.title, brief, context, skill, stage, length: 2000 })
+        });
+        if (!result.draft?.trim()) throw new Error("模型沒有回傳內容，流程已停止；原稿保持不變。");
+        return result.draft.trim();
+      };
+      button.disabled = true;
+      try {
+        button.textContent = "第一階段：閱讀檢討…";
+        const firstReview = await request(
+          "以讀者與編輯角度檢查以下章節的理解度、角色一致性、因果、節奏與章尾鉤子。列出優點、具體問題，並依優先級提出可執行的修訂建議。",
+          chapter.content, "review", "第一輪檢討"
+        );
+        button.textContent = "第二階段：依意見修訂…";
+        const revision = await request(
+          `依照以下檢討意見修訂提供的完整章節。修好明確指出的問題，保留原有設定、視角與核心情節，直接輸出完整修訂稿。\n\n檢討意見：\n${firstReview}`,
+          chapter.content, "revision", "依檢討修改"
+        );
+        button.textContent = "第三階段：複核修訂稿…";
+        const finalReview = await request(
+          "複核這份修訂稿：確認第一輪指出的問題是否已解決，檢查新引入的矛盾與語句瑕疵。只列仍需留意的項目；若已可用，明確寫出「複核通過」。",
+          revision, "review", "第二輪複核"
+        );
+        state.drafts[chapter.id] = {
+          ...chapter,
+          content: revision,
+          words: [...revision].filter(ch => !/\s/.test(ch)).length
+        };
+        state.review = `【第一輪檢討】\n${firstReview}\n\n【第二輪複核】\n${finalReview}\n\n修訂稿已放入寫作台草稿，原始檔案未覆寫；確認後請在寫作台按「儲存稿件」。`;
+        render();
+        toast("檢討、修訂與複核完成；修訂稿已放入草稿。");
+      } catch (error) {
+        toast(error.message || "工作流程中斷；原稿保持不變。", true);
+      } finally {
+        if (button.isConnected) {
+          button.disabled = false;
+          button.textContent = "✧　檢討 → 修訂 → 複核";
+        }
+      }
+    }
     async function runAction(action, button) {
       try {
         if (action === "new-chapter") return createChapter();
         if (action === "save-chapter") return await saveChapter(button);
         if (action === "generate") return await generateDraft(button);
+        if (action === "review-revise-review") return await reviewReviseReview(button);
         if (action === "load-model") return await loadModel(button);
         if (action === "save-runtime") return await saveRuntimeSettings(button);
         if (action === "connect-vault") return await connectVault(button);
