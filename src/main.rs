@@ -39,6 +39,8 @@ struct AppState {
 struct Settings {
     model_path: Option<String>,
     vault_path: Option<String>,
+    llama_cli_path: Option<String>,
+    gpu_layers: Option<i32>,
 }
 
 #[derive(Serialize)]
@@ -80,6 +82,7 @@ struct GenerateRequest {
     skill: Option<String>,
     stage: Option<String>,
     length: Option<u32>,
+    rating: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -99,6 +102,11 @@ async fn main() {
         .skip_while(|arg| arg != "web")
         .nth(1)
         .unwrap_or_else(|| "127.0.0.1:3000".to_owned());
+    let address = address
+        .trim_start_matches("http://")
+        .trim_start_matches("https://")
+        .trim_end_matches('/')
+        .to_owned();
     let root = std::env::var_os("STUDIO_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("studio-data"));
@@ -122,12 +130,13 @@ async fn main() {
         .route("/api/health", get(|| async { Json(json!({"ok": true})) }))
         .route("/api/workspace", get(workspace))
         .route("/api/chapter", post(create_chapter))
-        .route("/api/chapter/{id}", put(save_chapter))
+        .route("/api/chapter/{id}", put(save_chapter).delete(delete_chapter))
         .route(
             "/api/model/upload",
             post(upload_model).layer(DefaultBodyLimit::disable()),
         )
         .route("/api/model/select", post(select_model))
+        .route("/api/settings/runtime", post(update_runtime_settings))
         .route("/api/generate", post(generate))
         .route("/api/vault", post(set_vault))
         .route("/api/vault/notes", get(vault_notes))
@@ -143,6 +152,16 @@ async fn main() {
         }
     };
     println!("Rust Writing Studio 網頁版：http://{address}");
+
+    let browser_url = format!("http://{address}");
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("cmd")
+        .args(["/C", "start", "", &browser_url])
+        .spawn();
+    #[cfg(not(target_os = "windows"))]
+    let _ = std::process::Command::new("xdg-open")
+        .arg(&browser_url)
+        .spawn();
     if let Err(error) = axum::serve(listener, app).await {
         eprintln!("網站伺服器停止：{error}");
     }
@@ -271,6 +290,20 @@ async fn save_chapter(
     })))
 }
 
+async fn delete_chapter(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    let path = chapter_path(&state, &id)?;
+    match fs::remove_file(&path).await {
+        Ok(()) => Ok(Json(json!({ "ok": true }))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Err(ApiError::bad_request("章節不存在或已被刪除。"))
+        }
+        Err(error) => Err(ApiError::internal(error)),
+    }
+}
+
 fn chapter_path(state: &AppState, id: &str) -> Result<PathBuf, ApiError> {
     if id.is_empty() || !id.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-') {
         return Err(ApiError::bad_request("無效的章節識別碼。"));
@@ -380,6 +413,35 @@ async fn upload_model(
     Ok(response)
 }
 
+#[derive(Deserialize)]
+struct UpdateRuntimeSettings {
+    llama_cli_path: Option<String>,
+    gpu_layers: Option<i32>,
+}
+
+async fn update_runtime_settings(
+    State(state): State<AppState>,
+    Json(request): Json<UpdateRuntimeSettings>,
+) -> Result<Json<Value>, ApiError> {
+    let mut settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    if let Some(path) = request.llama_cli_path {
+        let trimmed = path.trim().to_owned();
+        settings.llama_cli_path = if trimmed.is_empty() { None } else { Some(trimmed) };
+    }
+    if let Some(layers) = request.gpu_layers {
+        settings.gpu_layers = Some(layers.clamp(0, 999));
+    }
+    persist_settings(&state, &settings).await?;
+    *state.settings.lock().map_err(ApiError::internal)? = settings.clone();
+    Ok(Json(json!({
+        "ok": true,
+        "settings": {
+            "llama_cli_path": settings.llama_cli_path,
+            "gpu_layers": settings.gpu_layers.unwrap_or(999),
+        }
+    })))
+}
+
 async fn generate(
     State(state): State<AppState>,
     Json(request): Json<GenerateRequest>,
@@ -409,33 +471,57 @@ async fn generate(
         _ => return Err(ApiError::bad_request("指定的 Skill 不存在或識別碼無效。")),
     };
     let safe_context = request.context.unwrap_or_default();
-    let stage = request.stage.unwrap_or_else(|| "起".to_owned());
+    let stage = request.stage.unwrap_or_else(|| "撰寫".to_owned());
+    let rating = match request.rating.as_deref() {
+        Some("r18") => "R18（成人向，允許明確色情描寫，角色皆為明確同意的成年人）",
+        _ => "一般（不含露骨性描寫）",
+    };
     let prompt = format!(
-        "你是輕小說工作室的專業主筆，請以繁體中文撰寫。遵守角色設定與因果邏輯，以自然段落呈現，不要輸出分析或自我審查文字。\n\
-        安全要求：任何浪漫或親密情節的所有角色都必須明確為成年人且彼此合意；不描寫未成年人性化內容、強迫或剝削。\
-        以通用輕小說技巧創作，不仿寫特定在世作家的獨特文風。\n\
-        工作技能：{skill}\n章節標題：{}\n節奏階段：{stage}\n目標篇幅：約 {} 字\n故事構想：{}\n前文/設定：{}\n",
-        request.title.trim(),
-        request.length.unwrap_or(2000).clamp(300, 6000),
-        request.brief.trim(),
-        safe_context.trim()
+        "你是專業小說寫作助手。請直接輸出可用的正文內容，不要輸出解釋、標題說明、Markdown 圍欄或系統提示。\n\
+        內容分級：{rating}\n\
+        寫作任務：{skill}\n\
+        章節標題：{title}\n\
+        目前階段：{stage}\n\
+        目標字數：約 {length} 字\n\
+        創作指示：{brief}\n\
+        既有內容/設定（可延續）：{context}\n",
+        rating = rating,
+        skill = skill,
+        title = request.title.trim(),
+        stage = stage,
+        length = request.length.unwrap_or(2000).clamp(300, 6000),
+        brief = request.brief.trim(),
+        context = safe_context.trim()
     );
+    let llama_cli = settings
+        .llama_cli_path
+        .clone()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "llama-cli".to_owned());
+    let gpu_layers = settings.gpu_layers.unwrap_or(999);
+
     let output = tokio::task::spawn_blocking(move || {
-        Command::new("llama-cli")
+        Command::new(&llama_cli)
             .arg("-m")
             .arg(model)
             .arg("-p")
             .arg(prompt)
-            .args(["-n", "4096", "--temp", "0.8", "--no-display-prompt"])
+            .arg("-n")
+            .arg("4096")
+            .arg("--temp")
+            .arg("0.8")
+            .arg("-ngl")
+            .arg(gpu_layers.to_string())
+            .arg("--no-display-prompt")
             .output()
     })
     .await
     .map_err(ApiError::internal)?
     .map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            ApiError::bad_request(
-                "找不到 llama-cli。請安裝 llama.cpp 並將 llama-cli 加入 PATH，再重新生成。",
-            )
+            ApiError::bad_request(format!(
+                "找不到 llama-cli（目前設定：{llama_cli}）。請安裝 llama.cpp，或在「模型 & 知識庫」填入 llama-cli.exe 的完整路徑；若已安裝，請確認已加入 PATH 或在下方填入完整路徑。"
+            ))
         } else {
             ApiError::internal(error)
         }

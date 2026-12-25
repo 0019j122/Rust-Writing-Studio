@@ -108,11 +108,14 @@
     .writer-layout { display: grid; grid-template-columns: 225px minmax(0, 1fr); gap: 17px; align-items: start; }
     .chapter-list { padding: 11px; }
     .list-head { display: flex; align-items: center; justify-content: space-between; padding: 7px 6px 12px; font-size: 11px; font-weight: 700; }
-    .chapter-choice { width: 100%; margin: 2px 0; padding: 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+    .chapter-choice { display: flex; align-items: flex-start; gap: 6px; width: 100%; margin: 2px 0; padding: 4px; border-radius: 8px; background: transparent; }
     .chapter-choice:hover { background: #f7f3ef; }
     .chapter-choice.active { background: var(--plum-soft); }
-    .chapter-choice strong { display: block; overflow: hidden; font-size: 10px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-    .chapter-choice span { display: block; margin-top: 5px; color: #9b988f; font-size: 9px; }
+    .chapter-open { flex: 1; min-width: 0; padding: 6px; border: 0; border-radius: 6px; background: transparent; text-align: left; color: inherit; cursor: pointer; }
+    .chapter-open strong { display: block; overflow: hidden; font-size: 10px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .chapter-open span { display: block; margin-top: 5px; color: #9b988f; font-size: 9px; }
+    .chapter-delete { flex: 0 0 auto; width: 24px; height: 24px; margin-top: 4px; border: 0; border-radius: 6px; background: transparent; color: #b8a9a2; font-size: 12px; line-height: 1; cursor: pointer; }
+    .chapter-delete:hover { background: #f3e1dc; color: #a24a43; }
     .editor-card { overflow: hidden; }
     .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px; border-bottom: 1px solid var(--line); }
     .editor-state { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; }
@@ -126,7 +129,7 @@
     .editor-area { width: 100%; min-height: 410px; padding: 22px; border: 0; outline: 0; background: #fffefa; color: #373735; font-family: "Noto Serif TC", "Songti TC", serif; font-size: 13px; line-height: 2.15; resize: vertical; }
     .editor-footer { display: flex; justify-content: space-between; padding: 10px 18px; border-top: 1px solid #f0ede7; color: #a09c93; font-size: 9px; }
     .gen-panel { margin-top: 15px; padding: 17px; }
-    .gen-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
+    .gen-grid { display: grid; grid-template-columns: 1.2fr 1fr 0.8fr 0.8fr; gap: 10px; }
     .field { display: grid; gap: 6px; color: #77746e; font-size: 9px; font-weight: 650; }
     .field.full { grid-column: 1/-1; }
     .gen-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
@@ -296,11 +299,11 @@
     function writerPage() {
       const chapter = selectedChapter();
       const draft = chapter && state.drafts[chapter.id] ? state.drafts[chapter.id] : chapter;
-      const stages = ["起・開場鉤子", "承・目標與阻礙", "轉・意外變數", "合・代價與懸念"];
+      const stages = ["人物角色設定", "大綱劇情", "情節", "撰寫"];
       const skillOptions = state.skills.map(skill => `<option value="${esc(skill.id)}">${esc(skill.name)}</option>`).join("");
       return heading("寫作桌 · Manuscript", "把腦海裡的世界，寫下來。", "章節自動以 Markdown 保存於本機；選擇模型與 Skill 後，可從構想延伸成初稿。", `<button class="button secondary" data-action="new-chapter">＋　新章節</button>`) +
         `<div class="writer-layout">
-          <aside class="card chapter-list"><div class="list-head"><span>作品章節</span><button class="button ghost small" data-action="new-chapter">＋</button></div>${state.chapters.length ? state.chapters.map(ch => `<button class="chapter-choice ${state.selected===ch.id?"active":""}" data-open="${esc(ch.id)}"><strong>${esc(ch.title)}</strong><span>${ch.words.toLocaleString()} 字 · ${stamp(ch.updated)}</span></button>`).join("") : `<div class="empty">還沒有章節。<br>點擊＋建立第一章。</div>`}</aside>
+          <aside class="card chapter-list"><div class="list-head"><span>作品章節</span><button class="button ghost small" data-action="new-chapter">＋</button></div>${state.chapters.length ? state.chapters.map(ch => `<div class="chapter-choice ${state.selected===ch.id?"active":""}"><button class="chapter-open" data-open="${esc(ch.id)}"><strong>${esc(ch.title)}</strong><span>${ch.words.toLocaleString()} ? ? ${stamp(ch.updated)}</span></button><button class="chapter-delete" data-delete-chapter="${esc(ch.id)}" title="刪除章節" aria-label="刪除章節">✕</button></div>`).join("") : `<div class="empty">還沒有章節。<br>點擊＋建立第一章。</div>`}</aside>
           <div>
             <section class="card editor-card">
               <div class="editor-toolbar"><div class="editor-state"><i></i><span id="save-state">${chapter ? "本機 Markdown 稿件" : "新稿尚未建立"}</span></div><div class="toolbar-actions"><button class="button secondary small" data-action="export-vault" ${state.settings.vault_path?"":"title='先連接 Obsidian Vault'"}>↗ 存入 Obsidian</button><button class="button small" data-action="save-chapter" ${chapter?"":"disabled"}>儲存稿件</button></div></div>
@@ -313,6 +316,7 @@
                 <label class="field">本章節奏<select id="stage-select" class="select-input">${stages.map(stage=>`<option>${stage}</option>`).join("")}</select></label>
                 <label class="field">執行 Skill<select id="skill-select" class="select-input">${skillOptions}</select></label>
                 <label class="field">目標篇幅<select id="length-select" class="select-input"><option value="800">短場景 · 約 800 字</option><option value="2000" selected>一般章節 · 約 2,000 字</option><option value="4000">長章節 · 約 4,000 字</option></select></label>
+                <label class="field">內容分級<select id="rating-select" class="select-input"><option value="general" selected>一般</option><option value="r18">R18</option></select></label>
                 <label class="field full">故事構想<textarea id="story-brief" class="text-area" placeholder="這一章要發生什麼？主角想要什麼、遇上什麼阻礙，又會付出什麼代價？"></textarea></label>
               </div>
               <div class="gen-actions"><span class="hint">親密題材僅限明確成年且合意的角色。<br>推論需安裝 llama.cpp，並先載入 GGUF 模型。</span><button class="button" data-action="generate">✧　生成初稿</button></div>
@@ -344,23 +348,28 @@
     function integrationsPage() {
       const model = state.settings.model_path || "";
       const vault = state.settings.vault_path || "";
-      return heading("Local AI · Integrations", "模型留在本機，靈感也留在你手上。", "選擇 GGUF 模型、連接 Obsidian Vault；作品與設定由你掌握。")+
+      const llamaCli = state.settings.llama_cli_path || "";
+      const gpuLayers = Number.isInteger(state.settings.gpu_layers) ? state.settings.gpu_layers : 999;
+      return heading("Local AI · Integrations", "模型留在本機，資料留在本機。", "選定 GGUF 模型、設定 llama.cpp 執行方式，並可連接 Obsidian Vault。")+
         `<div class="grid integration-grid">
-          <section class="card integration-card"><div class="integration-heading"><div class="integration-mark">◇</div><div><h2>GGUF 本機模型</h2><p>llama.cpp 推論 · 不需雲端 API</p></div></div>
-            <label class="field">模型檔案路徑<input id="model-path" class="text-input" placeholder="/path/to/model.gguf" value="${esc(model)}"></label>
-            <div style="display:flex;gap:8px;margin-top:10px"><button class="button small" data-action="load-model">設定模型路徑</button><label class="button secondary small" for="model-upload" style="cursor:pointer">上傳 GGUF<input id="model-upload" type="file" accept=".gguf"></label></div>
-            <div class="model-drop"><div><div style="font-size:20px">⇧</div><strong>${model ? esc(model.split(/[\\\\/]/).pop()) : "選擇本機模型檔案"}</strong><span>${model ? "已設定；每次生成時由 llama-cli 載入" : "GGUF 格式 · 上傳上限 20 GB"}</span></div></div>
-            <div class="integration-note">需另外安裝 <code>llama.cpp</code>，並將 <code>llama-cli</code> 加入系統 PATH。模型檔案可能很大，使用本機路徑通常比上傳更快。</div>
+          <section class="card integration-card"><div class="integration-heading"><div class="integration-mark">◈</div><div><h2>GGUF 本機模型</h2><p>llama.cpp 推論 · GPU 優先</p></div></div>
+            <label class="field">模型檔案路徑<input id="model-path" class="text-input" placeholder="C:\\path\\to\\model.gguf" value="${esc(model)}"></label>
+            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="button small" data-action="load-model">設定模型路徑</button><label class="button secondary small" for="model-upload" style="cursor:pointer">上傳 GGUF<input id="model-upload" type="file" accept=".gguf"></label></div>
+            <div class="model-drop"><div><div style="font-size:20px">⬡</div><strong>${model ? esc(model.split(/[\\\\/]/).pop()) : "尚未選擇本機模型"}</strong><span>${model ? "已設定；生成時會透過 llama-cli 推論" : "GGUF 格式 · 可直接選本機路徑"}</span></div></div>
+            <label class="field" style="margin-top:10px">llama-cli 路徑（可選）<input id="llama-cli-path" class="text-input" placeholder="例如 C:\\llama.cpp\\llama-cli.exe（留空則使用 PATH）" value="${esc(llamaCli)}"></label>
+            <label class="field" style="margin-top:10px">GPU 層數（-ngl，越大越多 GPU；999 = 盡量全 GPU）<input id="gpu-layers" class="text-input" type="number" min="0" max="999" value="${esc(String(gpuLayers))}"></label>
+            <div style="display:flex;gap:8px;margin-top:10px"><button class="button secondary small" data-action="save-runtime">儲存推論設定</button></div>
+            <div class="integration-note">需要先安裝 <code>llama.cpp</code>。若出現「找不到 llama-cli」，請填入 <code>llama-cli.exe</code> 的完整路徑，或將其加入 PATH。GPU 生成使用 <code>-ngl</code>（預設 999，會優先把模型層卸載到 GPU/VRAM，不足時由記憶體承接）。</div>
           </section>
-          <section class="card integration-card"><div class="integration-heading"><div class="integration-mark">◈</div><div><h2>Obsidian Vault</h2><p>雙向 Markdown 匯入與匯出</p></div></div>
-            <label class="field">Vault 資料夾路徑<input id="vault-path" class="text-input" placeholder="/Users/you/Documents/MyVault" value="${esc(vault)}"></label>
+          <section class="card integration-card"><div class="integration-heading"><div class="integration-mark">◎</div><div><h2>Obsidian Vault</h2><p>匯入 Markdown 筆記 / 匯出章節</p></div></div>
+            <label class="field">Vault 資料夾路徑<input id="vault-path" class="text-input" placeholder="C:\\Users\\you\\Documents\\MyVault" value="${esc(vault)}"></label>
             <div style="display:flex;gap:8px;margin-top:10px"><button class="button small" data-action="connect-vault">連接 Vault</button><button class="button secondary small" data-action="list-notes">瀏覽筆記</button></div>
-            <div class="integration-note">在此輸入 Obsidian Vault 的本機資料夾路徑。匯入只讀取 Vault 內的 Markdown 筆記；匯出會寫入 Vault 的「Rust Writing Studio」資料夾。</div>
+            <div class="integration-note">設定本機 Obsidian Vault 路徑後，可匯入 Vault 中的 Markdown 筆記，也可把章節匯出到 Vault 的「Rust Writing Studio」資料夾。</div>
             <div class="notes-list" id="notes-list">${state.notes.length ? renderNotes() : ""}</div>
           </section>
         </div>`;
     }
-    function renderNotes() {
+function renderNotes() {
       return state.notes.map(note=>`<div class="note-row"><span title="${esc(note)}">▤　${esc(note)}</span><button class="button secondary small" data-import-note="${esc(note)}">匯入</button></div>`).join("");
     }
     function skillsPage() {
@@ -377,6 +386,7 @@
     function bind() {
       document.querySelectorAll("[data-page]").forEach(el => el.addEventListener("click", () => { captureEditor(); state.page = el.dataset.page; render(); }));
       document.querySelectorAll("[data-open]").forEach(el => el.addEventListener("click", () => { captureEditor(); state.selected = el.dataset.open; state.page="write"; render(); }));
+      document.querySelectorAll("[data-delete-chapter]").forEach(el => el.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); deleteChapter(el.dataset.deleteChapter); }));
       document.querySelectorAll("[data-action]").forEach(el => el.addEventListener("click", () => runAction(el.dataset.action, el)));
       document.querySelectorAll("[data-review]").forEach(el => el.addEventListener("click", () => runReview(Number(el.dataset.review), el)));
       document.querySelectorAll("[data-import-note]").forEach(el => el.addEventListener("click", () => importNote(el.dataset.importNote).catch(error => toast(error.message, true))));
@@ -409,13 +419,31 @@
     async function runAction(action, button) {
       try {
         if (action === "new-chapter") return createChapter();
-        if (action === "save-chapter") return saveChapter(button);
-        if (action === "generate") return generateDraft(button);
-        if (action === "load-model") return loadModel(button);
-        if (action === "connect-vault") return connectVault(button);
-        if (action === "list-notes") return listNotes();
-        if (action === "export-vault") return exportVault();
-      } catch (error) { toast(error.message, true); }
+        if (action === "save-chapter") return await saveChapter(button);
+        if (action === "generate") return await generateDraft(button);
+        if (action === "load-model") return await loadModel(button);
+        if (action === "save-runtime") return await saveRuntimeSettings(button);
+        if (action === "connect-vault") return await connectVault(button);
+        if (action === "list-notes") return await listNotes();
+        if (action === "export-vault") return await exportVault();
+      } catch (error) { toast(error.message || "發生未知錯誤", true); }
+    }
+    async function deleteChapter(id) {
+      const chapter = state.chapters.find(ch => ch.id === id);
+      const name = chapter ? chapter.title : "這個章節";
+      if (!confirm(`確定要刪除「${name}」嗎？此動作無法復原。`)) return;
+      try {
+        await api(`/api/chapter/${encodeURIComponent(id)}`, { method: "DELETE" });
+        delete state.drafts[id];
+        if (state.selected === id) {
+          state.selected = null;
+          state.review = "";
+        }
+        await refresh();
+        toast("章節已刪除。");
+      } catch (error) {
+        toast(error.message || "刪除失敗", true);
+      }
     }
     function createChapter() {
       const modal = document.createElement("div");
@@ -456,7 +484,8 @@
           title,brief,context:document.getElementById("chapter-content").value,
           skill:document.getElementById("skill-select").value,
           stage:document.getElementById("stage-select").value,
-          length:Number(document.getElementById("length-select").value)
+          length:Number(document.getElementById("length-select").value),
+          rating:document.getElementById("rating-select")?.value || "general"
         })});
         const editor = document.getElementById("chapter-content");
         editor.value = `${editor.value.trimEnd()}${editor.value.trim()?"\n\n":""}${draft.draft}`;
@@ -484,6 +513,26 @@
       } finally {
         button.disabled = false;
         button.textContent = ["執行閱讀檢查　→","整理編輯意見　→","開始定稿檢查　→"][index];
+      }
+    }
+    async function saveRuntimeSettings(button) {
+      const llamaCliPath = document.getElementById("llama-cli-path")?.value.trim() || "";
+      const gpuLayersRaw = document.getElementById("gpu-layers")?.value ?? "";
+      const gpuLayers = gpuLayersRaw === "" ? 999 : Number(gpuLayersRaw);
+      button.disabled = true;
+      try {
+        const result = await api("/api/settings/runtime", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ llama_cli_path: llamaCliPath, gpu_layers: gpuLayers })
+        });
+        state.settings.llama_cli_path = result.settings.llama_cli_path || null;
+        state.settings.gpu_layers = result.settings.gpu_layers;
+        toast("推論設定已儲存（GPU 層數：" + result.settings.gpu_layers + "）。");
+      } catch (error) {
+        toast(error.message || "儲存推論設定失敗", true);
+      } finally {
+        button.disabled = false;
       }
     }
     async function loadModel(button) {
