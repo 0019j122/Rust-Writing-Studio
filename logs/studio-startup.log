@@ -1,0 +1,150 @@
+   Compiling syn v3.0.10
+   Compiling tracing-core v0.1.37
+   Compiling tracing v0.1.45
+   Compiling axum-core v0.5.6
+   Compiling tokio-macros v2.7.2
+   Compiling serde_derive v1.0.230
+   Compiling tokio v1.55.0
+   Compiling serde v1.0.230
+   Compiling serde_urlencoded v0.7.1
+error: could not compile `tokio` (lib)
+
+Caused by:
+  process didn't exit successfully: `C:\Users\HHHHH\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name tokio --edition=2021 C:\Users\HHHHH\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.55.0\src\lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 --cfg "feature=\"bytes\"" --cfg "feature=\"default\"" --cfg "feature=\"fs\"" --cfg "feature=\"io-util\"" --cfg "feature=\"libc\"" --cfg "feature=\"macros\"" --cfg "feature=\"mio\"" --cfg "feature=\"net\"" --cfg "feature=\"rt\"" --cfg "feature=\"rt-multi-thread\"" --cfg "feature=\"socket2\"" --cfg "feature=\"sync\"" --cfg "feature=\"time\"" --cfg "feature=\"tokio-macros\"" --check-cfg cfg(docsrs,test) --check-cfg "cfg(feature, values(\"bytes\", \"default\", \"fs\", \"full\", \"io-std\", \"io-uring\", \"io-util\", \"libc\", \"macros\", \"mio\", \"net\", \"parking_lot\", \"process\", \"rt\", \"rt-multi-thread\", \"schedule-latency\", \"signal\", \"signal-hook-registry\", \"socket2\", \"sync\", \"taskdump\", \"test-util\", \"time\", \"tokio-macros\", \"tracing\", \"windows-sys\"))" -C metadata=58ccb15b6880b2f6 -C extra-filename=-ba748936826b59e7 --out-dir C:\Users\HHHHH\Documents\Rust-Writing-Studio\target\debug\build\tokio/ba748936826b59e7\out -L dependency=C:\Users\HHHHH\Documents\Rust-Writing-Studio\target\debug\build\windows-link/7366d5aefca8788c\out -L dependency=C:\Users\HHHHH\Documents\Rust-Writing-Studio\target\debug\build\windows-sys/afb6d5b12c18aef2\out --extern bytes=C:\Users\HHHHH\Documents\Rust-Writing-Studio\target\debug\build\bytes/59eebd4df759a5d6\out\libbytes-59eebd4df759a5d6.rmeta --extern mio=C:\Users\HHHHH\Documents\Rust-Writing-Studio\target\debug\build\mio/701af1a973eec07e\out\libmio-701af1a973eec07e.rmeta --extern pin_project_lite=C:\Users\HHHHH\Documents\Rust-Writing-Studio\target\debug\build\pin-project-lite/37b9160ebdb7b268\out\libpin_project_lite-37b9160ebdb7b268.rmeta --extern socket2=C:\Users\HHHHH\Documents\Rust-Writing-Studio\target\debug\build\socket2/5f70e46644d990d8\out\libsocket2-5f70e46644d990d8.rmeta --extern tokio_macros=C:\Users\HHHHH\Documents\Rust-Writing-Studio\target\debug\build\tokio-macros/9c5803603b55aa1c\out\tokio_macros-9c5803603b55aa1c.dll --extern windows_link=C:\Users\HHHHH\Documents\Rust-Writing-Studio\target\debug\build\windows-link/1e7f17b05c70a20b\out\libwindows_link-1e7f17b05c70a20b.rmeta --cap-lints allow --force-warn=unused_crate_dependencies` (exit code: 0xc000013a, STATUS_CONTROL_C_EXIT)
+   Compiling tokio v1.55.0
+   Compiling hyper v1.13.1
+   Compiling tower v0.5.3
+   Compiling hyper-util v0.1.22
+   Compiling axum v0.8.9
+   Compiling rust-writing-studio v0.1.0 (C:\Users\HHHHH\Documents\Rust-Writing-Studio)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 38.36s
+     Running `target\debug\studio.exe web 127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+
+error: process didn't exit successfully: `target\debug\studio.exe web 127.0.0.1:3000` (exit code: 0xc000013a, STATUS_CONTROL_C_EXIT)
+^C    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running `target\debug\studio.exe web 127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running `target\debug\studio.exe web http://127.0.0.1:3000`
+無法監聽 http://127.0.0.1:3000：無法識別這台主機。 (os error 11001)
+
+error: process didn't exit successfully: `target\debug\studio.exe web http://127.0.0.1:3000` (exit code: 1)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.40s
+     Running `target\debug\studio.exe web http://127.0.0.1:3000`
+無法監聽 http://127.0.0.1:3000：無法識別這台主機。 (os error 11001)
+
+error: process didn't exit successfully: `target\debug\studio.exe web http://127.0.0.1:3000` (exit code: 1)
+   Compiling rust-writing-studio v0.1.0 (C:\Users\HHHHH\Documents\Rust-Writing-Studio)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.48s
+     Running `target\debug\studio.exe web 127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running `target\debug\studio.exe web 127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.38s
+     Running `target\debug\studio.exe web 127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.34s
+     Running `target\debug\studio.exe web http://127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+
+error: process didn't exit successfully: `target\debug\studio.exe web http://127.0.0.1:3000` (exit code: 0xc000013a, STATUS_CONTROL_C_EXIT)
+^C   Compiling rust-writing-studio v0.1.0 (C:\Users\HHHHH\Documents\Rust-Writing-Studio)
+error: linking with `link.exe` failed: exit code: 0xc000013a
+  |
+  = note: "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\MSVC\\14.52.37025\\bin\\HostX64\\x64\\link.exe" "/NOLOGO" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\rust-writing-studio/2f890bbdb02eaca4\\out\\rustctsxvC9\\symbols.o" "<257 object files omitted>" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\axum\\4003c8eaf7793464\\out/libaxum-4003c8eaf7793464.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\multer/16fd7648b71548b6\\out/libmulter-16fd7648b71548b6.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\spin/9c86423eb00b5eb3\\out/libspin-9c86423eb00b5eb3.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\encoding_rs/134e0f971d96105f\\out/libencoding_rs-134e0f971d96105f.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\scopeguard/6558da5aaf4a59a7\\out/libscopeguard-6558da5aaf4a59a7.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\simdutf8/c064b6ce6227e991\\out/libsimdutf8-c064b6ce6227e991.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\core_detect/150262d0d8dbf14a\\out/libcore_detect-150262d0d8dbf14a.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\cfg-if/a9cc946c18c0d5c1\\out/libcfg_if-a9cc946c18c0d5c1.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\serde_json/0a42735803bf3d62\\out/libserde_json-0a42735803bf3d62.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\memchr/52545a606a785f4d\\out/libmemchr-52545a606a785f4d.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\zmij/0c3e365868f5f425\\out/libzmij-0c3e365868f5f425.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\serde_path_to_error/13b6ad4e6e305410\\out/libserde_path_to_error-13b6ad4e6e305410.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\serde_urlencoded/927ce8f58d834bc8\\out/libserde_urlencoded-927ce8f58d834bc8.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\ryu/c1794e2a84554a69\\out/libryu-c1794e2a84554a69.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\serde/dec4f889283778f9\\out/libserde-dec4f889283778f9.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\form_urlencoded/18f594ab217429fc\\out/libform_urlencoded-18f594ab217429fc.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\percent-encoding/328cca83f70b9df6\\out/libpercent_encoding-328cca83f70b9df6.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\hyper-util/0145efa6d479daca\\out/libhyper_util-0145efa6d479daca.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\hyper/1070ec59a2d847bc\\out/libhyper-1070ec59a2d847bc.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\smallvec/690f0517f15a84f7\\out/libsmallvec-690f0517f15a84f7.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\httparse/1e05a0e704031006\\out/libhttparse-1e05a0e704031006.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\httpdate/a76f3c98fbfa4caa\\out/libhttpdate-a76f3c98fbfa4caa.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\atomic-waker/76e60155ea5852c2\\out/libatomic_waker-76e60155ea5852c2.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\matchit/bbdacab9b9f7fdc6\\out/libmatchit-bbdacab9b9f7fdc6.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\serde_core/51d66dec6cd4bc26\\out/libserde_core-51d66dec6cd4bc26.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\axum-core/849c720b50be64f7\\out/libaxum_core-849c720b50be64f7.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\mime/0f7fef32943bce85\\out/libmime-0f7fef32943bce85.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\http-body-util/006d41944b3852e2\\out/libhttp_body_util-006d41944b3852e2.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\http-body/28c539d4be91ac39\\out/libhttp_body-28c539d4be91ac39.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\http/436200a24f21e660\\out/libhttp-436200a24f21e660.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\itoa/3570c804c188290a\\out/libitoa-3570c804c188290a.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\tracing/2530de20b1a10b80\\out/libtracing-2530de20b1a10b80.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\log/1f65d55d55d9b3cd\\out/liblog-1f65d55d55d9b3cd.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\tracing-core/552450ca303df05e\\out/libtracing_core-552450ca303df05e.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\tower/43300fafb8c9db3f\\out/libtower-43300fafb8c9db3f.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\sync_wrapper/0f5177d2420e7c66\\out/libsync_wrapper-0f5177d2420e7c66.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\tower-layer/24451a15c1860383\\out/libtower_layer-24451a15c1860383.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\futures-util/390820da8ce658b3\\out/libfutures_util-390820da8ce658b3.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\futures-task/74d475cd2001209a\\out/libfutures_task-74d475cd2001209a.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\futures-core/5d859306fdccc98b\\out/libfutures_core-5d859306fdccc98b.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\tower-service/f566907cd2bda293\\out/libtower_service-f566907cd2bda293.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\tokio/ba748936826b59e7\\out/libtokio-ba748936826b59e7.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\socket2/5f70e46644d990d8\\out/libsocket2-5f70e46644d990d8.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\bytes/59eebd4df759a5d6\\out/libbytes-59eebd4df759a5d6.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\mio/701af1a973eec07e\\out/libmio-701af1a973eec07e.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\windows-sys/afb6d5b12c18aef2\\out/libwindows_sys-afb6d5b12c18aef2.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\windows-link/7366d5aefca8788c\\out/libwindows_link-7366d5aefca8788c.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\windows-link/1e7f17b05c70a20b\\out/libwindows_link-1e7f17b05c70a20b.rlib" "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\pin-project-lite/37b9160ebdb7b268\\out/libpin_project_lite-37b9160ebdb7b268.rlib" "<sysroot>\\lib\\rustlib\\x86_64-pc-windows-msvc\\lib/{libstd-*,libpanic_unwind-*,libcfg_if-*,libwindows_link-*,librustc_demangle-*,libstd_detect-*,libhashbrown-*,librustc_std_workspace_alloc-*,libunwind-*,librustc_std_workspace_core-*,liballoc-*,libcore-*,libcompiler_builtins-*}.rlib" "kernel32.lib" "kernel32.lib" "ntdll.lib" "userenv.lib" "ws2_32.lib" "dbghelp.lib" "synchronization.lib" "/defaultlib:msvcrt" "/NXCOMPAT" "/OUT:C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\target\\debug\\build\\rust-writing-studio/2f890bbdb02eaca4\\out\\studio.exe" "/OPT:REF,NOICF" "/DEBUG" "/PDBALTPATH:%_PDB%" "/NATVIS:<sysroot>\\lib\\rustlib\\etc\\intrinsic.natvis" "/NATVIS:<sysroot>\\lib\\rustlib\\etc\\liballoc.natvis" "/NATVIS:<sysroot>\\lib\\rustlib\\etc\\libcore.natvis" "/NATVIS:<sysroot>\\lib\\rustlib\\etc\\libstd.natvis"
+  = note: some arguments are omitted. use `--verbose` to show all linker arguments
+  = note: 
+
+   Compiling rust-writing-studio v0.1.0 (C:\Users\HHHHH\Documents\Rust-Writing-Studio)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.41s
+     Running `target\debug\studio.exe web http://127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+
+error: process didn't exit successfully: `target\debug\studio.exe web http://127.0.0.1:3000` (exit code: 0xc000013a, STATUS_CONTROL_C_EXIT)
+^C    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.34s
+     Running `target\debug\studio.exe web http://127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.37s
+     Running `target\debug\studio.exe web http://127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+
+error: process didn't exit successfully: `target\debug\studio.exe web http://127.0.0.1:3000` (exit code: 0xc000013a, STATUS_CONTROL_C_EXIT)
+^C   Compiling rust-writing-studio v0.1.0 (C:\Users\HHHHH\Documents\Rust-Writing-Studio)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.25s
+     Running `target\debug\studio.exe web 127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+
+error: process didn't exit successfully: `target\debug\studio.exe web 127.0.0.1:3000` (exit code: 0xc000013a, STATUS_CONTROL_C_EXIT)
+^C   Compiling rust-writing-studio v0.1.0 (C:\Users\HHHHH\Documents\Rust-Writing-Studio)
+error[E0382]: borrow of moved value: `llama_cli`
+   --> src\main.rs:520:14
+    |
+496 |     let llama_cli = settings
+    |         --------- move occurs because `llama_cli` has type `std::string::String`, which does not implement the `Copy` trait
+...
+503 |     let output = tokio::task::spawn_blocking(move || {
+    |                                              ------- value moved into closure here
+504 |         Command::new(&llama_cli)
+    |                       --------- variable moved due to use in closure
+...
+520 |     .map_err(|error| {
+    |              ^^^^^^^ value borrowed here after move
+...
+523 |                 "找不到 llama-cli（目前設定：{llama_cli}）。請安裝 llama.cpp，或在「模型 & 知識庫」填入 llama-cli.exe 的完整路徑；...
+    |                                               --------- borrow occurs due to use in closure
+    |
+help: consider cloning the value before moving it into the closure
+    |
+503 ~     let value = llama_cli.clone();
+504 ~     let output = tokio::task::spawn_blocking(move || {
+505 ~         Command::new(&value)
+    |
+
+For more information about this error, try `rustc --explain E0382`.
+error: could not compile `rust-writing-studio` (bin "studio") due to 1 previous error
+   Compiling rust-writing-studio v0.1.0 (C:\Users\HHHHH\Documents\Rust-Writing-Studio)
+error[E0382]: borrow of moved value: `llama_cli`
+   --> src\main.rs:520:14
+    |
+496 |     let llama_cli = settings
+    |         --------- move occurs because `llama_cli` has type `std::string::String`, which does not implement the `Copy` trait
+...
+503 |     let output = tokio::task::spawn_blocking(move || {
+    |                                              ------- value moved into closure here
+504 |         Command::new(&llama_cli)
+    |                       --------- variable moved due to use in closure
+...
+520 |     .map_err(|error| {
+    |              ^^^^^^^ value borrowed here after move
+...
+523 |                 "找不到 llama-cli（目前設定：{llama_cli}）。請安裝 llama.cpp，或在「模型 & 知識庫」填入 llama-cli.exe 的完整路徑；...
+    |                                               --------- borrow occurs due to use in closure
+    |
+help: consider cloning the value before moving it into the closure
+    |
+503 ~     let value = llama_cli.clone();
+504 ~     let output = tokio::task::spawn_blocking(move || {
+505 ~         Command::new(&value)
+    |
+
+For more information about this error, try `rustc --explain E0382`.
+error: could not compile `rust-writing-studio` (bin "studio") due to 1 previous error
+   Compiling rust-writing-studio v0.1.0 (C:\Users\HHHHH\Documents\Rust-Writing-Studio)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.73s
+     Running `target\debug\studio.exe web 127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+^C    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.48s
+     Running `target\debug\studio.exe web 127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.45s
+     Running `target\debug\studio.exe web 127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+   Compiling rust-writing-studio v0.1.0 (C:\Users\HHHHH\Documents\Rust-Writing-Studio)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.86s
+     Running `target\debug\studio.exe web 127.0.0.1:3000`
+Rust Writing Studio 網頁版：http://127.0.0.1:3000
+
+error: process didn't exit successfully: `target\debug\studio.exe web 127.0.0.1:3000` (exit code: 0xc000013a, STATUS_CONTROL_C_EXIT)
+^C
