@@ -71,7 +71,107 @@ fn detect_llama_flags(llama_cli: &str) -> LlamaFlags {
     if help.contains("--no-display-prompt") {
         flags.extra.push("--no-display-prompt".to_owned());
     }
+    if help.contains("--reasoning-budget") {
+        flags.extra.push("--reasoning-budget".to_owned());
+        flags.extra.push("0".to_owned());
+    }
     flags
+}
+
+/// Strip llama.cpp CLI banners, echoed prompts, thinking blocks (`[Start thinking]...[End thinking]`
+/// and `<think>...</think>`), and trailing speed stats so only story/review text is returned.
+fn clean_llama_output(raw: &str) -> String {
+    let mut text = raw.replace("\r\n", "\n");
+
+    // 1. If llama-cli printed `[End thinking]` (or `</think>`), keep everything after the last one.
+    for marker in ["[End thinking]", "</think>"] {
+        if let Some(idx) = text.rfind(marker) {
+            text = text[idx + marker.len()..].to_owned();
+        }
+    }
+
+    // 2. If an unclosed `[Start thinking]` or `<think>` remains (hit n_predict mid-thought),
+    // drop everything from that marker onward so English reasoning never leaks into chapters.
+    for marker in ["[Start thinking]", "<think>"] {
+        if let Some(idx) = text.find(marker) {
+            text = text[..idx].to_owned();
+        }
+    }
+
+    // 3. Remove trailing llama-cli stats / exit prompt (`[ Prompt: ... ]`, `>`, `Exiting...`).
+    if let Some(idx) = text.rfind("[ Prompt:") {
+        text = text[..idx].to_owned();
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    let mut end = lines.len();
+    while end > 0 {
+        let trimmed = lines[end - 1].trim();
+        if trimmed.is_empty() || trimmed == ">" || trimmed == "Exiting..." || trimmed == "(End)" {
+            end -= 1;
+        } else {
+            break;
+        }
+    }
+    let mut start = 0;
+    // Skip leading llama-cli banner / echoed prompt if present.
+    let has_banner = lines[..end].iter().any(|l| {
+        let t = l.trim();
+        t.starts_with("Loading model")
+            || t.starts_with("available commands:")
+            || (t.starts_with("build") && t.contains(':'))
+    });
+    if has_banner {
+        // After banner + echoed prompt, llama-cli usually prints a blank line before the answer,
+        // or starts directly after `> ...` echoed prompt lines.
+        if let Some(cmd_idx) = lines[..end]
+            .iter()
+            .position(|l| l.trim().starts_with("available commands:"))
+        {
+            start = cmd_idx + 1;
+            while start < end && !lines[start].trim().is_empty() {
+                start += 1;
+            }
+            while start < end && lines[start].trim().is_empty() {
+                start += 1;
+            }
+            // Skip echoed prompt block if it begins with `> `
+            if start < end && lines[start].trim_start().starts_with("> ") {
+                while start < end && !lines[start].trim().is_empty() {
+                    start += 1;
+                }
+            }
+        }
+    }
+    let mut out = lines[start..end].join("\n").trim().to_owned();
+    // Strip accidental `[輸出]` echo if present
+    if let Some(idx) = out.rfind("[輸出]") {
+        let after = out[idx + "[輸出]".len()..].trim();
+        if !after.is_empty() {
+            out = after.to_owned();
+        }
+    }
+    out
+}
+
+fn language_spec(code: Option<&str>) -> (&'static str, &'static str) {
+    match code.unwrap_or("zh-TW").trim() {
+        "zh-CN" => (
+            "简体中文",
+            "【语言强制规定】全程只能使用简体中文输出正文或检讨意见，禁止输出英文思考过程、英文标题或英文分析。",
+        ),
+        "ja" => (
+            "日本語",
+            "【言語指定】必ず日本語のみで出力してください。英語の思考過程や説明を出力しないでください。",
+        ),
+        "en" => (
+            "English",
+            "[Language Requirement] Write the entire output strictly in natural English. Do not include internal thinking traces.",
+        ),
+        _ => (
+            "繁體中文（台灣用語）",
+            "【語言強制規定】全程必須只使用繁體中文（台灣用語）輸出正文或檢討意見，禁止輸出英文思考過程（Thinking Process）、英文標題或英文分析。",
+        ),
+    }
 }
 
 #[derive(Clone)]
@@ -135,6 +235,7 @@ struct GenerateRequest {
     stage: Option<String>,
     length: Option<u32>,
     rating: Option<String>,
+    language: Option<String>,
     temperature: Option<f32>,
     ctx_size: Option<u32>,
     repeat_penalty: Option<f32>,
@@ -816,8 +917,9 @@ async fn generate(
     } else {
         bible.chars().take(bible_limit).collect::<String>()
     };
-    // Keep prompt compact for 8GB VRAM local models.
-    let context_trimmed: String = safe_context
+    // Keep prompt compact for 8GB VRAM local models and strip any historical CLI noise.
+    let cleaned_context = clean_llama_output(&safe_context);
+    let context_trimmed: String = cleaned_context
         .chars()
         .rev()
         .take(context_limit)
@@ -825,8 +927,11 @@ async fn generate(
         .into_iter()
         .rev()
         .collect();
+    let (lang_label, lang_rule) = language_spec(request.language.as_deref());
     let prompt = format!(
-        "你是專業繁體中文輕小說寫作助手。直接輸出正文，不要解釋、不要Markdown圍欄、不要重複指令。\n\
+        "你是專業輕小說寫作與編輯助手。直接輸出內容，不要解釋、不要Markdown圍欄、不要重複指令。\n\
+        {lang_rule}\n\
+        [輸出語言]{lang_label}\n\
         [內容分級]{rating}\n\
         [任務]{skill}\n\
         [章節]{title}\n\
@@ -834,8 +939,11 @@ async fn generate(
         [目標字數]約{length}字（可略少但要完整）\n\
         [故事聖經/不可違背]\n{bible}\n\
         [本次指示]\n{brief}\n\
-        [前文/草稿（延續用）]\n{context}\n\
+        [前文/草稿（必須延續銜接）]\n{context}\n\
+        再次提醒：只輸出「{lang_label}」，不要輸出任何思考過程或英文分析。\n\
         [輸出]\n",
+        lang_rule = lang_rule,
+        lang_label = lang_label,
         rating = rating,
         skill = skill,
         title = request.title.trim(),
@@ -949,8 +1057,14 @@ async fn generate(
             hint
         )));
     }
-    let draft = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    let raw_stdout = String::from_utf8_lossy(&output.stdout);
+    let draft = clean_llama_output(&raw_stdout);
     if draft.is_empty() {
+        if raw_stdout.contains("[Start thinking]") || raw_stdout.contains("<think>") {
+            return Err(ApiError::bad_request(
+                "模型把 token 預算全部花在英文思考過程（Thinking Process），尚未輸出正文。請提高「目標篇幅」、改用非推理型 4B 模型，或確認 llama-cli 支援 --reasoning-budget 0。",
+            ));
+        }
         return Err(ApiError::bad_request(
             "模型沒有輸出內容；請檢查模型格式、ctx-size 與推論參數。",
         ));
@@ -962,7 +1076,8 @@ async fn generate(
             "ctx_size": ctx_size,
             "temperature": temperature,
             "repeat_penalty": repeat_penalty,
-            "top_p": top_p
+            "top_p": top_p,
+            "language": lang_label
         }
     })))
 }
@@ -1222,5 +1337,34 @@ impl IntoResponse for ApiError {
             .headers_mut()
             .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
         response
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strips_banner_thinking_and_stats() {
+        let raw = "Loading model...\n\nbuild : b13709\navailable commands:\n  /exit stop\n\n> prompt here\n\n[Start thinking]\n\nThinking Process:\n1. Analyze in English\n\n[End thinking]\n\n「這……到底是什麼？」蕾娜塔驚呼。\n\n(End)\n\n[ Prompt: 532.2 t/s | Generation: 30.4 t/s ]\n\n>\n\nExiting...";
+        assert_eq!(clean_llama_output(raw), "「這……到底是什麼？」蕾娜塔驚呼。");
+    }
+
+    #[test]
+    fn drops_unclosed_thinking_block() {
+        let raw = "[Start thinking]\n\nThinking Process:\n1. Still thinking in English...";
+        assert_eq!(clean_llama_output(raw), "");
+    }
+
+    #[test]
+    fn strips_xml_think_tags() {
+        let raw = "<think>English reasoning</think>\n\n少女推開門，風雪撲面而來。";
+        assert_eq!(clean_llama_output(raw), "少女推開門，風雪撲面而來。");
+    }
+
+    #[test]
+    fn preserves_plain_story_text() {
+        let raw = "晨光穿過窗簾。\n\n他站起身。";
+        assert_eq!(clean_llama_output(raw), "晨光穿過窗簾。\n\n他站起身。");
     }
 }
