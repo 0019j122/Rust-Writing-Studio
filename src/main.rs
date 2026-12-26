@@ -803,14 +803,28 @@ async fn generate(
         .clamp(0.8, 2.0);
     let top_p = request.top_p.or(settings.top_p).unwrap_or(0.92).clamp(0.1, 1.0);
 
+    let (bible_limit, context_limit) = if ctx_size <= 4096 {
+        (1600, 2400)
+    } else if ctx_size <= 8192 {
+        (3000, 4500)
+    } else {
+        (4000, 6000)
+    };
     let bible = read_bible(&state.root).await;
     let bible_block = if bible.trim().is_empty() {
         "（尚未設定；請遵守既有內容與使用者指示）".to_owned()
     } else {
-        bible.chars().take(4000).collect::<String>()
+        bible.chars().take(bible_limit).collect::<String>()
     };
-    // Keep prompt compact for 4B local model.
-    let context_trimmed: String = safe_context.chars().rev().take(6000).collect::<Vec<_>>().into_iter().rev().collect();
+    // Keep prompt compact for 8GB VRAM local models.
+    let context_trimmed: String = safe_context
+        .chars()
+        .rev()
+        .take(context_limit)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
     let prompt = format!(
         "你是專業繁體中文輕小說寫作助手。直接輸出正文，不要解釋、不要Markdown圍欄、不要重複指令。\n\
         [內容分級]{rating}\n\
