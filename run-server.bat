@@ -11,4 +11,5 @@ if errorlevel 1 (
     echo.
     echo The Rust Writing Studio server stopped with an error.
     echo See logs\studio-startup.log for details.
+    pause
 )

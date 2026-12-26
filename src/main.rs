@@ -538,9 +538,8 @@ async fn select_model(
     let path = {
         let candidate = FsPath::new(raw);
         match candidate.parent() {
-            None | Some(parent) if parent.as_os_str().is_empty() => {
-                state.root.join("models").join(raw)
-            }
+            None => state.root.join("models").join(raw),
+            Some(parent) if parent.as_os_str().is_empty() => state.root.join("models").join(raw),
             _ => candidate.to_path_buf(),
         }
     };
@@ -682,10 +681,10 @@ async fn upload_model(
                 "檔案標頭不是 GGUF；原有的本機模型未被覆蓋。",
             ));
         }
-        fs::rename(&temp_path, &path).await.map_err(|error| {
+        if let Err(error) = fs::rename(&temp_path, &path).await {
             let _ = fs::remove_file(&temp_path).await;
-            ApiError::internal(error)
-        })?;
+            return Err(ApiError::internal(error));
+        }
         target = Some(path);
     }
     let path = target.ok_or_else(|| ApiError::bad_request("請選擇 GGUF 檔案。"))?;
