@@ -117,6 +117,13 @@
     .chapter-open span { display: block; margin-top: 5px; color: #9b988f; font-size: 9px; }
     .chapter-delete { flex: 0 0 auto; width: 24px; height: 24px; margin-top: 4px; border: 0; border-radius: 6px; background: transparent; color: #b8a9a2; font-size: 12px; line-height: 1; cursor: pointer; }
     .chapter-delete:hover { background: #f3e1dc; color: #a24a43; }
+    .chapter-order { flex: 0 0 auto; width: 22px; margin-top: 9px; color: #b7b0a5; font-size: 9px; font-variant-numeric: tabular-nums; text-align: center; }
+    .chapter-move { display: flex; flex-direction: column; flex: 0 0 auto; gap: 2px; margin-top: 4px; }
+    .chapter-move button { width: 20px; height: 16px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #a39b90; font-size: 10px; line-height: 1; cursor: pointer; }
+    .chapter-move button:hover:not(:disabled) { background: #ece5dc; color: #5e4a58; }
+    .chapter-move button:disabled { opacity: .28; cursor: default; }
+    .chapter-choice.dragging { opacity: .45; }
+    .chapter-choice.drag-over { outline: 1px dashed var(--plum); }
     .editor-card { overflow: hidden; }
     .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px; border-bottom: 1px solid var(--line); }
     .editor-state { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; }
@@ -225,18 +232,39 @@
 <body>
   <div id="app"></div>
   <script>
-    const state = { page: "home", chapters: [], members: [], settings: {}, skills: [], selected: null, drafts: {}, review: "", notes: [], busy: false };
+    window.addEventListener('error', (e) => {
+      const app = document.getElementById('app');
+      if (app && (!app.innerHTML || app.innerHTML.trim() === '')) {
+        app.innerHTML = '<main class="page"><div class="card" style="margin:40px auto;padding:24px;max-width:760px"><div class="eyebrow">頁面錯誤</div><h1 style="font-size:22px">網頁載入失敗</h1><p class="subtitle" style="white-space:pre-wrap"></p></div></main>';
+        app.querySelector('.subtitle').textContent = (e.message || 'Unknown error') + '\n' + (e.filename||'') + ':' + (e.lineno||'');
+      }
+    });
+    const validPages = ["home", "write", "bible", "review", "sop", "team", "integrations", "skills"];
+    const requestedPage = new URLSearchParams(location.search).get("page");
+    const state = { page: validPages.includes(requestedPage) ? requestedPage : "home", chapters: [], members: [], settings: {}, skills: [], selected: null, drafts: {}, review: "", notes: [], busy: false, bible: "", sort: localStorage.getItem("chapter-sort") || "order", dragId: null, models: [], modelDir: "" };
     const nav = [
       { id: "home", icon: "⌂", label: "工作室總覽", group: "創作" },
       { id: "write", icon: "✎", label: "章節寫作", group: "創作" },
+      { id: "bible", icon: "⌖", label: "故事聖經", group: "創作" },
       { id: "review", icon: "◎", label: "閱讀與檢討", group: "編輯" },
+      { id: "sop", icon: "▣", label: "製作看板/SOP", group: "編輯" },
       { id: "team", icon: "♧", label: "工作室編制", group: "編輯" },
-      { id: "integrations", icon: "⌘", label: "模型與知識庫", group: "資源" },
+      { id: "integrations", icon: "⌘", label: "模型與硬體", group: "資源" },
       { id: "skills", icon: "✧", label: "Skills 工具箱", group: "資源" },
     ];
     const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
     const stamp = seconds => seconds ? new Date(seconds * 1000).toLocaleDateString("zh-TW", { month: "short", day: "numeric" }) : "剛剛";
+    const statusLabel = s => ({draft:"草稿", review:"待檢討", final:"定稿"}[s] || "草稿");
+    const statusColor = s => ({draft:"#9b988f", review:"#b07a45", final:"#6f8a63"}[s] || "#9b988f");
     const selectedChapter = () => state.chapters.find(ch => ch.id === state.selected);
+    function sortedChapters() {
+      const list = [...state.chapters];
+      if (state.sort === "number") return list.sort((a, b) => (chapterNumber(a) ?? 999999) - (chapterNumber(b) ?? 999999) || a.id.localeCompare(b.id));
+      if (state.sort === "title") return list.sort((a, b) => a.title.localeCompare(b.title, "zh-Hant"));
+      if (state.sort === "updated") return list.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+      if (state.sort === "words") return list.sort((a, b) => b.words - a.words);
+      return list;
+    }
     async function api(url, options = {}) {
       const response = await fetch(url, options);
       const payload = await response.json().catch(() => ({}));
@@ -244,10 +272,13 @@
       return payload;
     }
     async function refresh() {
-      const [workspace, skills] = await Promise.all([api("/api/workspace"), api("/api/skills")]);
+      const [workspace, skills, models] = await Promise.all([api("/api/workspace"), api("/api/skills"), api("/api/models")]);
       state.chapters = workspace.chapters;
       state.members = workspace.members;
       state.settings = workspace.settings;
+      state.bible = workspace.bible || "";
+      state.models = models.models || [];
+      state.modelDir = models.directory || "";
       state.skills = [...skills.skills, ...skills.custom.map(skill => ({ ...skill, description: "從本機匯入的 Markdown Skill" }))];
       if (!state.selected || !state.chapters.some(ch => ch.id === state.selected)) state.selected = state.chapters[0]?.id || null;
       render();
@@ -277,25 +308,27 @@
     }
     function homePage() {
       const words = state.chapters.reduce((sum, ch) => sum + ch.words, 0);
+      const finals = state.chapters.filter(c=>c.status==="final").length;
       const latest = state.chapters.slice(0, 4);
+      const bibleReady = (state.bible || "").trim().length > 30;
       const steps = [
-        ["構思與大綱", "總撰寫 · 霧島蒼", "就緒"],
-        ["初稿撰寫", "總撰寫 · 輕小說主筆", "進行中"],
-        ["第一輪閱讀檢討", "月縞澪 · 櫻峰爽子 · 月奈", "待安排"],
-        ["編輯彙整與定稿", "劉川莉央 · 霧島蒼", "待安排"],
+        ["構思與大綱", "總撰寫 · 霧島蒼", bibleReady ? "聖經已備" : "先寫故事聖經"],
+        ["初稿撰寫", "總撰寫 · 輕小說主筆", "600-1200字分段"],
+        ["第一輪閱讀檢討", "月縞澪 · 櫻峰爽子 · 月奈", "檢討→修訂→複核"],
+        ["編輯彙整與定稿", "劉川莉央 · 霧島蒼", `${finals} 章定稿`],
       ];
-      return heading("工作室 · 今日創作", "讓故事，長出自己的翅膀。", "從一個場景、一句對話開始；編輯室已為下一個故事備好位置。", `<button class="button" data-action="new-chapter">＋　建立新章節</button>`) +
+      return heading("工作室 · 今日創作", "讓故事，長出自己的翅膀。", "8GB VRAM / 28GB RAM 單機模式：用故事聖經控一致性，用分段生成控品質，用檢討流程控出貨。", `<button class="button" data-action="new-chapter">＋　建立新章節</button>`) +
         `<div class="grid stats">
-          <div class="card stat"><div class="stat-top"><span>作品章節</span><span class="stat-symbol">▤</span></div><div class="stat-number">${state.chapters.length}</div><div class="stat-note">正在累積的故事片段</div></div>
+          <div class="card stat"><div class="stat-top"><span>作品章節</span><span class="stat-symbol">▤</span></div><div class="stat-number">${state.chapters.length}</div><div class="stat-note">定稿 ${finals} / ${state.chapters.length || 0}</div></div>
           <div class="card stat"><div class="stat-top"><span>累計字數</span><span class="stat-symbol">文</span></div><div class="stat-number">${words.toLocaleString()}</div><div class="stat-note">以中文字符計算</div></div>
-          <div class="card stat"><div class="stat-top"><span>工作室成員</span><span class="stat-symbol">♧</span></div><div class="stat-number">${state.members.length}</div><div class="stat-note">閱讀、編輯與主筆協作</div></div>
-          <div class="card stat"><div class="stat-top"><span>本機模型</span><span class="stat-symbol">◇</span></div><div class="stat-number" style="font-size:${state.settings.model_path ? "17px" : "21px"}">${state.settings.model_path ? "已設定" : "尚未載入"}</div><div class="stat-note">${state.settings.model_path ? esc(state.settings.model_path.split(/[\\/]/).pop()) : "連接 GGUF 開始生成"}</div></div>
+          <div class="card stat"><div class="stat-top"><span>故事聖經</span><span class="stat-symbol">⌖</span></div><div class="stat-number" style="font-size:${bibleReady?"20px":"18px"}">${bibleReady?"已建立":"未建立"}</div><div class="stat-note">${bibleReady?"生成會自動引用":"先補世界觀/角色/禁忌"}</div></div>
+          <div class="card stat"><div class="stat-top"><span>本機模型</span><span class="stat-symbol">◇</span></div><div class="stat-number" style="font-size:${state.settings.model_path ? "17px" : "21px"}">${state.settings.model_path ? "已設定" : "尚未載入"}</div><div class="stat-note">${state.settings.model_path ? esc((state.settings.model_path.split(/[\\/]/).pop()||"").slice(0,28)) : "連接 GGUF 開始生成"}</div></div>
         </div>
         <div class="grid dashboard-grid">
-          <article class="card"><div class="card-head"><div><div class="card-title">最近的稿件</div><div class="card-sub">所有靈感，都值得有個落腳處</div></div><button class="button ghost small" data-page="write">開啟寫作台　→</button></div><div class="card-body">${latest.length ? `<div class="recent-list">${latest.map((ch,index) => `<div class="recent-row" data-open="${esc(ch.id)}"><div class="chapter-icon">${String(index+1).padStart(2,"0")}</div><div><div class="recent-title">${esc(ch.title)}</div><div class="recent-meta">最後編輯 ${stamp(ch.updated)} · Markdown</div></div><div class="recent-words">${ch.words.toLocaleString()} 字</div></div>`).join("")}</div>` : `<div class="empty">第一頁還是空白的。<br>也許它正等著你寫下第一句。</div>`}</div></article>
+          <article class="card"><div class="card-head"><div><div class="card-title">章節序列</div><div class="card-sub">依寫作台「作品章節」順序排列；可在那裡拖曳或按 ↑↓ 調動</div></div><button class="button ghost small" data-page="write">開啟寫作台　→</button></div><div class="card-body">${latest.length ? `<div class="recent-list">${latest.map((ch,index) => `<div class="recent-row" data-open="${esc(ch.id)}"><div class="chapter-icon">${String(index+1).padStart(2,"0")}</div><div><div class="recent-title">${esc(ch.title)}</div><div class="recent-meta">最後編輯 ${stamp(ch.updated)} · <span style="color:${statusColor(ch.status)}">${statusLabel(ch.status)}</span></div></div><div class="recent-words">${ch.words.toLocaleString()} 字</div></div>`).join("")}</div>` : `<div class="empty">第一頁還是空白的。<br>也許它正等著你寫下第一句。</div>`}</div></article>
           <article class="card"><div class="card-head"><div><div class="card-title">創作流程</div><div class="card-sub">一間工作室，一條完整產線</div></div><span class="eyebrow">4 STAGES</span></div><div class="card-body pipeline">${steps.map((step,index) => `<div class="pipeline-step"><span class="step-number ${index===1?"current":""}">${index+1}</span><div><div class="step-name">${step[0]}</div><div class="step-owner">${step[1]}</div></div><span class="step-status">${step[2]}</span></div>`).join("")}</div></article>
         </div>
-        <article class="card inspiration"><div class="eyebrow">編輯室的一句話</div><blockquote>「故事不是從完美開始的。它從一句不肯放棄的話開始。」</blockquote><cite>— 紙鳶工作室・創作備忘</cite></article>`;
+        <article class="card inspiration"><div class="eyebrow">8GB 單機生產原則</div><blockquote>「不要問 4B 模型一次寫完一本書；要讓它每次穩穩寫好一段。」</blockquote><cite>— 紙鳶工作室・製作守則（分段生成 / 聖經鎖定 / 人工定稿）</cite></article>`;
     }
     function writerPage() {
       const chapter = selectedChapter();
@@ -305,10 +338,13 @@
       const skillOptions = state.skills.map(skill => `<option value="${esc(skill.id)}">${esc(skill.name)}</option>`).join("");
       return heading("寫作桌 · Manuscript", "把腦海裡的世界，寫下來。", "章節自動以 Markdown 保存於本機；選擇模型與 Skill 後，可從構想延伸成初稿。", `<button class="button secondary" data-action="new-chapter">＋　新章節</button>`) +
         `<div class="writer-layout">
-          <aside class="card chapter-list"><div class="list-head"><span>作品章節</span><button class="button ghost small" data-action="new-chapter">＋</button></div>${state.chapters.length ? state.chapters.map(ch => `<div class="chapter-choice ${state.selected===ch.id?"active":""}"><button class="chapter-open" data-open="${esc(ch.id)}"><strong>${esc(ch.title)}</strong><span>${ch.words.toLocaleString()} 字 · ${stamp(ch.updated)}</span></button><button class="chapter-delete" data-delete-chapter="${esc(ch.id)}" title="刪除章節" aria-label="刪除章節">✕</button></div>`).join("") : `<div class="empty">還沒有章節。<br>點擊＋建立第一章。</div>`}</aside>
+          <aside class="card chapter-list">
+            <div class="list-head"><span>作品章節</span><div style="display:flex;align-items:center;gap:5px"><select id="chapter-sort" class="select-input" style="height:26px;width:auto;padding:0 5px;font-size:9px" aria-label="章節排序方式"><option value="order" ${state.sort==="order"?"selected":""}>手動順序</option><option value="number" ${state.sort==="number"?"selected":""}>章節編號</option><option value="title" ${state.sort==="title"?"selected":""}>標題</option><option value="updated" ${state.sort==="updated"?"selected":""}>最近修改</option><option value="words" ${state.sort==="words"?"selected":""}>字數</option></select><button class="button ghost small" data-action="new-chapter">＋</button></div></div>
+            ${sortedChapters().length ? sortedChapters().map((ch, index) => `<div class="chapter-choice ${state.selected===ch.id?"active":""}" ${state.sort==="order"?`draggable="true" data-drag-chapter="${esc(ch.id)}"`:""}><span class="chapter-order">${String(index+1).padStart(2,"0")}</span><button class="chapter-open" data-open="${esc(ch.id)}"><strong>${esc(ch.title)}</strong><span>${ch.words.toLocaleString()} 字 · ${stamp(ch.updated)} · <span style="color:${statusColor(ch.status)}">${statusLabel(ch.status)}</span></span></button>${state.sort==="order"?`<div class="chapter-move"><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="-1" title="上移" aria-label="上移" ${index===0?"disabled":""}>↑</button><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="1" title="下移" aria-label="下移" ${index===sortedChapters().length-1?"disabled":""}>↓</button></div>`:""}<button class="chapter-delete" data-delete-chapter="${esc(ch.id)}" title="刪除章節" aria-label="刪除章節">✕</button></div>`).join("") : `<div class="empty">還沒有章節<br>點擊 ＋ 建立第一章</div>`}
+          </aside>
           <div>
             <section class="card editor-card">
-              <div class="editor-toolbar"><div class="editor-state"><i></i><span id="save-state">${hasUnsavedDraft ? "有未儲存的修改" : chapter ? "本機 Markdown 稿件" : "新稿尚未建立"}</span></div><div class="toolbar-actions"><button class="button secondary small" data-action="export-vault" ${state.settings.vault_path?"":"title='先連接 Obsidian Vault'"}>↗ 存入 Obsidian</button><button class="button small" data-action="save-chapter" ${chapter?"":"disabled"}>儲存稿件</button></div></div>
+              <div class="editor-toolbar"><div class="editor-state"><i></i><span id="save-state">${hasUnsavedDraft ? "有未儲存的修改" : chapter ? "本機 Markdown 稿件" : "新稿尚未建立"}</span>${chapter?`<select id="chapter-status" class="select-input" style="height:28px;width:auto;padding:0 8px;font-size:10px"><option value="draft" ${chapter.status==="draft"?"selected":""}>草稿</option><option value="review" ${chapter.status==="review"?"selected":""}>待檢討</option><option value="final" ${chapter.status==="final"?"selected":""}>定稿</option></select>`:""}</div><div class="toolbar-actions"><button class="button secondary small" data-action="export-vault" ${state.settings.vault_path?"":"title='先連接 Obsidian Vault'"}>↗ 存入 Obsidian</button><button class="button small" data-action="save-chapter" ${chapter?"":"disabled"}>儲存稿件</button></div></div>
               <div class="editor-inputs"><input id="chapter-title" class="text-input" placeholder="章節標題，例如：第一話・雨停之前" value="${esc(draft?.title || "")}" ${chapter?"":"disabled"}></div>
               <textarea id="chapter-content" class="editor-area" placeholder="先寫下一個畫面。可以是不合時宜的腳步聲、一封寄錯的信，或主角忽然想起的某句話……" ${chapter?"":"disabled"}>${esc(draft?.content.replace(/^#.*(?:\r?\n)?/, "").trimStart() || "")}</textarea>
               <div class="editor-footer"><span>UTF-8　·　Markdown</span><span id="word-count">${draft?.words || 0} 字</span></div>
@@ -317,11 +353,11 @@
               <div class="gen-grid">
                 <label class="field">本章節奏<select id="stage-select" class="select-input">${stages.map(stage=>`<option>${stage}</option>`).join("")}</select></label>
                 <label class="field">執行 Skill<select id="skill-select" class="select-input">${skillOptions}</select></label>
-                <label class="field">目標篇幅<select id="length-select" class="select-input"><option value="800">短場景 · 約 800 字</option><option value="2000" selected>一般章節 · 約 2,000 字</option><option value="4000">長章節 · 約 4,000 字</option></select></label>
+                <label class="field">目標篇幅（8GB 建議分段）<select id="length-select" class="select-input"><option value="600">短段落 · 約 600 字（最快）</option><option value="1200" selected>一節 · 約 1,200 字（建議）</option><option value="2000">長節 · 約 2,000 字（慢）</option></select></label>
                 <label class="field">內容分級<select id="rating-select" class="select-input"><option value="general" selected>一般</option><option value="r18">R18</option></select></label>
                 <label class="field full">故事構想<textarea id="story-brief" class="text-area" placeholder="這一章要發生什麼？主角想要什麼、遇上什麼阻礙，又會付出什麼代價？"></textarea></label>
               </div>
-              <div class="gen-actions"><span class="hint">親密題材僅限明確成年且合意的角色。<br>推論需安裝 llama.cpp，並先載入 GGUF 模型。</span><button class="button" data-action="generate">✧　生成初稿</button></div>
+              <div class="gen-actions"><span class="hint">8GB 機器：優先 600~1200 字分段生成，再人工修。<br>系統會自動注入故事聖經與前一章尾段；逾時請降 ctx/長度。</span><button class="button" data-action="generate">✧　生成初稿</button></div>
             </section>
           </div>
         </div>`;
@@ -354,21 +390,31 @@
       const vault = state.settings.vault_path || "";
       const llamaCli = state.settings.llama_cli_path || "";
       const gpuLayers = Number.isInteger(state.settings.gpu_layers) ? state.settings.gpu_layers : 999;
-      return heading("Local AI · Integrations", "模型留在本機，資料留在本機。", "選定 GGUF 模型、設定 llama.cpp 執行方式，並可連接 Obsidian Vault。")+
+      const ctxSize = state.settings.ctx_size || 8192;
+      const temp = state.settings.temperature ?? 0.8;
+      const rp = state.settings.repeat_penalty ?? 1.1;
+      const topP = state.settings.top_p ?? 0.92;
+      return heading("Local AI · 模型與硬體", "模型留在本機，資料留在本機。", "這台工作室機是 8GB VRAM / 28GB RAM：重點不是拉大參數，而是把 4B 模型跑穩、把流程跑順。")+
         `<div class="grid integration-grid">
-          <section class="card integration-card"><div class="integration-heading"><div class="integration-mark">◈</div><div><h2>GGUF 本機模型</h2><p>llama.cpp 推論 · GPU 優先</p></div></div>
+          <section class="card integration-card"><div class="integration-heading"><div class="integration-mark">◈</div><div><h2>GGUF 本機模型</h2><p>llama.cpp 推論 · GPU 優先 · 8GB 友善</p></div></div>
             <label class="field">模型檔案路徑<input id="model-path" class="text-input" placeholder="C:\\path\\to\\model.gguf" value="${esc(model)}"></label>
             <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="button small" data-action="load-model">設定模型路徑</button><label class="button secondary small" for="model-upload" style="cursor:pointer">上傳 GGUF<input id="model-upload" type="file" accept=".gguf"></label></div>
-            <div class="model-drop"><div><div style="font-size:20px">⬡</div><strong>${model ? esc(model.split(/[\\\\/]/).pop()) : "尚未選擇本機模型"}</strong><span>${model ? "已設定；生成時會透過 llama-cli 推論" : "GGUF 格式 · 可直接選本機路徑"}</span></div></div>
+            <div class="model-drop"><div><div style="font-size:20px">⬡</div><strong>${model ? esc(model.split(/[\\/]/).pop()) : "尚未選擇本機模型"}</strong><span>${model ? "已設定；生成時會透過 llama-cli 推論" : "建議：4B Q4_K_M / Q6_K（8GB 可全層上 GPU）"}</span></div></div>
             <label class="field" style="margin-top:10px">llama-cli 路徑（可選）<input id="llama-cli-path" class="text-input" placeholder="例如 C:\\llama.cpp\\llama-cli.exe（留空則使用 PATH）" value="${esc(llamaCli)}"></label>
-            <label class="field" style="margin-top:10px">GPU 層數（-ngl，越大越多 GPU；999 = 盡量全 GPU）<input id="gpu-layers" class="text-input" type="number" min="0" max="999" value="${esc(String(gpuLayers))}"></label>
+            <div class="gen-grid" style="margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr))">
+              <label class="field">GPU 層數 (-ngl)<input id="gpu-layers" class="text-input" type="number" min="0" max="999" value="${esc(String(gpuLayers))}"></label>
+              <label class="field">上下文 ctx-size<input id="ctx-size" class="text-input" type="number" min="2048" max="32768" value="${esc(String(ctxSize))}"></label>
+              <label class="field">Temperature<input id="temp" class="text-input" type="number" step="0.05" min="0.1" max="1.5" value="${esc(String(temp))}"></label>
+              <label class="field">Repeat Penalty<input id="repeat-penalty" class="text-input" type="number" step="0.05" min="0.8" max="2.0" value="${esc(String(rp))}"></label>
+              <label class="field">Top-p<input id="top-p" class="text-input" type="number" step="0.01" min="0.1" max="1.0" value="${esc(String(topP))}"></label>
+            </div>
             <div style="display:flex;gap:8px;margin-top:10px"><button class="button secondary small" data-action="save-runtime">儲存推論設定</button></div>
-            <div class="integration-note">需要安裝含 GPU 後端的 <code>llama.cpp</code>（CUDA、Metal 或 Vulkan），並將 <code>llama-cli</code> 加入啟動工作室時的 PATH；也可填執行檔完整路徑。GPU 層數預設 999，會要求盡量將模型層放入 VRAM。VRAM 不足時可調低層數，剩餘層由主記憶體/CPU 處理；若要避免 CPU 回退，模型與 KV 快取必須能完整放進 VRAM。</div>
+            <div class="integration-note">8GB VRAM 建議：4B 模型 + <code>ctx 8192</code> + <code>ngl 999</code>。若爆 VRAM/OOM，先降 <code>ctx</code> 到 4096，再降生成長度。後端已加 300 秒逾時保護與 prompt 檔案模式（避免長提示命令列爆掉）。</div>
           </section>
           <section class="card integration-card"><div class="integration-heading"><div class="integration-mark">◎</div><div><h2>Obsidian Vault</h2><p>匯入 Markdown 筆記 / 匯出章節</p></div></div>
             <label class="field">Vault 資料夾路徑<input id="vault-path" class="text-input" placeholder="C:\\Users\\you\\Documents\\MyVault" value="${esc(vault)}"></label>
             <div style="display:flex;gap:8px;margin-top:10px"><button class="button small" data-action="connect-vault">連接 Vault</button><button class="button secondary small" data-action="list-notes">瀏覽筆記</button></div>
-            <div class="integration-note">設定本機 Obsidian Vault 路徑後，可匯入 Vault 中的 Markdown 筆記，也可把章節匯出到 Vault 的「Rust Writing Studio」資料夾。</div>
+            <div class="integration-note">設定本機 Obsidian Vault 路徑後，可匯入 Vault 中的 Markdown 筆記，也可把章節匯出到 Vault 的「Rust Writing Studio」資料夾。建議把 bible.md / 定稿章節定期匯出備份。</div>
             <div class="notes-list" id="notes-list">${state.notes.length ? renderNotes() : ""}</div>
           </section>
         </div>`;
@@ -376,13 +422,86 @@
 function renderNotes() {
       return state.notes.map(note=>`<div class="note-row"><span title="${esc(note)}">▤　${esc(note)}</span><button class="button secondary small" data-import-note="${esc(note)}">匯入</button></div>`).join("");
     }
+    function biblePage() {
+      const stats = [
+        ["章節數", state.chapters.length],
+        ["定稿", state.chapters.filter(c=>c.status==="final").length],
+        ["待檢討", state.chapters.filter(c=>c.status==="review").length],
+        ["草稿", state.chapters.filter(c=>c.status==="draft").length],
+      ];
+      return heading("Story Bible · 故事聖經", "把世界觀一次定清楚，後面每章都省力。", "這份聖經會自動注入本機生成提示（節選），用來鎖定角色、口吻、禁忌與長線伏筆。8GB 機器最怕前後文漂移，聖經就是最便宜的穩定器。")+
+        `<div class="grid stats">${stats.map(s=>`<div class="card stat"><div class="stat-top"><span>${s[0]}</span></div><div class="stat-number">${s[1]}</div></div>`).join("")}</div>
+        <div class="grid integration-grid">
+          <section class="card integration-card" style="grid-column:1/-1">
+            <div class="integration-heading"><div class="integration-mark">⌖</div><div><h2>故事聖經（全書共用）</h2><p>角色 / 世界觀 / 語氣 / 禁忌 / 長線劇情 / 章節規格</p></div></div>
+            <form id="bible-form" class="skill-form">
+              <label class="field">聖經內容（Markdown）
+                <textarea id="bible-text" class="text-area" style="min-height:420px;font-family:'Noto Sans TC',monospace;font-size:12px;line-height:1.8" placeholder="# 作品聖經\n\n## 一句話賣點\n\n## 主角\n- 姓名/年齡/外在目標/內在缺口/說話習慣：\n\n## 主要配角\n\n## 世界規則（不可違背）\n\n## 關係線與伏筆\n\n## 文風與禁忌\n- 視角：\n- 語氣：\n- 禁忌：不要OOC、不要代寫作者沒要求的感情線、不要突然現代梗…\n\n## 章節規格（商業輕小說）\n- 每章 1500-2500 字\n- 開頭：承接上一章懸念\n- 中段：目標-阻礙-轉折-代價\n- 結尾：鉤子/新問題">${esc(state.bible||"")}</textarea>
+              </label>
+              <div class="gen-actions"><span class="hint">建議 800~2000 字內，寫重點就好。太長會擠占 8GB 機器的上下文空間。</span><button class="button" type="submit">儲存故事聖經</button></div>
+            </form>
+          </section>
+        </div>`;
+    }
+
+    function sopPage() {
+      const total = state.chapters.length;
+      const finals = state.chapters.filter(c=>c.status==="final").length;
+      const reviews = state.chapters.filter(c=>c.status==="review").length;
+      const drafts = state.chapters.filter(c=>c.status==="draft").length;
+      const words = state.chapters.reduce((s,c)=>s+c.words,0);
+      const targetPerDay = 1; // 1 chapter/day realistic on 8GB
+      return heading("Production · 製作看板 / SOP", "小團隊、爛機器，也要像流水線一樣穩定出貨。", "目標：8GB VRAM + 28GB RAM 單機，靠流程而不是硬體硬扛，穩定產出可販售的輕小說章節。")+
+        `<div class="grid stats">
+          <div class="card stat"><div class="stat-top"><span>總字數</span></div><div class="stat-number">${words.toLocaleString()}</div><div class="stat-note">累計產量</div></div>
+          <div class="card stat"><div class="stat-top"><span>草稿/待檢討/定稿</span></div><div class="stat-number" style="font-size:22px">${drafts}/${reviews}/${finals}</div><div class="stat-note">管線狀態</div></div>
+          <div class="card stat"><div class="stat-top"><span>建議日產能</span></div><div class="stat-number">${targetPerDay} 章</div><div class="stat-note">8GB 單機務實節奏</div></div>
+          <div class="card stat"><div class="stat-top"><span>單章目標</span></div><div class="stat-number" style="font-size:22px">1500-2500</div><div class="stat-note">字 / 章，完結鉤子必備</div></div>
+        </div>
+        <div class="grid dashboard-grid">
+          <article class="card"><div class="card-head"><div><div class="card-title">每日生產 SOP（8GB 單機版）</div><div class="card-sub">先穩定，再求快。快是流程帶來的，不是硬拼生成長度。</div></div></div><div class="card-body pipeline">
+            ${[
+              ["定今日章目標","主筆","用 3 句寫：主角要什麼/阻礙/本章結尾鉤子。寫入『本次指示』。"],
+              ["更新故事聖經","總撰寫","只補本章會用到的設定與前章結果，避免塞爆上下文。"],
+              ["生成初稿（800-1200字/次）","本機模型","4B 模型一次求一段，不要一次要 4000 字。分 2-3 次接寫。"],
+              ["人工修第一遍","主筆","補感官、對話個性、刪重複句。這一步決定品質。"],
+              ["檢討→修訂→複核","編輯部","用內建流程跑一次；修訂稿只進草稿，確認後再存檔。"],
+              ["定稿入庫","編輯部","狀態改『定稿』，匯出 Obsidian/備份。"],
+            ].map((s,i)=>`<div class="pipeline-step"><span class="step-number ${i<2?"current":""}">${i+1}</span><div><div class="step-name">${s[0]}</div><div class="step-owner">${s[1]} · ${s[2]}</div></div><span class="step-status">${i<2?"先做":"流程"}</span></div>`).join("")}
+          </div></article>
+          <article class="card"><div class="card-head"><div><div class="card-title">8GB 機器硬體守則</div><div class="card-sub">避免 OOM / 卡死 / 產出崩壞</div></div></div><div class="card-body">
+            <div class="integration-note" style="margin-top:0">
+              <b>模型選擇：</b>4B Q4_K_M~Q6_K 最穩；8GB 不要硬上 7B/8B 長上下文。<br><br>
+              <b>建議設定：</b>ctx-size 8192（先求穩）、GPU layers 999（4B 可全吃）、temp 0.7~0.9、repeat 1.1、top-p 0.92。<br><br>
+              <b>長度策略：</b>每次生成 600-1200 字，分段續寫；比一次 3000 字品質更好也更不易崩。<br><br>
+              <b>上下文策略：</b>只餵「故事聖經摘要 + 前一章尾 1500 字 + 本章大綱」。不要整本小說塞進去。<br><br>
+              <b>當機處理：</b>若 llama-cli 逾時/失敗，先降 ctx-size 到 4096、或把長度降到 600。<br><br>
+              <b>備份：</b>chapters/ 與 bible.md 定期複製到 Obsidian/Vault；模型檔不要重複上傳。
+            </div>
+          </div></article>
+        </div>
+        <article class="card" style="margin-top:16px"><div class="card-head"><div><div class="card-title">章節看板</div><div class="card-sub">一眼看見卡在哪一關</div></div></div><div class="card-body">
+          ${state.chapters.length?`<div class="recent-list">${state.chapters.map((ch,i)=>`<div class="recent-row" data-open="${esc(ch.id)}"><div class="chapter-icon">${String(i+1).padStart(2,"0")}</div><div><div class="recent-title">${esc(ch.title)}</div><div class="recent-meta">${stamp(ch.updated)} · ${ch.words.toLocaleString()} 字</div></div><div class="recent-words" style="color:${statusColor(ch.status)};font-weight:700">${statusLabel(ch.status)}</div></div>`).join("")}</div>`:`<div class="empty">還沒有章節。</div>`}
+        </div></article>`;
+    }
+
     function skillsPage() {
-      return heading("Studio Skills · Playbooks", "把好方法，整理成可重複的流程。", "使用內建創作技能，或把自己的 Markdown 工作法加入工具箱。")+
-        `<div class="skills-layout"><section class="card"><div class="card-head"><div><div class="card-title">可用技能</div><div class="card-sub">章節寫作時可直接選用</div></div><span class="eyebrow">${state.skills.length} SKILLS</span></div><div class="card-body">${state.skills.map(skill=>`<div class="skill-row"><div class="skill-mark">✧</div><div class="skill-info"><strong>${esc(skill.name)}</strong><span>${esc(skill.description||"本機 Markdown Skill")}</span></div><span class="status-pill">${skill.custom?"已匯入":"內建"}</span></div>`).join("")}</div></section>
-        <section class="card integration-card"><div class="integration-heading"><div class="integration-mark">＋</div><div><h2>新增 Markdown Skill</h2><p>以你的提示詞與檢核表擴充工作流</p></div></div><form class="skill-form" id="skill-form"><label class="field">技能名稱<input class="text-input" name="name" required maxlength="80" placeholder="例如：懸疑章回節奏"></label><label class="field">技能內容<textarea class="text-area" name="content" required maxlength="20000" placeholder="描述這項技能的輸入、步驟、品質標準與產出格式。"></textarea></label><div class="integration-note">使用者匯入的 Skill 會作為創作指令使用。請避免加入機密資料；工作室會把它與本章構想一併送進本機模型。</div><button class="button" type="submit">儲存至本機 Skill 庫</button></form></section></div>`;
+      return heading("Skills · 工具箱", "把工作流程沉澱成可重複使用的 Skill。", "內建 Skill 會直接餵給本機模型；自訂 Skill 以 Markdown 存在本機，方便依作品類型微調語氣與節奏。") +
+        `<div class="skills-layout">
+          <article class="card"><div class="card-head"><div><div class="card-title">Skill 清單</div><div class="card-sub">當前共 ${state.skills.length} 個可用流程</div></div></div><div class="card-body">
+            ${state.skills.map(skill => `<div class="skill-row"><div class="skill-mark">✧</div><div class="skill-info"><strong>${esc(skill.name)}</strong><span>${esc(skill.description || skill.id)}</span></div></div>`).join("")}
+          </div></article>
+          <article class="card"><div class="card-head"><div><div class="card-title">新增自訂 Skill</div><div class="card-sub">以 Markdown 編寫，儲存於本機工作室</div></div></div><div class="card-body">
+            <form id="skill-form" class="skill-form">
+              <label class="field">Skill 名稱<input id="skill-name" name="name" class="text-input" placeholder="例：本章節奏檢查" required></label>
+              <label class="field">Skill 內容<textarea id="skill-content" name="content" class="text-area" style="min-height:240px" placeholder="寫清楚角色口吻、禁忌、段落結構與輸出格式…" required></textarea></label>
+              <div class="gen-actions"><span class="hint">自訂 Skill 會連同故事聖經一併提供給生成流程。</span><button class="button" type="submit">儲存 Skill</button></div>
+            </form>
+          </div></article>
+        </div>`;
     }
     function render() {
-      const pages = { home: ["工作室總覽", homePage], write: ["章節寫作", writerPage], review: ["閱讀與檢討", reviewPage], team: ["工作室編制", teamPage], integrations: ["模型與知識庫", integrationsPage], skills: ["Skills 工具箱", skillsPage] };
+      const pages = { home: ["工作室總覽", homePage], write: ["章節寫作", writerPage], bible: ["故事聖經", biblePage], review: ["閱讀與檢討", reviewPage], sop: ["製作看板/SOP", sopPage], team: ["工作室編制", teamPage], integrations: ["模型與硬體", integrationsPage], skills: ["Skills 工具箱", skillsPage] };
       const [title, page] = pages[state.page] || pages.home;
       document.getElementById("app").innerHTML = layout(page(), title);
       bind();
@@ -391,13 +510,24 @@ function renderNotes() {
       document.querySelectorAll("[data-page]").forEach(el => el.addEventListener("click", () => { captureEditor(); state.page = el.dataset.page; render(); }));
       document.querySelectorAll("[data-open]").forEach(el => el.addEventListener("click", () => { captureEditor(); state.selected = el.dataset.open; state.page="write"; render(); }));
       document.querySelectorAll("[data-delete-chapter]").forEach(el => el.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); deleteChapter(el.dataset.deleteChapter); }));
+      document.getElementById("chapter-sort")?.addEventListener("change", (event) => { captureEditor(); state.sort = event.target.value; localStorage.setItem("chapter-sort", state.sort); render(); });
+      document.querySelectorAll("[data-move-chapter]").forEach(el => el.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); moveChapter(el.dataset.moveChapter, Number(el.dataset.dir)); }));
+      document.querySelectorAll("[data-drag-chapter]").forEach(el => {
+        el.addEventListener("dragstart", (event) => { captureEditor(); state.dragId = el.dataset.dragChapter; el.classList.add("dragging"); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", state.dragId); });
+        el.addEventListener("dragend", () => { state.dragId = null; document.querySelectorAll(".chapter-choice").forEach(row => row.classList.remove("dragging", "drag-over")); });
+        el.addEventListener("dragover", (event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; el.classList.add("drag-over"); });
+        el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+        el.addEventListener("drop", (event) => { event.preventDefault(); el.classList.remove("drag-over"); const from = state.dragId || event.dataTransfer.getData("text/plain"); if (from) reorderChapter(from, el.dataset.dragChapter); });
+      });
       document.querySelectorAll("[data-action]").forEach(el => el.addEventListener("click", () => runAction(el.dataset.action, el)));
       document.querySelectorAll("[data-review]").forEach(el => el.addEventListener("click", () => runReview(Number(el.dataset.review), el)));
       document.querySelectorAll("[data-import-note]").forEach(el => el.addEventListener("click", () => importNote(el.dataset.importNote).catch(error => toast(error.message, true))));
       document.getElementById("chapter-content")?.addEventListener("input", updateWordCount);
       document.getElementById("chapter-title")?.addEventListener("input", captureEditor);
+      document.getElementById("chapter-status")?.addEventListener("change", (e)=>updateChapterStatus(e.target.value));
       document.getElementById("model-upload")?.addEventListener("change", uploadModel);
       document.getElementById("skill-form")?.addEventListener("submit", saveSkill);
+      document.getElementById("bible-form")?.addEventListener("submit", saveBible);
     }
     function updateWordCount() {
       const count = [...(document.getElementById("chapter-content")?.value||"")].filter(ch => !/\s/.test(ch)).length;
@@ -433,7 +563,12 @@ function renderNotes() {
       if (!current) return currentContent || "";
       const currentNumber = chapterNumber(current);
       let previous = null;
-      if (currentNumber !== null) {
+      const ordered = sortedChapters().map(ch => ({ chapter: ch, draft: state.drafts[ch.id] || ch }));
+      const position = ordered.findIndex(item => item.chapter.id === current.id);
+      if (state.sort === "order" && position > 0) {
+        previous = ordered[position - 1].draft;
+      }
+      if (!previous && currentNumber !== null) {
         previous = state.chapters
           .map(ch => ({ chapter: ch, draft: state.drafts[ch.id] || ch }))
           .filter(item => chapterNumber(item.draft) === currentNumber - 1)
@@ -469,7 +604,7 @@ function renderNotes() {
         const result = await api("/api/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: chapter.title, brief, context: buildGenerationContext(context), skill, stage, length: 2000 })
+          body: JSON.stringify({ title: chapter.title, brief, context: buildGenerationContext(context), skill, stage, length: 1200 })
         });
         if (!result.draft?.trim()) throw new Error("模型沒有回傳內容，流程已停止；原稿保持不變。");
         return result.draft.trim();
@@ -536,6 +671,64 @@ function renderNotes() {
         toast("章節已刪除。");
       } catch (error) {
         toast(error.message || "刪除失敗", true);
+      }
+    }
+    async function applyChapterOrder(ids) {
+      try {
+        const byId = new Map(state.chapters.map(ch => [ch.id, ch]));
+        state.chapters = ids.map(id => byId.get(id)).filter(Boolean);
+        state.sort = "order";
+        localStorage.setItem("chapter-sort", "order");
+        render();
+        await api("/api/chapter/order", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids })
+        });
+        toast("章節順序已儲存。");
+      } catch (error) {
+        toast(error.message || "排序儲存失敗", true);
+        await refresh();
+      }
+    }
+    async function moveChapter(id, dir) {
+      const ids = state.chapters.map(ch => ch.id);
+      const from = ids.indexOf(id);
+      const to = from + dir;
+      if (from < 0 || to < 0 || to >= ids.length) return;
+      [ids[from], ids[to]] = [ids[to], ids[from]];
+      await applyChapterOrder(ids);
+    }
+    async function reorderChapter(fromId, toId) {
+      if (fromId === toId) return;
+      const ids = state.chapters.map(ch => ch.id);
+      const from = ids.indexOf(fromId);
+      const to = ids.indexOf(toId);
+      if (from < 0 || to < 0) return;
+      ids.splice(to, 0, ids.splice(from, 1)[0]);
+      await applyChapterOrder(ids);
+    }
+    async function updateChapterStatus(status) {
+      if (!state.selected) return;
+      try {
+        await api(`/api/chapter/${encodeURIComponent(state.selected)}/status`, {
+          method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({status})
+        });
+        const ch = state.chapters.find(c=>c.id===state.selected);
+        if (ch) ch.status = status;
+        toast(`章節狀態已更新為「${statusLabel(status)}」。`);
+        render();
+      } catch (error) {
+        toast(error.message || "狀態更新失敗", true);
+      }
+    }
+    async function saveBible(event) {
+      event.preventDefault();
+      const bible = document.getElementById("bible-text")?.value || "";
+      try {
+        await api("/api/bible", {method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({bible})});
+        state.bible = bible;
+        toast("故事聖經已儲存。後續生成會自動引用。");
+      } catch (error) {
+        toast(error.message || "儲存失敗", true);
       }
     }
     function createChapter() {
@@ -612,19 +805,21 @@ function renderNotes() {
       }
     }
     async function saveRuntimeSettings(button) {
-      const llamaCliPath = document.getElementById("llama-cli-path")?.value.trim() || "";
-      const gpuLayersRaw = document.getElementById("gpu-layers")?.value ?? "";
-      const gpuLayers = gpuLayersRaw === "" ? 999 : Number(gpuLayersRaw);
+      const payload = {
+        llama_cli_path: document.getElementById("llama-cli-path")?.value.trim() || "",
+        gpu_layers: Number(document.getElementById("gpu-layers")?.value ?? 999),
+        ctx_size: Number(document.getElementById("ctx-size")?.value ?? 8192),
+        temperature: Number(document.getElementById("temp")?.value ?? 0.8),
+        repeat_penalty: Number(document.getElementById("repeat-penalty")?.value ?? 1.1),
+        top_p: Number(document.getElementById("top-p")?.value ?? 0.92),
+      };
       button.disabled = true;
       try {
         const result = await api("/api/settings/runtime", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ llama_cli_path: llamaCliPath, gpu_layers: gpuLayers })
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
         });
-        state.settings.llama_cli_path = result.settings.llama_cli_path || null;
-        state.settings.gpu_layers = result.settings.gpu_layers;
-        toast("推論設定已儲存（GPU 層數：" + result.settings.gpu_layers + "）。");
+        state.settings = { ...state.settings, ...(result.settings || {}) };
+        toast("推論設定已儲存（8GB 建議：ctx 8192 / ngl 999 / temp 0.8）。");
       } catch (error) {
         toast(error.message || "儲存推論設定失敗", true);
       } finally {
