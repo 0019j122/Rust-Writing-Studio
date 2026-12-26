@@ -1,6 +1,10 @@
 {
-  "model_path": "\\\\?\\C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\studio-data\\models\\qwen3.5-9b-nsfw-captioning-v5.i1-Q3_K_S.gguf",
-  "vault_path": "\\\\?\\C:\\Users\\HHHHH\\AppData\\Local\\Programs\\Obsidian",
+  "model_path": "C:\\Users\\HHHHH\\Documents\\Rust-Writing-Studio\\studio-data\\models\\qwen3.5-9b-nsfw-captioning-v5.i1-Q3_K_S.gguf",
+  "vault_path": "C:\\Users\\HHHHH\\AppData\\Local\\Programs\\Obsidian",
   "llama_cli_path": null,
-  "gpu_layers": 999
+  "gpu_layers": 999,
+  "ctx_size": 8192,
+  "temperature": 0.8,
+  "repeat_penalty": 1.1,
+  "top_p": 0.92
 }

@@ -29,10 +29,56 @@ const MEMBERS: &[(&str, &str, &str)] = &[
     ("總撰寫", "輕小說主筆", "總撰寫"),
 ];
 
+/// Windows `std::fs::canonicalize` returns `\\?\C:\...` extended paths,
+/// which llama.cpp's GGUF reader cannot open. Strip the prefix for external tools and UI.
+fn clean_win_path(raw: &str) -> String {
+    #[cfg(windows)]
+    if let Some(rest) = raw.strip_prefix(r"\\?\") {
+        if let Some(unc) = rest.strip_prefix("UNC\\") {
+            return format!(r"\\{}", unc);
+        }
+        return rest.to_owned();
+    }
+    raw.to_owned()
+}
+
+#[derive(Clone, Default)]
+struct LlamaFlags {
+    extra: Vec<String>,
+}
+
+/// Different llama.cpp builds use different conversation flags:
+/// older builds use `-no-cnv`, newer builds use `--single-turn` and removed `-no-cnv`.
+/// Probe `--help` once per binary so generation works across versions.
+fn detect_llama_flags(llama_cli: &str) -> LlamaFlags {
+    let mut flags = LlamaFlags::default();
+    let help = Command::new(llama_cli)
+        .arg("--help")
+        .output()
+        .map(|output| {
+            format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            )
+        })
+        .unwrap_or_default();
+    if help.contains("--single-turn") {
+        flags.extra.push("--single-turn".to_owned());
+    } else if help.contains("-no-cnv") {
+        flags.extra.push("-no-cnv".to_owned());
+    }
+    if help.contains("--no-display-prompt") {
+        flags.extra.push("--no-display-prompt".to_owned());
+    }
+    flags
+}
+
 #[derive(Clone)]
 struct AppState {
     root: PathBuf,
     settings: Arc<Mutex<Settings>>,
+    cli_flags: Arc<Mutex<std::collections::HashMap<String, LlamaFlags>>>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -41,6 +87,10 @@ struct Settings {
     vault_path: Option<String>,
     llama_cli_path: Option<String>,
     gpu_layers: Option<i32>,
+    ctx_size: Option<u32>,
+    temperature: Option<f32>,
+    repeat_penalty: Option<f32>,
+    top_p: Option<f32>,
 }
 
 #[derive(Serialize)]
@@ -50,6 +100,8 @@ struct Chapter {
     content: String,
     words: usize,
     updated: Option<u64>,
+    status: String,
+    order: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -83,6 +135,10 @@ struct GenerateRequest {
     stage: Option<String>,
     length: Option<u32>,
     rating: Option<String>,
+    temperature: Option<f32>,
+    ctx_size: Option<u32>,
+    repeat_penalty: Option<f32>,
+    top_p: Option<f32>,
 }
 
 #[derive(Deserialize)]
@@ -124,6 +180,7 @@ async fn main() {
     let state = AppState {
         root,
         settings: Arc::new(Mutex::new(settings)),
+        cli_flags: Arc::new(Mutex::new(std::collections::HashMap::new())),
     };
     let app = Router::new()
         .route("/", get(index))
@@ -134,13 +191,17 @@ async fn main() {
             "/api/chapter/{id}",
             put(save_chapter).delete(delete_chapter),
         )
+        .route("/api/chapter/{id}/status", post(set_chapter_status))
+        .route("/api/chapter/order", post(set_chapter_order))
         .route(
             "/api/model/upload",
             post(upload_model).layer(DefaultBodyLimit::disable()),
         )
+        .route("/api/models", get(list_models))
         .route("/api/model/select", post(select_model))
         .route("/api/settings/runtime", post(update_runtime_settings))
         .route("/api/generate", post(generate))
+        .route("/api/bible", get(get_bible).put(save_bible))
         .route("/api/vault", post(set_vault))
         .route("/api/vault/notes", get(vault_notes))
         .route("/api/vault/import", post(import_vault_note))
@@ -176,12 +237,16 @@ async fn index() -> Html<&'static str> {
 
 async fn read_settings(root: &FsPath) -> Result<Settings, std::io::Error> {
     let path = root.join("settings.json");
-    match fs::read(path).await {
+    let mut settings: Settings = match fs::read(path).await {
         Ok(contents) => serde_json::from_slice(&contents)
             .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
         Err(error) => Err(error),
-    }
+    }?;
+    settings.model_path = settings.model_path.map(|v| clean_win_path(&v));
+    settings.vault_path = settings.vault_path.map(|v| clean_win_path(&v));
+    settings.llama_cli_path = settings.llama_cli_path.map(|v| clean_win_path(&v));
+    Ok(settings)
 }
 
 async fn persist_settings(state: &AppState, settings: &Settings) -> Result<(), ApiError> {
@@ -191,10 +256,45 @@ async fn persist_settings(state: &AppState, settings: &Settings) -> Result<(), A
         .map_err(ApiError::internal)
 }
 
+fn chapter_meta_path(root: &FsPath) -> PathBuf {
+    root.join("chapter_meta.json")
+}
+
+async fn read_chapter_meta(root: &FsPath) -> serde_json::Map<String, Value> {
+    let path = chapter_meta_path(root);
+    match fs::read(&path).await {
+        Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
+            .ok()
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default(),
+        Err(_) => serde_json::Map::new(),
+    }
+}
+
+async fn persist_chapter_meta(root: &FsPath, meta: &serde_json::Map<String, Value>) -> Result<(), ApiError> {
+    let bytes = serde_json::to_vec_pretty(meta).map_err(ApiError::internal)?;
+    fs::write(chapter_meta_path(root), bytes)
+        .await
+        .map_err(ApiError::internal)
+}
+
+fn normalize_status(value: &str) -> String {
+    match value {
+        "review" => "review".to_owned(),
+        "final" => "final".to_owned(),
+        _ => "draft".to_owned(),
+    }
+}
+
+async fn read_bible(root: &FsPath) -> String {
+    fs::read_to_string(root.join("bible.md")).await.unwrap_or_default()
+}
+
 async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
     let mut entries = fs::read_dir(state.root.join("chapters"))
         .await
         .map_err(ApiError::internal)?;
+    let meta = read_chapter_meta(&state.root).await;
     let mut chapters = Vec::new();
     while let Some(entry) = entries.next_entry().await.map_err(ApiError::internal)? {
         if entry.path().extension().is_some_and(|ext| ext == "md") {
@@ -208,6 +308,16 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
                 .and_then(|stem| stem.to_str())
                 .unwrap_or_default()
                 .to_owned();
+            let entry_meta = meta.get(&id);
+            let status = entry_meta
+                .and_then(|v| v.get("status"))
+                .and_then(|v| v.as_str())
+                .map(normalize_status)
+                .unwrap_or_else(|| "draft".to_owned());
+            let order = entry_meta
+                .and_then(|v| v.get("order"))
+                .and_then(|v| v.as_u64())
+                .map(|v| v as u32);
             chapters.push(Chapter {
                 title: content
                     .lines()
@@ -223,12 +333,22 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
                     .ok()
                     .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
                     .map(|duration| duration.as_secs()),
+                status,
+                order,
                 content,
             });
         }
     }
-    chapters.sort_by(|left, right| right.updated.cmp(&left.updated));
+    // Manual order first; unordered chapters keep creation order (id ascending), then modified time.
+    chapters.sort_by(|left, right| {
+        left.order
+            .unwrap_or(u32::MAX)
+            .cmp(&right.order.unwrap_or(u32::MAX))
+            .then_with(|| left.id.cmp(&right.id))
+            .then_with(|| right.updated.cmp(&left.updated))
+    });
     let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    let bible = read_bible(&state.root).await;
     Ok(Json(json!({
         "chapters": chapters,
         "members": MEMBERS.iter().map(|(name, role, group)| json!({
@@ -236,6 +356,7 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
         })).collect::<Vec<_>>(),
         "settings": settings,
         "workspace": state.root.to_string_lossy(),
+        "bible": bible,
     })))
 }
 
@@ -258,12 +379,23 @@ async fn create_chapter(
     fs::write(&path, &content)
         .await
         .map_err(ApiError::internal)?;
+    let mut meta = read_chapter_meta(&state.root).await;
+    let next_order = meta
+        .values()
+        .filter_map(|v| v.get("order").and_then(|o| o.as_u64()))
+        .max()
+        .map(|m| m + 1)
+        .unwrap_or(0) as u32;
+    meta.insert(id.clone(), json!({"status":"draft", "order": next_order}));
+    let _ = persist_chapter_meta(&state.root, &meta).await;
     Ok(Json(Chapter {
         id,
         title: title.to_owned(),
         words: content.chars().filter(|ch| !ch.is_whitespace()).count(),
         content,
         updated: Some(now_seconds()),
+        status: "draft".to_owned(),
+        order: Some(next_order),
     }))
 }
 
@@ -293,18 +425,101 @@ async fn save_chapter(
     })))
 }
 
+#[derive(Deserialize)]
+struct StatusRequest {
+    status: String,
+}
+
 async fn delete_chapter(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let path = chapter_path(&state, &id)?;
     match fs::remove_file(&path).await {
-        Ok(()) => Ok(Json(json!({ "ok": true }))),
+        Ok(()) => {
+            let mut meta = read_chapter_meta(&state.root).await;
+            meta.remove(&id);
+            let _ = persist_chapter_meta(&state.root, &meta).await;
+            Ok(Json(json!({ "ok": true })))
+        }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             Err(ApiError::bad_request("章節不存在或已被刪除。"))
         }
         Err(error) => Err(ApiError::internal(error)),
     }
+}
+
+async fn set_chapter_status(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(request): Json<StatusRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let _ = chapter_path(&state, &id)?;
+    let status = normalize_status(request.status.trim());
+    let mut meta = read_chapter_meta(&state.root).await;
+    let entry = meta.entry(id.clone()).or_insert_with(|| json!({}));
+    if let Some(obj) = entry.as_object_mut() {
+        obj.insert("status".to_owned(), Value::String(status.clone()));
+    }
+    persist_chapter_meta(&state.root, &meta).await?;
+    Ok(Json(json!({"ok": true, "id": id, "status": status})))
+}
+
+#[derive(Deserialize)]
+struct ChapterOrderRequest {
+    ids: Vec<String>,
+}
+
+async fn set_chapter_order(
+    State(state): State<AppState>,
+    Json(request): Json<ChapterOrderRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let mut entries = fs::read_dir(state.root.join("chapters"))
+        .await
+        .map_err(ApiError::internal)?;
+    let mut existing = std::collections::HashSet::new();
+    while let Some(entry) = entries.next_entry().await.map_err(ApiError::internal)? {
+        if entry.path().extension().is_some_and(|ext| ext == "md") {
+            if let Some(id) = entry.path().file_stem().and_then(|stem| stem.to_str()) {
+                existing.insert(id.to_owned());
+            }
+        }
+    }
+    let mut meta = read_chapter_meta(&state.root).await;
+    for (index, id) in request.ids.iter().enumerate() {
+        chapter_path(&state, id)?;
+        if !existing.contains(id) {
+            return Err(ApiError::bad_request(format!("找不到章節：{id}")));
+        }
+        let entry = meta.entry(id.clone()).or_insert_with(|| json!({}));
+        if let Some(obj) = entry.as_object_mut() {
+            obj.insert("order".to_owned(), json!(index));
+        }
+    }
+    persist_chapter_meta(&state.root, &meta).await?;
+    Ok(Json(json!({"ok": true, "ids": request.ids})))
+}
+
+async fn get_bible(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    Ok(Json(json!({"bible": read_bible(&state.root).await})))
+}
+
+#[derive(Deserialize)]
+struct BibleRequest {
+    bible: String,
+}
+
+async fn save_bible(
+    State(state): State<AppState>,
+    Json(request): Json<BibleRequest>,
+) -> Result<Json<Value>, ApiError> {
+    if request.bible.len() > 200_000 {
+        return Err(ApiError::bad_request("故事聖經內容過長（上限 200,000 字元）。"));
+    }
+    fs::write(state.root.join("bible.md"), request.bible)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(Json(json!({"ok": true})))
 }
 
 fn chapter_path(state: &AppState, id: &str) -> Result<PathBuf, ApiError> {
@@ -318,7 +533,17 @@ async fn select_model(
     State(state): State<AppState>,
     Json(request): Json<SelectModel>,
 ) -> Result<Json<Value>, ApiError> {
-    let path = FsPath::new(request.path.trim());
+    let raw = request.path.trim();
+    // Allow selecting by filename only when the file already sits in studio-data/models.
+    let path = {
+        let candidate = FsPath::new(raw);
+        match candidate.parent() {
+            None | Some(parent) if parent.as_os_str().is_empty() => {
+                state.root.join("models").join(raw)
+            }
+            _ => candidate.to_path_buf(),
+        }
+    };
     if !path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("gguf"))
@@ -329,8 +554,10 @@ async fn select_model(
         .await
         .map_err(|error| ApiError::bad_request(format!("找不到模型檔案：{error}")))?;
     let metadata = fs::metadata(&canonical).await.map_err(ApiError::internal)?;
-    if !metadata.is_file() || metadata.len() < 1024 {
-        return Err(ApiError::bad_request("模型檔案無效或大小不足。"));
+    if !metadata.is_file() || metadata.len() < 10_000_000 {
+        return Err(ApiError::bad_request(
+            "模型檔案無效或明顯不完整（4B GGUF 通常大於 2GB）；請重新下載完整模型。",
+        ));
     }
     let mut model_file = fs::File::open(&canonical)
         .await
@@ -345,16 +572,45 @@ async fn select_model(
             "模型檔案標頭不是 GGUF；請確認檔案完整且格式正確。",
         ));
     }
+    let display_path = clean_win_path(&canonical.to_string_lossy());
     let mut settings = state.settings.lock().map_err(ApiError::internal)?.clone();
-    settings.model_path = Some(canonical.to_string_lossy().into_owned());
+    settings.model_path = Some(display_path.clone());
     persist_settings(&state, &settings).await?;
     *state.settings.lock().map_err(ApiError::internal)? = settings;
     Ok(Json(json!({
         "ok": true,
-        "path": canonical,
+        "path": display_path,
         "size": metadata.len(),
         "message": "GGUF 已設定；推論時會交由 llama-cli 載入。"
     })))
+}
+
+async fn list_models(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let directory = state.root.join("models");
+    let mut models = Vec::new();
+    if let Ok(mut entries) = fs::read_dir(&directory).await {
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            let path = entry.path();
+            if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("gguf")) {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name.ends_with(".part") || name.starts_with('.') {
+                    continue;
+                }
+                let metadata = entry.metadata().await.ok();
+                models.push(json!({
+                    "name": name,
+                    "path": clean_win_path(&path.to_string_lossy()),
+                    "size": metadata.as_ref().map(|m| m.len()).unwrap_or(0),
+                    "updated": metadata
+                        .and_then(|m| m.modified().ok())
+                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_secs())
+                }));
+            }
+        }
+    }
+    models.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    Ok(Json(json!({ "directory": clean_win_path(&directory.to_string_lossy()), "models": models })))
 }
 
 async fn upload_model(
@@ -382,10 +638,12 @@ async fn upload_model(
         fs::create_dir_all(&directory)
             .await
             .map_err(ApiError::internal)?;
-        let path = directory.join(safe_name);
-        let mut file = fs::File::create(&path).await.map_err(ApiError::internal)?;
+        let path = directory.join(&safe_name);
+        let temp_path = directory.join(format!("{safe_name}.part"));
+        let mut file = fs::File::create(&temp_path).await.map_err(ApiError::internal)?;
         let mut bytes_written = 0u64;
         let mut field = field;
+        let mut failure: Option<ApiError> = None;
         while let Some(chunk) = field
             .chunk()
             .await
@@ -393,16 +651,41 @@ async fn upload_model(
         {
             bytes_written += chunk.len() as u64;
             if bytes_written > 20 * 1024 * 1024 * 1024 {
-                let _ = fs::remove_file(&path).await;
-                return Err(ApiError::bad_request("模型檔案不可超過 20 GB。"));
+                failure = Some(ApiError::bad_request("模型檔案不可超過 20 GB。"));
+                break;
             }
-            file.write_all(&chunk).await.map_err(ApiError::internal)?;
+            if let Err(error) = file.write_all(&chunk).await {
+                failure = Some(ApiError::internal(error));
+                break;
+            }
         }
-        file.flush().await.map_err(ApiError::internal)?;
-        if bytes_written < 1024 {
-            let _ = fs::remove_file(&path).await;
-            return Err(ApiError::bad_request("上傳檔案太小，無法作為 GGUF 模型。"));
+        if let Err(error) = file.flush().await {
+            failure = Some(ApiError::internal(error));
         }
+        drop(file);
+        if let Some(error) = failure {
+            let _ = fs::remove_file(&temp_path).await;
+            return Err(error);
+        }
+        if bytes_written < 10_000_000 {
+            let _ = fs::remove_file(&temp_path).await;
+            return Err(ApiError::bad_request(
+                "上傳檔案太小或中斷，無法作為 GGUF 模型；原有的本機模型未被覆蓋。",
+            ));
+        }
+        let mut header = [0; 4];
+        let mut check = fs::File::open(&temp_path).await.map_err(ApiError::internal)?;
+        check.read_exact(&mut header).await.map_err(ApiError::internal)?;
+        if &header != b"GGUF" {
+            let _ = fs::remove_file(&temp_path).await;
+            return Err(ApiError::bad_request(
+                "檔案標頭不是 GGUF；原有的本機模型未被覆蓋。",
+            ));
+        }
+        fs::rename(&temp_path, &path).await.map_err(|error| {
+            let _ = fs::remove_file(&temp_path).await;
+            ApiError::internal(error)
+        })?;
         target = Some(path);
     }
     let path = target.ok_or_else(|| ApiError::bad_request("請選擇 GGUF 檔案。"))?;
@@ -420,6 +703,10 @@ async fn upload_model(
 struct UpdateRuntimeSettings {
     llama_cli_path: Option<String>,
     gpu_layers: Option<i32>,
+    ctx_size: Option<u32>,
+    temperature: Option<f32>,
+    repeat_penalty: Option<f32>,
+    top_p: Option<f32>,
 }
 
 async fn update_runtime_settings(
@@ -438,14 +725,15 @@ async fn update_runtime_settings(
     if let Some(layers) = request.gpu_layers {
         settings.gpu_layers = Some(layers.clamp(0, 999));
     }
+    if let Some(v) = request.ctx_size { settings.ctx_size = Some(v.clamp(2048, 32768)); }
+    if let Some(v) = request.temperature { settings.temperature = Some(v.clamp(0.1, 1.5)); }
+    if let Some(v) = request.repeat_penalty { settings.repeat_penalty = Some(v.clamp(0.8, 2.0)); }
+    if let Some(v) = request.top_p { settings.top_p = Some(v.clamp(0.1, 1.0)); }
     persist_settings(&state, &settings).await?;
     *state.settings.lock().map_err(ApiError::internal)? = settings.clone();
     Ok(Json(json!({
         "ok": true,
-        "settings": {
-            "llama_cli_path": settings.llama_cli_path,
-            "gpu_layers": settings.gpu_layers.unwrap_or(999),
-        }
+        "settings": settings
     })))
 }
 
@@ -457,9 +745,22 @@ async fn generate(
         return Err(ApiError::bad_request("請先輸入本次創作的核心構想。"));
     }
     let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
-    let model = settings.model_path.ok_or_else(|| {
+    let model = clean_win_path(&settings.model_path.ok_or_else(|| {
         ApiError::bad_request("尚未設定 GGUF 模型，請先到「模型與知識庫」頁面載入模型。")
-    })?;
+    })?);
+    {
+        let path = FsPath::new(&model);
+        let meta = fs::metadata(&path).await.map_err(|error| {
+            ApiError::bad_request(format!("找不到模型檔案：{model}（{error}）"))
+        })?;
+        if !meta.is_file() || meta.len() < 10_000_000 {
+            return Err(ApiError::bad_request(format!(
+                "模型檔案明顯不完整（目前僅 {:.1} MB，4B GGUF 應大於 2GB）：{}。請重新下載完整模型後再按「設定模型路徑」。",
+                meta.len() as f64 / 1_000_000.0,
+                model
+            )));
+        }
+    }
     let skill_id = request.skill.as_deref().unwrap_or("chapter");
     let skill = match skill_id {
         "chapter" | "outline" | "dialogue" | "review" | "revision" | "proofread" => {
@@ -483,73 +784,174 @@ async fn generate(
         Some("r18") => "R18（成人向，允許明確色情描寫，角色皆為明確同意的成年人）",
         _ => "一般（不含露骨性描寫）",
     };
+    let target_len = request.length.unwrap_or(1200).clamp(200, 4000);
+    // 8GB GPU / 4B model: keep generation budget realistic for speed.
+    let n_predict = ((target_len as f32) * 1.6).round().clamp(256.0, 2048.0) as i32;
+    let ctx_size = request
+        .ctx_size
+        .or(settings.ctx_size)
+        .unwrap_or(8192)
+        .clamp(2048, 32768);
+    let temperature = request
+        .temperature
+        .or(settings.temperature)
+        .unwrap_or(0.8)
+        .clamp(0.1, 1.5);
+    let repeat_penalty = request
+        .repeat_penalty
+        .or(settings.repeat_penalty)
+        .unwrap_or(1.1)
+        .clamp(0.8, 2.0);
+    let top_p = request.top_p.or(settings.top_p).unwrap_or(0.92).clamp(0.1, 1.0);
+
+    let bible = read_bible(&state.root).await;
+    let bible_block = if bible.trim().is_empty() {
+        "（尚未設定；請遵守既有內容與使用者指示）".to_owned()
+    } else {
+        bible.chars().take(4000).collect::<String>()
+    };
+    // Keep prompt compact for 4B local model.
+    let context_trimmed: String = safe_context.chars().rev().take(6000).collect::<Vec<_>>().into_iter().rev().collect();
     let prompt = format!(
-        "你是專業小說寫作助手。請直接輸出可用的正文內容，不要輸出解釋、標題說明、Markdown 圍欄或系統提示。\n\
-        內容分級：{rating}\n\
-        寫作任務：{skill}\n\
-        章節標題：{title}\n\
-        目前階段：{stage}\n\
-        目標字數：約 {length} 字\n\
-        創作指示：{brief}\n\
-        既有內容/設定（可延續）：{context}\n",
+        "你是專業繁體中文輕小說寫作助手。直接輸出正文，不要解釋、不要Markdown圍欄、不要重複指令。\n\
+        [內容分級]{rating}\n\
+        [任務]{skill}\n\
+        [章節]{title}\n\
+        [階段]{stage}\n\
+        [目標字數]約{length}字（可略少但要完整）\n\
+        [故事聖經/不可違背]\n{bible}\n\
+        [本次指示]\n{brief}\n\
+        [前文/草稿（延續用）]\n{context}\n\
+        [輸出]\n",
         rating = rating,
         skill = skill,
         title = request.title.trim(),
         stage = stage,
-        length = request.length.unwrap_or(2000).clamp(300, 6000),
+        length = target_len,
+        bible = bible_block.trim(),
         brief = request.brief.trim(),
-        context = safe_context.trim()
+        context = context_trimmed.trim()
     );
-    let llama_cli = settings
-        .llama_cli_path
-        .clone()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "llama-cli".to_owned());
+    let llama_cli = clean_win_path(
+        &settings
+            .llama_cli_path
+            .clone()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| "llama-cli".to_owned()),
+    );
     let gpu_layers = settings.gpu_layers.unwrap_or(999);
 
+    // Write prompt to temp file to avoid Windows command-line length/quoting issues.
+    let prompt_path = state
+        .root
+        .join(format!(".prompt-{}.txt", now_millis()));
+    fs::write(&prompt_path, &prompt)
+        .await
+        .map_err(ApiError::internal)?;
+
+    let flags = {
+        let mut cache = state.cli_flags.lock().map_err(ApiError::internal)?;
+        if let Some(cached) = cache.get(&llama_cli) {
+            cached.clone()
+        } else {
+            let detected = detect_llama_flags(&llama_cli);
+            cache.insert(llama_cli.clone(), detected.clone());
+            detected
+        }
+    };
     let command_path = llama_cli.clone();
+    let prompt_path_for_cmd = prompt_path.clone();
     let output = tokio::task::spawn_blocking(move || {
-        Command::new(&command_path)
-            .arg("-m")
-            .arg(model)
-            .arg("-p")
-            .arg(prompt)
+        let mut cmd = Command::new(&command_path);
+        cmd.arg("-m")
+            .arg(&model)
+            .arg("-f")
+            .arg(&prompt_path_for_cmd)
             .arg("-n")
-            .arg("4096")
+            .arg(n_predict.to_string())
+            .arg("-c")
+            .arg(ctx_size.to_string())
             .arg("--temp")
-            .arg("0.8")
+            .arg(format!("{temperature:.2}"))
+            .arg("--repeat-penalty")
+            .arg(format!("{repeat_penalty:.2}"))
+            .arg("--top-p")
+            .arg(format!("{top_p:.2}"))
             .arg("-ngl")
-            .arg(gpu_layers.to_string())
-            .arg("--no-display-prompt")
-            .output()
+            .arg(gpu_layers.to_string());
+        for flag in &flags.extra {
+            cmd.arg(flag);
+        }
+        let mut child = cmd
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()?;
+
+        // Timeout guard for 8GB GPU: avoid hanging forever.
+        let start = std::time::Instant::now();
+        let timeout = std::time::Duration::from_secs(300);
+        loop {
+            if let Some(_status) = child.try_wait()? {
+                return child.wait_with_output();
+            }
+            if start.elapsed() > timeout {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "llama-cli 推論逾時（超過 300 秒）。請縮短篇幅、降低 ctx-size，或確認 GPU/模型設定。",
+                ));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(400));
+        }
     })
     .await
-    .map_err(ApiError::internal)?
-    .map_err(|error| {
+    .map_err(ApiError::internal)?;
+
+    let _ = fs::remove_file(&prompt_path).await;
+
+    let output = output.map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             ApiError::bad_request(format!(
                 "找不到 llama-cli（目前設定：{llama_cli}）。請安裝含 GPU 後端的 llama.cpp，將 llama-cli 加入啟動工作室時的 PATH 並重新啟動伺服器，或在「模型與知識庫」填入執行檔完整路徑。"
             ))
+        } else if error.kind() == std::io::ErrorKind::TimedOut {
+            ApiError::bad_request(error.to_string())
         } else {
             ApiError::internal(error)
         }
     })?;
     if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        let hint = if stderr.contains("failed to read key-value pairs")
+            || stderr.contains("failed to load model")
+        {
+            "模型可能損毀、GGUF 版本過新或 VRAM 不足；請確認檔案完整，並嘗試降低 ctx-size / gpu_layers。"
+        } else {
+            "請檢查 llama-cli 版本、模型格式與 GPU 設定。"
+        };
         return Err(ApiError::bad_request(format!(
-            "GGUF 推論失敗：{}",
-            String::from_utf8_lossy(&output.stderr)
-                .chars()
-                .take(1000)
-                .collect::<String>()
+            "GGUF 推論失敗：{}\n{}",
+            stderr.chars().take(1000).collect::<String>(),
+            hint
         )));
     }
     let draft = String::from_utf8_lossy(&output.stdout).trim().to_owned();
     if draft.is_empty() {
         return Err(ApiError::bad_request(
-            "模型沒有輸出內容；請檢查模型格式與推論參數。",
+            "模型沒有輸出內容；請檢查模型格式、ctx-size 與推論參數。",
         ));
     }
-    Ok(Json(json!({"draft": draft})))
+    Ok(Json(json!({
+        "draft": draft,
+        "meta": {
+            "n_predict": n_predict,
+            "ctx_size": ctx_size,
+            "temperature": temperature,
+            "repeat_penalty": repeat_penalty,
+            "top_p": top_p
+        }
+    })))
 }
 
 fn skill_instruction(id: &str) -> &'static str {
@@ -580,11 +982,12 @@ async fn set_vault(
     {
         return Err(ApiError::bad_request("請指定 Obsidian Vault 資料夾。"));
     }
+    let display_path = clean_win_path(&canonical.to_string_lossy());
     let mut settings = state.settings.lock().map_err(ApiError::internal)?.clone();
-    settings.vault_path = Some(canonical.to_string_lossy().into_owned());
+    settings.vault_path = Some(display_path.clone());
     persist_settings(&state, &settings).await?;
     *state.settings.lock().map_err(ApiError::internal)? = settings;
-    Ok(Json(json!({"ok": true, "path": canonical})))
+    Ok(Json(json!({"ok": true, "path": display_path})))
 }
 
 async fn vault_notes(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
