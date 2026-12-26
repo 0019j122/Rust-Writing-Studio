@@ -1,0 +1,2892 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f2eb">
+  <title>紙鳶 Studio — 輕小說工作室</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f2eb;
+      --paper-deep: #ece6dc;
+      --white: #fffefa;
+      --ink: #252729;
+      --ink-soft: #4e4c46;
+      --muted: #7c7971;
+      --line: #e4ded3;
+      --plum: #724b66;
+      --plum-dark: #503147;
+      --plum-soft: #f2e8ef;
+      --sage: #5c7a6b;
+      --sage-soft: #e7f0eb;
+      --gold: #a97f3b;
+      --gold-soft: #f7efe0;
+      --danger: #a2443c;
+      --danger-soft: #f8e9e7;
+      --shadow: 0 12px 32px rgba(68, 54, 34, 0.06);
+      --radius: 13px;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--paper); color: var(--ink); font-size: 13px; line-height: 1.5; }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    code { padding: 1px 5px; border-radius: 5px; background: #efeae1; color: var(--plum-dark); font-size: 11px; }
+
+    /* Shell */
+    .app { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar { position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; padding: 22px 16px 16px; background: #fbfaf6; border-right: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 20px; }
+    .brand-mark { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 13px 13px 13px 4px; background: var(--plum); color: #fff; font-family: Georgia, "Noto Serif TC", serif; font-size: 20px; box-shadow: 0 5px 14px rgba(114, 75, 102, 0.25); }
+    .brand-name { font-family: Georgia, "Noto Serif TC", serif; font-size: 17px; font-weight: 700; letter-spacing: .02em; }
+    .brand-sub { margin-top: 2px; color: var(--muted); font-size: 10px; letter-spacing: .12em; }
+    .workspace-select { margin: 0 4px 18px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+    .tiny-label, .eyebrow { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .workspace-name { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; font-size: 12px; font-weight: 650; }
+    .workspace-dot { width: 8px; height: 8px; border-radius: 99px; background: var(--sage); box-shadow: 0 0 0 3px rgba(92, 122, 107, 0.18); }
+    .nav-group { margin: 0 0 15px; }
+    .nav-title { padding: 0 10px 6px; color: #9c978d; font-size: 10px; font-weight: 700; letter-spacing: .11em; }
+    .nav-item { display: flex; width: 100%; align-items: center; gap: 10px; margin: 2px 0; padding: 9px 11px; border: 0; border-radius: 9px; background: transparent; color: #5f5c56; text-align: left; font-size: 12.5px; transition: .15s ease; }
+    .nav-item:hover { background: #f2eee6; color: var(--ink); }
+    .nav-item.active { background: var(--plum-soft); color: var(--plum-dark); font-weight: 650; }
+    .nav-icon { display: grid; width: 18px; place-items: center; font-size: 15px; }
+    .nav-count { margin-left: auto; padding: 1px 6px; border-radius: 99px; background: #efe9e0; color: #6e6a62; font-size: 10px; font-weight: 600; }
+    .nav-item.active .nav-count { background: #e4d4df; color: var(--plum-dark); }
+    .side-bottom { margin-top: auto; }
+    .team-card { padding: 12px; border-radius: 12px; background: #f2ede4; }
+    .team-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 650; }
+    .avatars { display: flex; padding: 9px 0 6px; }
+    .avatar { display: grid; width: 26px; height: 26px; margin-right: -5px; place-items: center; border: 2px solid #f2ede4; border-radius: 50%; background: #dfc7d7; color: #5d4057; font-size: 10px; font-weight: 700; }
+    .avatar:nth-child(2n) { background: #d5e2da; color: #3f5d4f; }
+    .team-meta { color: var(--muted); font-size: 10.5px; }
+    .sidebar-foot { padding: 12px 6px 0; color: #9c978d; font-size: 10px; }
+
+    /* Main */
+    .main { min-width: 0; padding: 0 34px 44px; }
+    .topbar { display: flex; height: 66px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+    .breadcrumb { color: var(--muted); font-size: 12px; }
+    .breadcrumb strong { color: var(--ink); font-weight: 650; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .status-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 99px; background: #fffefa; color: var(--ink-soft); font-size: 11px; }
+    .status-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); }
+    .status-pill.warn i { background: var(--gold); }
+    .status-pill.warn { background: var(--gold-soft); border-color: #ebdcb8; color: #7a5a22; }
+    .user-chip { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 50%; background: #e8d7e2; color: var(--plum-dark); font-family: Georgia, serif; font-weight: 700; font-size: 13px; }
+    .page { max-width: 1320px; margin: 0 auto; padding-top: 26px; }
+    .page.write-page { max-width: none; margin: 0; }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 22px; flex-wrap: wrap; }
+    h1 { margin: 5px 0 0; font-family: "Noto Serif TC", "Songti TC", Georgia, serif; font-size: clamp(23px, 2.6vw, 30px); font-weight: 600; letter-spacing: .01em; line-height: 1.25; }
+    .subtitle { margin: 7px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.65; max-width: 720px; }
+    .heading-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Buttons */
+    .button { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 7px; padding: 0 14px; border: 1px solid transparent; border-radius: 8px; background: var(--plum); color: #fff; font-size: 12px; font-weight: 600; transition: .15s ease; white-space: nowrap; }
+    .button:hover:not(:disabled) { background: var(--plum-dark); transform: translateY(-1px); }
+    .button:disabled { cursor: wait; opacity: .6; transform: none; }
+    .button.secondary { border-color: var(--line); background: #fff; color: var(--ink-soft); }
+    .button.secondary:hover:not(:disabled) { border-color: #cab9c5; background: #fcf7fa; color: var(--plum-dark); }
+    .button.ghost { border-color: transparent; background: transparent; color: var(--plum); }
+    .button.ghost:hover:not(:disabled) { background: var(--plum-soft); }
+    .button.sage { background: var(--sage); color: #fff; }
+    .button.sage:hover:not(:disabled) { background: #466153; }
+    .button.small { min-height: 30px; padding: 0 10px; font-size: 11px; }
+    .button.xs { min-height: 25px; padding: 0 8px; font-size: 10.5px; border-radius: 6px; }
+    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: var(--ink-soft); font-size: 11px; transition: .14s; }
+    .chip:hover { border-color: #c2a7b8; background: var(--plum-soft); color: var(--plum-dark); }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+    /* Cards & Grid */
+    .grid { display: grid; gap: 15px; }
+    .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
+    .card { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); box-shadow: var(--shadow); }
+    .stat { position: relative; overflow: hidden; padding: 16px 18px; }
+    .stat::after { position: absolute; right: -16px; bottom: -28px; width: 78px; height: 78px; border: 1px solid rgba(114, 75, 102, 0.09); border-radius: 50%; content: ""; }
+    .stat-top { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 600; }
+    .stat-symbol { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; background: var(--plum-soft); color: var(--plum); font-size: 13px; }
+    .stat-number { margin-top: 9px; font-family: Georgia, "Noto Serif TC", serif; font-size: 26px; font-weight: 600; }
+    .stat-note { margin-top: 4px; color: #8c887f; font-size: 11px; }
+    .dashboard-grid { grid-template-columns: minmax(0, 1.55fr) minmax(290px, .85fr); }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px 12px; }
+    .card-title { font-family: "Noto Serif TC", Georgia, serif; font-size: 15px; font-weight: 650; }
+    .card-sub { margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .card-body { padding: 0 18px 18px; }
+
+    /* Alerts & Progress */
+    .alert-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; margin-bottom: 16px; border: 1px solid #ead8b1; border-radius: 11px; background: var(--gold-soft); color: #6e4f1b; font-size: 12px; flex-wrap: wrap; }
+    .alert-bar.ok { border-color: #cde0d5; background: var(--sage-soft); color: #365244; }
+    .progress-bar { width: 100%; height: 8px; border-radius: 99px; background: #ede8df; overflow: hidden; display: flex; }
+    .progress-seg { height: 100%; transition: width .25s ease; }
+    .progress-seg.final { background: var(--sage); }
+    .progress-seg.review { background: var(--gold); }
+    .progress-seg.draft { background: #c9bfb0; }
+    .progress-seg.plum { background: var(--plum); }
+    .legend { display: flex; gap: 12px; margin-top: 8px; font-size: 11px; color: var(--muted); flex-wrap: wrap; }
+    .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+
+    /* Badges */
+    .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+    .badge.draft { background: #f0ece4; color: #6e6a61; }
+    .badge.review { background: var(--gold-soft); color: #8c6523; }
+    .badge.final { background: var(--sage-soft); color: #3f6150; }
+    .badge.warn { background: var(--danger-soft); color: var(--danger); }
+
+    /* Lists & Pipeline */
+    .recent-list { border-top: 1px solid var(--line); }
+    .recent-row { display: grid; grid-template-columns: 36px minmax(0,1fr) auto auto; align-items: center; gap: 11px; padding: 12px 6px; border-bottom: 1px solid #f0ede7; cursor: pointer; border-radius: 8px; transition: background .12s; }
+    .recent-row:hover { background: #f8f5ef; }
+    .recent-row:last-child { border-bottom: 0; }
+    .chapter-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 8px; background: var(--plum-soft); color: var(--plum); font-family: Georgia, serif; font-size: 13px; font-weight: 700; }
+    .recent-title { overflow: hidden; color: var(--ink); font-size: 12.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .recent-meta { margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .recent-words { color: var(--ink-soft); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pipeline { display: flex; flex-direction: column; }
+    .pipeline-step { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0ede7; }
+    .pipeline-step:last-child { border: 0; }
+    .step-number { display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid #dfd8cd; border-radius: 50%; color: #8c867b; font-size: 11px; font-weight: 700; }
+    .step-number.current { border-color: var(--plum); background: var(--plum); color: #fff; }
+    .step-name { font-size: 12px; font-weight: 650; }
+    .step-owner { margin-top: 2px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .step-status { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+    .inspiration { position: relative; overflow: hidden; margin-top: 16px; padding: 20px 24px; border: 0; background: linear-gradient(135deg, #6d4b64 0%, #56394e 100%); color: #fff9f3; }
+    .inspiration::after { position: absolute; top: -55px; right: 8%; width: 190px; height: 190px; border: 1px solid #ffffff22; border-radius: 50%; box-shadow: 0 0 0 24px #ffffff08, 0 0 0 50px #ffffff05; content: ""; }
+    .inspiration .eyebrow { color: #e1cad8; }
+    .inspiration blockquote { max-width: 680px; margin: 10px 0 8px; font-family: "Noto Serif TC", Georgia, serif; font-size: 16px; line-height: 1.85; }
+    .inspiration cite { color: #dfccd7; font-size: 11px; font-style: normal; }
+
+    /* Writer */
+    .writer-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .chapter-list { padding: 11px; max-height: calc(100vh - 150px); overflow-y: auto; position: sticky; top: 18px; }
+    .list-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 10px; font-size: 12px; font-weight: 700; gap: 6px; }
+    .chapter-choice { display: flex; align-items: flex-start; gap: 5px; width: 100%; margin: 2px 0; padding: 4px; border-radius: 8px; background: transparent; border: 1px solid transparent; }
+    .chapter-choice:hover { background: #f6f2eb; }
+    .chapter-choice.active { background: var(--plum-soft); border-color: #e4d2de; }
+    .chapter-open { flex: 1; min-width: 0; padding: 5px; border: 0; border-radius: 6px; background: transparent; text-align: left; color: inherit; }
+    .chapter-open strong { display: block; overflow: hidden; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .chapter-open span { display: block; margin-top: 3px; color: var(--muted); font-size: 10.5px; }
+    .chapter-delete { flex: 0 0 auto; width: 22px; height: 22px; margin-top: 4px; border: 0; border-radius: 5px; background: transparent; color: #b2a39c; font-size: 11px; line-height: 1; }
+    .chapter-delete:hover { background: var(--danger-soft); color: var(--danger); }
+    .chapter-order { flex: 0 0 auto; width: 20px; margin-top: 9px; color: #a79f93; font-size: 10px; font-variant-numeric: tabular-nums; text-align: center; }
+    .chapter-move { display: flex; flex-direction: column; flex: 0 0 auto; gap: 1px; margin-top: 3px; }
+    .chapter-move button { width: 19px; height: 15px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #9c9489; font-size: 9px; line-height: 1; }
+    .chapter-move button:hover:not(:disabled) { background: #e9e1d6; color: var(--plum-dark); }
+    .chapter-move button:disabled { opacity: .25; cursor: default; }
+    .chapter-choice.dragging { opacity: .4; }
+    .chapter-choice.drag-over { outline: 1px dashed var(--plum); }
+
+    .editor-card { overflow: hidden; }
+    .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--line); background: #fcfaf6; }
+    .editor-state { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 11.5px; flex-wrap: wrap; }
+    .save-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sage); display: inline-block; }
+    .save-dot.dirty { background: var(--gold); box-shadow: 0 0 0 3px rgba(169, 127, 59, 0.2); }
+    .toolbar-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .editor-inputs { padding: 14px 22px 0; }
+    .title-input { width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 6px 0 10px; outline: none; background: transparent; color: var(--ink); font-family: "Noto Serif TC", "Songti TC", serif; font-size: 20px; font-weight: 600; }
+    .title-input:focus { border-bottom-color: var(--plum); }
+    .text-input, .select-input, .text-area { width: 100%; border: 1px solid var(--line); border-radius: 8px; outline: none; background: #fffefa; color: var(--ink); font-size: 12px; transition: border .15s, box-shadow .15s; }
+    .text-input, .select-input { height: 36px; padding: 0 10px; }
+    .text-area { min-height: 110px; padding: 11px 12px; line-height: 1.75; resize: vertical; }
+    .text-input:focus, .select-input:focus, .text-area:focus { border-color: #b490a7; box-shadow: 0 0 0 3px rgba(114, 75, 102, 0.12); }
+    .editor-area { width: 100%; min-height: 430px; padding: 18px 24px 26px; border: 0; outline: 0; background: #fffefa; color: #2d2d2a; font-family: "Noto Serif TC", "Songti TC", Georgia, serif; font-size: 15.5px; line-height: 2.05; resize: vertical; }
+    .editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 20px; border-top: 1px solid #efeae1; background: #fcfaf6; color: var(--muted); font-size: 11px; flex-wrap: wrap; }
+    .target-meter { display: flex; align-items: center; gap: 8px; min-width: 190px; }
+    .target-meter .progress-bar { width: 100px; height: 6px; }
+
+    .gen-panel { margin-top: 14px; padding: 18px; }
+    .gen-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .field { display: grid; gap: 5px; color: var(--ink-soft); font-size: 11px; font-weight: 600; }
+    .field.full { grid-column: 1 / -1; }
+    .gen-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+    .hint { color: var(--muted); font-size: 11px; line-height: 1.6; }
+
+    /* Review */
+    .review-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; margin-bottom: 15px; flex-wrap: wrap; }
+    .review-selector { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 240px; }
+    .review-selector select { max-width: 340px; }
+    .review-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .review-card { padding: 17px; display: flex; flex-direction: column; }
+    .review-icon { display: grid; width: 32px; height: 32px; place-items: center; margin-bottom: 10px; border-radius: 9px; background: var(--plum-soft); color: var(--plum); font-size: 15px; }
+    .review-card h3 { margin: 0; font-family: "Noto Serif TC", Georgia, serif; font-size: 14.5px; }
+    .review-card p { flex: 1; margin: 6px 0 13px; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+    .review-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(250px, .7fr); gap: 15px; margin-top: 15px; align-items: start; }
+    .review-output { padding: 18px 20px; white-space: pre-wrap; color: var(--ink-soft); font-size: 13px; line-height: 1.9; min-height: 220px; }
+    .checklist { padding: 16px 18px; }
+    .check-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0ede7; font-size: 12px; color: var(--ink-soft); cursor: pointer; }
+    .check-item:last-child { border-bottom: 0; }
+    .check-item input { margin-top: 3px; accent-color: var(--plum); }
+
+    /* Kanban */
+    .kanban { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; align-items: start; }
+    .kanban-col { border: 1px solid var(--line); border-radius: var(--radius); background: #f8f5ef; padding: 12px; min-height: 180px; }
+    .kanban-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 10px; font-size: 12.5px; font-weight: 700; }
+    .kanban-card { padding: 11px 12px; margin-bottom: 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); box-shadow: 0 3px 10px rgba(0,0,0,0.03); }
+    .kanban-card strong { display: block; font-size: 12.5px; cursor: pointer; }
+    .kanban-card strong:hover { color: var(--plum); }
+    .kanban-meta { margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .kanban-actions { display: flex; gap: 5px; margin-top: 9px; flex-wrap: wrap; }
+
+    /* Roster / Integrations / Skills */
+    .roster-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .member-card { display: flex; align-items: flex-start; gap: 12px; padding: 15px; }
+    .member-avatar { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 13px 13px 13px 4px; background: #f0e5ed; color: var(--plum); font-family: "Noto Serif TC", serif; font-size: 15px; font-weight: 700; }
+    .member-card:nth-child(3n+2) .member-avatar { background: #e4ede7; color: #486858; }
+    .member-card:nth-child(3n) .member-avatar { background: #f3eadb; color: #876934; }
+    .member-name { font-size: 13px; font-weight: 700; }
+    .member-role { margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .member-group { margin-top: 7px; color: var(--plum); font-size: 10.5px; font-weight: 600; }
+
+    .integration-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .integration-card { padding: 19px; }
+    .integration-heading { display: flex; align-items: center; gap: 11px; margin-bottom: 14px; }
+    .integration-mark { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 11px; background: #eee9df; font-size: 17px; }
+    .integration-heading h2 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 16px; }
+    .integration-heading p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+    .integration-card .field { margin-top: 11px; }
+    .integration-note { margin-top: 12px; padding: 11px 13px; border-radius: 9px; background: #f6f2ea; color: var(--ink-soft); font-size: 11.5px; line-height: 1.7; }
+    .integration-note.warn { background: var(--gold-soft); color: #73541d; border: 1px solid #ead8b1; }
+    .model-list { display: grid; gap: 7px; margin-top: 12px; max-height: 240px; overflow: auto; }
+    .model-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: #fcfaf6; }
+    .model-row.active { border-color: var(--plum); background: var(--plum-soft); }
+    .model-row-info { min-width: 0; flex: 1; }
+    .model-row-name { font-size: 11.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .model-row-meta { margin-top: 2px; font-size: 10.5px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+    .model-drop { display: grid; min-height: 92px; place-items: center; margin-top: 12px; padding: 12px; border: 1px dashed #d3c2ce; border-radius: 10px; background: #fcf8fb; color: #796274; text-align: center; }
+    .model-drop strong { display: block; margin-top: 3px; color: #543d4f; font-size: 12px; word-break: break-all; }
+    .model-drop span { display: block; margin-top: 3px; font-size: 11px; }
+    .model-drop input { display: none; }
+    .notes-list { display: grid; gap: 6px; max-height: 260px; overflow: auto; margin-top: 12px; }
+    .note-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid #ede8df; border-radius: 8px; font-size: 11.5px; }
+    .note-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .skills-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 16px; align-items: start; }
+    .skill-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f0ede7; }
+    .skill-row:last-child { border: 0; }
+    .skill-mark { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 9px; background: var(--plum-soft); color: var(--plum); }
+    .skill-info { min-width: 0; flex: 1; }
+    .skill-info strong { display: block; font-size: 12.5px; }
+    .skill-info span { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .skill-form { display: grid; gap: 11px; }
+
+    .toast { position: fixed; right: 22px; bottom: 22px; z-index: 30; max-width: min(400px, calc(100vw - 44px)); padding: 12px 16px; border: 1px solid #e2d9cb; border-radius: 10px; background: #fffefa; box-shadow: 0 12px 32px rgba(37, 39, 41, 0.14); color: var(--ink); font-size: 12px; animation: appear .16s ease-out; }
+    .toast.error { border-color: #e6c6c2; background: #fff9f8; color: var(--danger); }
+    .empty { padding: 26px 12px; color: #959086; text-align: center; font-size: 12px; line-height: 1.75; }
+    .modal-bg { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; padding: 20px; background: rgba(40, 36, 41, 0.42); }
+    .modal { width: min(440px, 100%); padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); box-shadow: 0 22px 70px rgba(23, 19, 22, 0.24); }
+    .modal h2 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 18px; }
+    .modal p { color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    @keyframes appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+    /* Studio upgrades: outline, tickets, KPI, team */
+    .badge.plum { background: var(--plum-soft); color: var(--plum-dark); }
+    .badge.high { background: var(--danger-soft); color: var(--danger); }
+    .badge.medium { background: var(--gold-soft); color: #8c6523; }
+    .badge.low { background: #f0ece4; color: #6e6a61; }
+    .badge.open { background: var(--gold-soft); color: #8c6523; }
+    .badge.paid { background: var(--sage-soft); color: #3f6150; }
+    .badge.dropped { background: #f0ece4; color: #6e6a61; }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; align-items: start; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .form-grid .full { grid-column: 1 / -1; }
+    .stack { display: grid; gap: 10px; }
+    .section-gap { margin-top: 16px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+    /* Outline */
+    .volume-card { padding: 15px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .volume-card h3 { margin: 0; font-family: "Noto Serif TC", Georgia, serif; font-size: 15px; font-weight: 650; }
+    .volume-card p { margin: 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.65; }
+    .volume-card p b { color: var(--plum-dark); font-weight: 650; }
+    .volume-actions { display: flex; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+    .option-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .option-card { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: 11px; background: #fcfaf6; }
+    .option-card.chosen { border-color: #c9a9be; background: var(--plum-soft); }
+    .option-card h4 { margin: 0; font-family: "Noto Serif TC", Georgia, serif; font-size: 13.5px; font-weight: 650; }
+    .option-card p { margin: 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.65; }
+    .option-card .meta { color: var(--muted); font-size: 11px; }
+    .option-card .volume-actions { margin-top: auto; padding-top: 6px; }
+    .chosen-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 14px; margin-bottom: 12px; border: 1px solid #d9c3d2; border-radius: 10px; background: var(--plum-soft); flex-wrap: wrap; }
+    .chosen-banner strong { display: block; color: var(--plum-dark); font-size: 12.5px; }
+    .chosen-banner span { display: block; margin-top: 3px; color: var(--ink-soft); font-size: 11.5px; line-height: 1.65; }
+    .role-hint { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 10px; border-radius: 9px; background: var(--plum-soft); color: var(--plum-dark); font-size: 11.5px; line-height: 1.6; flex-wrap: wrap; }
+    .role-hint b { font-weight: 700; }
+    .outline-summary { margin-top: 14px; padding: 14px 18px; }
+    .outline-mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 16px; margin-top: 8px; font-size: 11.5px; color: var(--ink-soft); line-height: 1.65; }
+    .outline-mini-grid b { color: var(--plum-dark); font-weight: 650; }
+    .hook-review { margin-top: 10px; padding: 10px 12px; border-radius: 9px; background: #f6f2ea; color: var(--ink-soft); font-size: 11.5px; line-height: 1.75; white-space: pre-wrap; }
+
+    /* Tickets */
+    .ticket { padding: 12px 14px; margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; }
+    .ticket.resolved { opacity: .62; background: #f6f3ed; }
+    .ticket-head { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
+    .ticket-head input { margin-top: 3px; accent-color: var(--plum); }
+    .ticket-no { color: var(--muted); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 1px; }
+    .ticket-loc { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .ticket-quote { margin: 7px 0 6px 22px; padding: 6px 10px; border-left: 3px solid #d8c6d3; border-radius: 0 6px 6px 0; background: #fff; color: var(--ink-soft); font-family: "Noto Serif TC", "Songti TC", serif; font-size: 12px; line-height: 1.7; }
+    .ticket-line { margin: 3px 0 0 22px; color: var(--ink-soft); font-size: 11.5px; line-height: 1.7; }
+    .ticket-line b { color: var(--plum-dark); font-weight: 650; }
+    .record-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .record-score { font-family: Georgia, "Noto Serif TC", serif; font-size: 22px; font-weight: 600; }
+    .record-meta { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.65; }
+    .record-summary { margin: 8px 0 0; color: var(--ink-soft); font-size: 12px; line-height: 1.7; }
+    .diff-box { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; }
+    .diff-row { padding: 8px 0; border-bottom: 1px solid #f0ede7; font-size: 11.5px; line-height: 1.7; }
+    .diff-row:last-child { border-bottom: 0; }
+    .diff-row .before { color: var(--muted); text-decoration: line-through; }
+    .diff-row .after { color: var(--ink); }
+    .progress-note { margin-top: 10px; padding: 10px 12px; border: 1px solid #ead8b1; border-radius: 9px; background: var(--gold-soft); color: #6e4f1b; font-size: 11.5px; line-height: 1.7; white-space: pre-wrap; }
+    .progress-note.ok { border-color: #cde0d5; background: var(--sage-soft); color: #365244; }
+
+    /* KPI & trackers */
+    .kpi-panel { padding: 16px 18px; }
+    .kpi-big { font-family: Georgia, "Noto Serif TC", serif; font-size: 24px; font-weight: 600; line-height: 1.2; }
+    .kpi-big small { color: var(--muted); font-family: "Noto Sans TC", system-ui, sans-serif; font-size: 11.5px; font-weight: 500; }
+    .kpi-bars { display: flex; align-items: flex-end; gap: 8px; height: 156px; padding-top: 6px; }
+    .kpi-bar-col { display: flex; flex: 1; min-width: 0; height: 100%; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+    .kpi-bar-val { color: var(--ink-soft); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .kpi-bar-track { display: flex; width: 100%; max-width: 38px; height: 102px; align-items: flex-end; }
+    .kpi-bar { width: 100%; min-height: 3px; border-radius: 6px 6px 3px 3px; background: #d8c6d3; transition: height .2s ease; }
+    .kpi-bar.today { background: var(--plum); }
+    .kpi-bar.today.hit { background: var(--sage); }
+    .kpi-bar-day { color: var(--muted); font-size: 10px; white-space: nowrap; }
+    .kpi-bar-col.today .kpi-bar-day { color: var(--plum-dark); font-weight: 700; }
+    .kpi-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; color: var(--muted); font-size: 11px; }
+    .kpi-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: middle; }
+    .tracker-list { display: grid; gap: 8px; }
+    .tracker-item { padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; }
+    .tracker-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .tracker-title { font-size: 12.5px; font-weight: 650; }
+    .tracker-meta { margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.65; }
+    .tracker-actions { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+    .tracker-form { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+    .affection { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .affection .progress-bar { flex: 1; height: 6px; }
+    .affection-num { min-width: 38px; color: var(--ink-soft); font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
+
+    /* Bible lore & team editor & skills */
+    .lore-card { padding: 15px 16px; margin-bottom: 12px; }
+    .lore-entry { display: flex; align-items: flex-start; gap: 8px; padding: 9px 0; border-bottom: 1px solid #f0ede7; font-size: 12px; line-height: 1.7; }
+    .lore-entry:last-child { border-bottom: 0; }
+    .lore-entry input { margin-top: 4px; accent-color: var(--plum); }
+    .lore-entry b { color: var(--plum-dark); font-weight: 650; }
+    .lore-evidence { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .team-edit { padding: 16px; display: flex; flex-direction: column; }
+    .team-edit .field { margin-top: 10px; }
+    .team-edit .text-area { min-height: 128px; }
+    .team-core-head { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 4px; }
+    .perm-grid { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 4px; }
+    .perm-check { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-soft); font-size: 11px; font-weight: 500; }
+    .perm-check input { accent-color: var(--plum); }
+    .team-edit-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .skill-filter { max-width: 260px; height: 30px; font-size: 11.5px; }
+    .skill-info .skill-tag { display: inline-flex; align-items: center; margin: 0 0 0 5px; padding: 1px 7px; border-radius: 99px; background: #f0ece4; color: #6e6a61; font-size: 10px; font-weight: 600; vertical-align: middle; }
+    .skill-info .skill-tag.builtin { background: var(--plum-soft); color: var(--plum-dark); }
+    .skill-info .skill-tag.installed { background: var(--sage-soft); color: #3f6150; }
+
+    @media (max-width: 1100px) {
+      .gen-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .review-layout { grid-template-columns: 1fr; }
+      .option-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 208px minmax(0, 1fr); }
+      .main { padding: 0 20px 36px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kanban { grid-template-columns: 1fr; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      .app { display: block; }
+      .sidebar { position: static; width: 100%; height: auto; padding: 12px 14px 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .brand { padding: 0 2px 10px; }
+      .workspace-select, .nav-title, .side-bottom { display: none; }
+      .nav-group { display: flex; gap: 4px; overflow-x: auto; margin: 0; scrollbar-width: none; }
+      .nav-item { width: auto; flex: 0 0 auto; padding: 7px 10px; font-size: 12px; }
+      .nav-icon { display: none; }
+      .main { padding: 0 14px 28px; }
+      .topbar { height: 52px; }
+      .dashboard-grid, .writer-layout, .integration-grid, .skills-layout, .review-grid { grid-template-columns: 1fr; }
+      .chapter-list { position: static; max-height: 260px; order: 2; }
+      .editor-card { order: 1; }
+      .gen-grid { grid-template-columns: 1fr 1fr; }
+      .form-grid, .outline-mini-grid { grid-template-columns: 1fr; }
+      .gen-grid > .field[style*="span 3"], .gen-grid > .field[style*="span 2"] { grid-column: 1 / -1; }
+      .recent-row { grid-template-columns: 34px minmax(0,1fr) auto; }
+      .recent-row .badge { display: none; }
+    }
+    @media (max-width: 480px) {
+      .roster-grid, .gen-grid { grid-template-columns: 1fr; }
+      .page-heading { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    window.addEventListener("error", (e) => {
+      const app = document.getElementById("app");
+      if (app && (!app.innerHTML || app.innerHTML.trim() === "")) {
+        app.innerHTML = '<main class="page"><div class="card" style="margin:40px auto;padding:24px;max-width:760px"><div class="eyebrow">頁面錯誤</div><h1>網頁載入失敗</h1><p class="subtitle" style="white-space:pre-wrap"></p></div></main>';
+        app.querySelector(".subtitle").textContent = (e.message || "Unknown error") + "\n" + (e.filename || "") + ":" + (e.lineno || "");
+      }
+    });
+
+    const validPages = ["home", "write", "outline", "bible", "review", "sop", "team", "integrations", "skills"];
+    const requestedPage = new URLSearchParams(location.search).get("page");
+    const state = {
+      page: validPages.includes(requestedPage) ? requestedPage : "home",
+      chapters: [],
+      members: [],
+      team: [],
+      settings: {},
+      skills: [],
+      outline: { volumes: [], chapters: {}, options: {} },
+      tracker: { daily_goal: 2000, book_goal: 100000, foreshadowing: [], characters: [], daily: {} },
+      lorePending: [],
+      reviewsLatest: {},
+      reviewSummary: { total: 0, revise: 0, pass: 0, rejection_rate: 0, avg_score: 0, all_runs: 0 },
+      selected: null,
+      drafts: {},
+      undo: {},
+      briefs: {},
+      review: "",
+      reviewChapterId: null,
+      reviewChecks: {},
+      lastRevision: null,
+      notes: [],
+      bible: "",
+      sort: localStorage.getItem("chapter-sort") || "order",
+      genMode: localStorage.getItem("gen-mode") || "append",
+      language: localStorage.getItem("output-language") || "zh-TW",
+      prevChapterId: "auto",
+      dragId: null,
+      models: [],
+      modelDir: "",
+      generating: false,
+      genSeconds: 0,
+      genTimer: null,
+      busy: false,
+      outlineChapterId: null,
+      volumeEditing: null,
+      foreshadowEditing: null,
+      characterEditing: null,
+    };
+
+    const nav = [
+      { id: "home", icon: "⌂", label: "工作室總覽", group: "創作" },
+      { id: "write", icon: "✎", label: "章節寫作", group: "創作" },
+      { id: "outline", icon: "❖", label: "三級大綱", group: "創作" },
+      { id: "bible", icon: "⌖", label: "故事聖經", group: "創作" },
+      { id: "review", icon: "◎", label: "閱讀與檢討", group: "編輯" },
+      { id: "sop", icon: "▣", label: "製作看板/SOP", group: "編輯" },
+      { id: "team", icon: "♧", label: "工作室編制", group: "編輯" },
+      { id: "integrations", icon: "⌘", label: "模型與硬體", group: "資源" },
+      { id: "skills", icon: "✧", label: "Skills 工具箱", group: "資源" },
+    ];
+
+    // 職務權限（與後端 PERMISSIONS 一致）
+    const PERMISSION_LABELS = {
+      outline: "章綱建立",
+      plot_options: "劇情推演",
+      hook_review: "鉤子審核",
+      write_scene: "場景撰寫",
+      revise: "局部修訂",
+      review: "退修單審稿",
+      recheck: "修訂複核",
+      proofread: "校對潤飾",
+      lore: "設定提取",
+    };
+    // Skill → 預設職務／任務（後端會再依職務權限檢查一次）
+    const SKILL_ROLES = {
+      outline: { role: "chief_editor", task: "outline" },
+      chapter: { role: "lead_writer", task: "write_scene" },
+      dialogue: { role: "lead_writer", task: "write_scene" },
+      revision: { role: "lead_writer", task: "revise" },
+      review: { role: "harsh_editor", task: "review" },
+      proofread: { role: "harsh_editor", task: "proofread" },
+    };
+    const TASK_LABELS = {
+      outline: "章綱建立",
+      plot_options: "劇情推演",
+      hook_review: "鉤子審核",
+      write_scene: "場景撰寫",
+      revise: "局部修訂",
+      review: "退修單審稿",
+      recheck: "修訂複核",
+      proofread: "校對潤飾",
+      lore: "設定提取",
+    };
+    const TICKET_TYPES = ["節奏", "設定衝突", "角色OOC", "因果", "鉤子", "文筆", "錯字", "資訊量", "其他"];
+
+    const BRIEF_TEMPLATES = [
+      { label: "延續場景", skill: "chapter", stage: "撰寫", length: "600", text: "自然承接上一句畫面與情緒，推進這個場景的衝突，不要重複前面已經說過的資訊。" },
+      { label: "衝突升級", skill: "chapter", stage: "情節", length: "1200", text: "主角嘗試解決眼前的問題，但遭遇意外阻礙並付出代價，結尾留下新的懸念鉤子。" },
+      { label: "角色對話", skill: "dialogue", stage: "撰寫", length: "600", text: "以兩人的對話推進關係與情報交換，加入停頓、動作與潛台詞，避免平鋪直敘解釋設定。" },
+      { label: "章尾鉤子", skill: "chapter", stage: "撰寫", length: "600", text: "為本章收尾：解決本節小目標，但拋出一個會迫使讀者點下一章的意外轉折或危機。" },
+    ];
+
+    const REVIEW_CHECKLIST = [
+      "開頭 200 字內有畫面、衝突或懸念",
+      "符合故事聖經的角色口吻與世界規則",
+      "中段具備「目標 → 阻礙 → 轉折 → 代價」",
+      "對話有個性差異，避免說明書式台詞",
+      "結尾有章尾鉤子，留住讀者",
+    ];
+
+    const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    const stamp = seconds => seconds ? new Date(seconds * 1000).toLocaleDateString("zh-TW", { month: "short", day: "numeric" }) : "剛剛";
+    const statusLabel = s => ({ draft: "草稿", review: "待檢討", final: "定稿" }[s] || "草稿");
+    const statusBadge = s => `<span class="badge ${esc(s || "draft")}">${statusLabel(s)}</span>`;
+    const formatSize = bytes => {
+      const n = Number(bytes || 0);
+      if (n >= 1024 * 1024 * 1024) return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
+      if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(0)} MB`;
+      return `${n} B`;
+    };
+    const countWords = text => [...(text || "")].filter(ch => !/\s/.test(ch)).length;
+    const selectedChapter = () => state.chapters.find(ch => ch.id === state.selected);
+    const hasAnyUnsaved = () => Object.keys(state.drafts).length > 0;
+    // 與後端 today_key() 相同的 UTC+8 日期鍵
+    const twDateKey = (date = new Date()) => new Date(date.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const teamMember = id => (state.team || []).find(member => member.id === id) || null;
+    const roleForSkill = skillId => SKILL_ROLES[skillId] || { role: "lead_writer", task: "write_scene" };
+    const chapterById = id => state.chapters.find(ch => ch.id === id) || null;
+    const chapterOutline = id => (state.outline.chapters || {})[id] || null;
+    const latestReview = id => (state.reviewsLatest || {})[id] || null;
+    const todayWords = () => Number(state.tracker.daily?.[twDateKey()]?.words || 0);
+    const signed = n => `${n > 0 ? "+" : ""}${n}`;
+    const fmtGoal = n => Number(n || 0).toLocaleString();
+    const dateKeyFromSecs = seconds => twDateKey(new Date(Number(seconds || 0) * 1000));
+    function chapterDraftBody(chapter) {
+      if (!chapter) return "";
+      const live = state.drafts[chapter.id];
+      return stripChapterHeading(live ? live.content : chapter.content);
+    }
+    function dateKeyOffset(daysAgo) {
+      return twDateKey(new Date(Date.now() - daysAgo * 86400000));
+    }
+    function weekdayLabel(key) {
+      const [y, m, d] = key.split("-").map(Number);
+      const day = new Date(Date.UTC(y, m - 1, d, 4)).getUTCDay();
+      return ["日", "一", "二", "三", "四", "五", "六"][day] || "";
+    }
+    function severityLabel(value) {
+      return { high: "嚴重", medium: "中等", low: "輕微" }[value] || "中等";
+    }
+    function foreshadowStatusLabel(value) {
+      return { open: "未回收", paid: "已回收", dropped: "棄置" }[value] || "未回收";
+    }
+    function roleHintHtml(skillId) {
+      const meta = roleForSkill(skillId);
+      const member = teamMember(meta.role);
+      const name = member ? `${member.name}・${member.title}` : meta.role;
+      const allowed = !member || (member.permissions || []).includes(meta.task);
+      return `<span>本次由</span><b>${esc(name)}</b><span>負責「${esc(TASK_LABELS[meta.task] || meta.task)}」</span>${allowed ? "" : `<span style="color:var(--danger)">目前職務未被授予這項權限，生成會被後端拒絕；請到「工作室編制」調整。</span>`}`;
+    }
+    function reviewRecordText(record) {
+      if (!record) return "";
+      const lines = [`【毒舌責編退修單】${record.chapter_title || ""}（第 ${record.round || 1} 輪・${record.verdict === "pass" ? "通過" : "退修"}・${record.score} 分）`];
+      if (record.summary) lines.push(`總評：${record.summary}`);
+      (record.tickets || []).forEach(ticket => {
+        const mark = (record.resolved_ids || []).includes(ticket.id) ? "［已局部重寫］" : "";
+        lines.push(`#${ticket.id} ${mark}[${ticket.kind}/${ticket.severity}] ${ticket.location || ""}\n引用：「${ticket.quote || ""}」\n問題：${ticket.issue}\n修改指令：${ticket.instruction}`);
+      });
+      if (!(record.tickets || []).length) lines.push("（沒有退修項目）");
+      return lines.join("\n\n");
+    }
+
+    window.addEventListener("beforeunload", (event) => {
+      if (hasAnyUnsaved()) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        if (state.page === "write" && state.selected) {
+          event.preventDefault();
+          const btn = document.querySelector('[data-action="save-chapter"]');
+          if (btn && !btn.disabled) saveChapter(btn);
+        } else if (state.page === "bible") {
+          event.preventDefault();
+          document.getElementById("bible-form")?.requestSubmit();
+        }
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && state.page === "write" && document.activeElement?.id === "story-brief") {
+        event.preventDefault();
+        const btn = document.querySelector('[data-action="generate"]');
+        if (btn && !btn.disabled) generateDraft(btn);
+      }
+    });
+
+    function sortedChapters() {
+      const list = [...state.chapters];
+      if (state.sort === "number") return list.sort((a, b) => (chapterNumber(a) ?? 999999) - (chapterNumber(b) ?? 999999) || a.id.localeCompare(b.id));
+      if (state.sort === "title") return list.sort((a, b) => a.title.localeCompare(b.title, "zh-Hant"));
+      if (state.sort === "updated") return list.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+      if (state.sort === "words") return list.sort((a, b) => b.words - a.words);
+      return list;
+    }
+
+    async function api(url, options = {}) {
+      const response = await fetch(url, options);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || `連線失敗（${response.status}）`);
+      return payload;
+    }
+
+    async function refresh() {
+      const [workspace, skills, models] = await Promise.all([api("/api/workspace"), api("/api/skills"), api("/api/models")]);
+      state.chapters = workspace.chapters || [];
+      state.members = workspace.members || [];
+      state.team = workspace.team || [];
+      state.settings = workspace.settings || {};
+      state.bible = workspace.bible || "";
+      state.outline = { volumes: [], chapters: {}, options: {}, ...(workspace.outline || {}) };
+      state.outline.chapters = state.outline.chapters || {};
+      state.outline.options = state.outline.options || {};
+      state.tracker = { daily_goal: 2000, book_goal: 100000, foreshadowing: [], characters: [], daily: {}, ...(workspace.tracker || {}) };
+      state.lorePending = workspace.lore_pending || [];
+      state.reviewsLatest = workspace.reviews_latest || {};
+      state.reviewSummary = { total: 0, revise: 0, pass: 0, rejection_rate: 0, avg_score: 0, all_runs: 0, ...(workspace.review_summary || {}) };
+      state.models = models.models || [];
+      state.modelDir = models.directory || "";
+      const customSkills = (skills.custom || []).map(skill => ({
+        ...skill,
+        description: skill.description || (skill.installed ? `從 skills 資料夾安裝的 Skill${skill.installed_from ? `（${skill.installed_from}）` : ""}` : "自訂 Markdown Skill"),
+      }));
+      state.skills = [...(skills.skills || []), ...customSkills];
+      if (!state.selected || !state.chapters.some(ch => ch.id === state.selected)) state.selected = state.chapters[0]?.id || null;
+      if (!state.reviewChapterId || !state.chapters.some(ch => ch.id === state.reviewChapterId)) state.reviewChapterId = state.selected;
+      if (!state.outlineChapterId || !state.chapters.some(ch => ch.id === state.outlineChapterId)) state.outlineChapterId = state.selected;
+      if (state.volumeEditing && !(state.outline.volumes || []).some(volume => volume.id === state.volumeEditing)) state.volumeEditing = null;
+      if (state.foreshadowEditing && !(state.tracker.foreshadowing || []).some(item => item.id === state.foreshadowEditing)) state.foreshadowEditing = null;
+      if (state.characterEditing && !(state.tracker.characters || []).some(item => item.id === state.characterEditing)) state.characterEditing = null;
+      render();
+    }
+
+    function toast(message, error = false) {
+      document.querySelector(".toast")?.remove();
+      const el = document.createElement("div");
+      el.className = `toast${error ? " error" : ""}`;
+      el.textContent = message;
+      document.body.append(el);
+      setTimeout(() => el.remove(), error ? 4600 : 3200);
+    }
+
+    function startGenTimer(button, baseLabel) {
+      stopGenTimer();
+      state.generating = true;
+      state.genSeconds = 0;
+      const tick = () => {
+        if (button && button.isConnected) button.textContent = `${baseLabel}（${state.genSeconds}s）`;
+      };
+      tick();
+      state.genTimer = setInterval(() => {
+        state.genSeconds += 1;
+        tick();
+      }, 1000);
+    }
+    function stopGenTimer() {
+      state.generating = false;
+      if (state.genTimer) clearInterval(state.genTimer);
+      state.genTimer = null;
+    }
+
+    function exportFullManuscript() {
+      if (!state.chapters.length) return toast("目前沒有章節可以匯出。", true);
+      const list = sortedChapters();
+      const lines = [];
+      if (state.bible.trim()) {
+        lines.push("# 故事聖經\n", state.bible.trim(), "\n\n---\n");
+      }
+      list.forEach((ch, idx) => {
+        const draft = state.drafts[ch.id] || ch;
+        const body = stripChapterHeading(draft.content);
+        lines.push(`# ${draft.title || `第 ${idx + 1} 章`}\n\n${body}\n\n---\n`);
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `rust-writing-studio-manuscript-${new Date().toISOString().slice(0, 10)}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast(`已下載合稿（共 ${list.length} 章）。`);
+    }
+
+    function layout(content, title) {
+      const groups = [...new Set(nav.map(item => item.group))];
+      const hasModel = Boolean(state.settings.model_path);
+      const modelShort = hasModel ? (state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 26) : "未設定模型";
+      const unsavedCount = Object.keys(state.drafts).length;
+      return `<div class="app">
+        <aside class="sidebar">
+          <div class="brand"><div class="brand-mark">紙</div><div><div class="brand-name">紙鳶 Studio</div><div class="brand-sub">NOVEL WORKSHOP</div></div></div>
+          <div class="workspace-select"><div class="tiny-label">目前工作室</div><div class="workspace-name">第一編輯室 <span class="workspace-dot"></span></div></div>
+          ${groups.map(group => `<div class="nav-group"><div class="nav-title">${group}</div>${nav.filter(item => item.group === group).map(item => `<button class="nav-item ${state.page === item.id ? "active" : ""}" data-page="${item.id}"><span class="nav-icon">${item.icon}</span>${item.label}${item.id === "write" && state.chapters.length ? `<span class="nav-count">${state.chapters.length}</span>` : ""}${item.id === "review" && state.chapters.filter(c=>c.status==="review").length ? `<span class="nav-count">${state.chapters.filter(c=>c.status==="review").length}</span>` : ""}</button>`).join("")}</div>`).join("")}
+          <div class="side-bottom"><div class="team-card"><div class="team-head"><span>創作小組</span><span style="color:#8c887f;font-size:10px">編制中</span></div><div class="avatars">${state.members.slice(0, 6).map(member => `<div class="avatar" title="${esc(member.name)}（${esc(member.role || "")}）">${esc(member.name.slice(0, 1))}</div>`).join("")}</div><div class="team-meta">企劃・主筆・設定・品管，共 ${state.members.length} 位成員</div></div><div class="sidebar-foot">本機工作室 · 資料保存在你的裝置</div></div>
+        </aside>
+        <main class="main">
+          <header class="topbar">
+            <div class="breadcrumb">紙鳶 Studio　/　<strong>${esc(title)}</strong>${unsavedCount ? `　<span class="badge review">${unsavedCount} 份未儲存</span>` : ""}</div>
+            <div class="top-actions">
+              <button class="status-pill ${hasModel ? "" : "warn"}" data-page="integrations" title="點擊管理模型與硬體設定"><i></i>${esc(modelShort)}</button>
+              <span class="user-chip">紙</span>
+            </div>
+          </header>
+          <section class="page ${state.page === "write" ? "write-page" : ""}">${content}</section>
+        </main>
+      </div>`;
+    }
+
+    function heading(kicker, title, subtitle, action = "") {
+      return `<div class="page-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p class="subtitle">${subtitle}</p></div>${action ? `<div class="heading-actions">${action}</div>` : ""}</div>`;
+    }
+
+    function homePage() {
+      const total = state.chapters.length;
+      const words = state.chapters.reduce((sum, ch) => sum + ch.words, 0);
+      const finals = state.chapters.filter(c => c.status === "final").length;
+      const reviews = state.chapters.filter(c => c.status === "review").length;
+      const drafts = state.chapters.filter(c => c.status === "draft").length;
+      const bibleReady = (state.bible || "").trim().length > 30;
+      const activeChapter = state.chapters.find(c => c.status !== "final") || state.chapters[0];
+      const latest = state.chapters.slice(0, 6);
+      const pct = n => total ? `${Math.round((n / total) * 100)}%` : "0%";
+
+      const alerts = [];
+      if (!state.settings.model_path) alerts.push("尚未設定 GGUF 模型，無法執行本機生成");
+      if (!bibleReady) alerts.push("故事聖經尚未建立，建議先寫角色與規則防止 8GB 模型前後漂移");
+      if (state.lorePending.length) alerts.push(`設定師有 ${state.lorePending.length} 筆故事聖經更新提案等待審核`);
+      if (reviews > 0) alerts.push(`目前有 ${reviews} 章在「待檢討」等待毒舌責編開退修單`);
+      const alertPage = !state.settings.model_path ? "integrations" : !bibleReady || state.lorePending.length ? "bible" : "review";
+
+      const chief = teamMember("chief_editor");
+      const writer = teamMember("lead_writer");
+      const keeper = teamMember("lore_keeper");
+      const editor = teamMember("harsh_editor");
+      const steps = [
+        ["企劃與聖經", `總編 ${chief?.name || "霧島蒼"} · 設定師 ${keeper?.name || "劉川莉央"}`, bibleReady ? "聖經已備" : "待補聖經", bibleReady],
+        ["分段初稿", `主筆 ${writer?.name || "總撰寫"}`, `${drafts} 章草稿中`, drafts > 0],
+        ["退修單與局部重寫", `毒舌責編 ${editor?.name || "月縞澪"} → 主筆`, `${state.reviewSummary.total || 0} 次初審 · 退修率 ${state.reviewSummary.rejection_rate || 0}%`, (state.reviewSummary.total || 0) > 0],
+        ["設定回寫與定稿", `設定師 ${keeper?.name || "劉川莉央"} → 老闆拍板`, `${finals} 章已定稿`, finals > 0],
+      ];
+
+      return heading(
+        "工作室 · 今日創作",
+        "讓故事，長出自己的翅膀。",
+        "8GB VRAM 單機商業產線：用故事聖經鎖定設定，用 600–1200 字分段控品質，用三欄看板與檢討流程控出貨。",
+        `<button class="button secondary" data-action="export-all">↓ 下載全書合稿</button>${activeChapter ? `<button class="button secondary" data-open="${esc(activeChapter.id)}">繼續寫作 →</button>` : ""}<button class="button" data-action="new-chapter">＋ 建立新章節</button>`
+      ) +
+      (alerts.length
+        ? `<div class="alert-bar"><span><strong>老闆提醒：</strong>${esc(alerts.join("　·　"))}</span><button class="button secondary xs" data-page="${alertPage}">立即處理 →</button></div>`
+        : `<div class="alert-bar ok"><span><strong>產線狀態良好：</strong>模型與故事聖經都已就緒，可穩定進行分段生成與審稿出貨。</span><button class="button secondary xs" data-page="sop">開啟看板 →</button></div>`) +
+      `<div class="grid stats">
+        <div class="card stat"><div class="stat-top"><span>作品章節</span><span class="stat-symbol">▤</span></div><div class="stat-number">${total}</div><div class="stat-note">定稿 ${finals} · 待檢討 ${reviews} · 草稿 ${drafts}</div></div>
+        <div class="card stat"><div class="stat-top"><span>累計字數</span><span class="stat-symbol">文</span></div><div class="stat-number">${words.toLocaleString()}</div><div class="stat-note">今日 ${signed(todayWords())} 字（日目標 ${fmtGoal(state.tracker.daily_goal)}）· 書籍目標 ${Math.round((words / Math.max(1, state.tracker.book_goal)) * 100)}%</div></div>
+        <div class="card stat"><div class="stat-top"><span>故事聖經</span><span class="stat-symbol">⌖</span></div><div class="stat-number" style="font-size:20px">${bibleReady ? `${countWords(state.bible).toLocaleString()} 字` : "未建立"}</div><div class="stat-note">${bibleReady ? "生成時自動注入" : "先補世界觀 / 角色 / 禁忌"}</div></div>
+        <div class="card stat"><div class="stat-top"><span>本機模型</span><span class="stat-symbol">◇</span></div><div class="stat-number" style="font-size:19px">${state.settings.model_path ? "已就緒" : "未載入"}</div><div class="stat-note">${state.settings.model_path ? esc((state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 26)) : "請先選擇本機 GGUF"}</div></div>
+      </div>
+      <div class="card" style="padding:15px 18px;margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;flex-wrap:wrap">
+          <strong style="font-size:12.5px">全書出貨進度</strong>
+          <span class="hint">定稿率 ${pct(finals)}（${finals}/${total}）${state.reviewSummary.total ? ` · 初審退修率 ${state.reviewSummary.rejection_rate}%（${state.reviewSummary.revise}/${state.reviewSummary.total}）` : ""}</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-seg final" style="width:${pct(finals)}"></div>
+          <div class="progress-seg review" style="width:${pct(reviews)}"></div>
+          <div class="progress-seg draft" style="width:${pct(drafts)}"></div>
+        </div>
+        <div class="legend">
+          <span><i style="background:var(--sage)"></i>定稿 ${finals}</span>
+          <span><i style="background:var(--gold)"></i>待檢討 ${reviews}</span>
+          <span><i style="background:#c9bfb0"></i>草稿 ${drafts}</span>
+        </div>
+      </div>
+      <div class="grid dashboard-grid">
+        <article class="card">
+          <div class="card-head"><div><div class="card-title">章節序列</div><div class="card-sub">點擊即可進入寫作台繼續撰寫</div></div><button class="button ghost small" data-page="write">開啟寫作台 →</button></div>
+          <div class="card-body">${latest.length ? `<div class="recent-list">${latest.map((ch, index) => `<div class="recent-row" data-open="${esc(ch.id)}"><div class="chapter-icon">${String(index + 1).padStart(2, "0")}</div><div><div class="recent-title">${esc(ch.title)}</div><div class="recent-meta">更新於 ${stamp(ch.updated)}</div></div>${statusBadge(ch.status)}<div class="recent-words">${ch.words.toLocaleString()} 字</div></div>`).join("")}</div>` : `<div class="empty">第一頁還是空白的。<br>點擊右上角「建立新章節」開始第一話。</div>`}</div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><div class="card-title">創作流程</div><div class="card-sub">一間工作室，一條穩定產線</div></div><span class="eyebrow">4 STAGES</span></div>
+          <div class="card-body pipeline">${steps.map((step, index) => `<div class="pipeline-step"><span class="step-number ${step[3] ? "current" : ""}">${index + 1}</span><div><div class="step-name">${step[0]}</div><div class="step-owner">${step[1]}</div></div><span class="step-status">${step[2]}</span></div>`).join("")}</div>
+        </article>
+      </div>
+      <article class="card inspiration"><div class="eyebrow">8GB 單機生產原則</div><blockquote>「不要問 8GB 機器一次寫完一本書；要靠制度讓它每次穩穩寫好一段，再用編輯流程把它打磨成商品。」</blockquote><cite>— 紙鳶工作室・製作守則（分段生成 / 聖經鎖定 / 三欄看板 / 人工定稿）</cite></article>`;
+    }
+
+    function outlineOptionBrief(option) {
+      const parts = [`【已拍板劇情走向】${option.title}`];
+      if (option.direction) parts.push(`走向：${option.direction}`);
+      if (option.conflict) parts.push(`衝突點：${option.conflict}`);
+      if (option.hook) parts.push(`章尾鉤子：${option.hook}`);
+      parts.push("請依本章章綱與此走向撰寫本節場景，保留角色聲線並與前文無縫銜接。");
+      return parts.join("\n");
+    }
+
+    function outlinePage() {
+      const volumes = state.outline.volumes || [];
+      const chapterList = state.chapters.length ? sortedChapters() : [];
+      const chapterId = state.outlineChapterId || state.selected;
+      const chapter = chapterById(chapterId) || chapterList[0] || null;
+      const outline = (chapter && chapterOutline(chapter.id)) || {};
+      const beats = outline.beats || [];
+      const chosen = outline.chosen_option || null;
+      const editing = state.volumeEditing ? volumes.find(volume => volume.id === state.volumeEditing) : null;
+      const optionRecord = chapter ? state.outline.options?.[chapter.id] : null;
+      const options = optionRecord?.options || [];
+      const volumeChoices = `<option value="">（未歸卷）</option>${volumes.map(volume => `<option value="${esc(volume.id)}" ${outline.volume_id === volume.id ? "selected" : ""}>${esc(volume.title)}</option>`).join("")}`;
+
+      const volumeCards = volumes.length
+        ? `<div class="grid two-col">${volumes.map((volume, index) => `<article class="card volume-card">
+            <div class="row-between"><h3>${esc(volume.title)}</h3><span class="eyebrow">VOL ${String(index + 1).padStart(2, "0")}</span></div>
+            ${volume.summary ? `<p>${esc(volume.summary)}</p>` : ""}
+            ${volume.goal ? `<p><b>開卷目標：</b>${esc(volume.goal)}</p>` : ""}
+            ${volume.mid ? `<p><b>中段轉折：</b>${esc(volume.mid)}</p>` : ""}
+            ${volume.climax ? `<p><b>高潮：</b>${esc(volume.climax)}</p>` : ""}
+            ${volume.hook ? `<p><b>卷尾鉤子：</b>${esc(volume.hook)}</p>` : ""}
+            <div class="volume-actions"><button class="button secondary xs" data-action="edit-volume" data-id="${esc(volume.id)}">編輯</button><button class="button ghost xs" data-action="delete-volume" data-id="${esc(volume.id)}">刪除</button></div>
+          </article>`).join("")}</div>`
+        : `<div class="empty">還沒有卷綱。先新增第一卷：寫清楚這一卷的目標、中段轉折、高潮與卷尾鉤子。</div>`;
+
+      const volumeForm = `<section class="card integration-card section-gap" id="volume-form-card">
+        <div class="integration-heading"><div class="integration-mark">Ⅰ</div><div><h2>${editing ? `編輯卷綱：${esc(editing.title)}` : "新增卷綱"}</h2><p>第一級：總綱（故事聖經）→ 第二級：卷綱 → 第三級：章綱＋場景細綱</p></div></div>
+        <div class="form-grid">
+          <label class="field full">卷名<input id="vol-title" class="text-input" maxlength="120" placeholder="第一卷・紙鳶起飛" value="${esc(editing?.title || "")}"></label>
+          <label class="field full">一句話摘要<textarea id="vol-summary" class="text-area" style="min-height:64px" placeholder="這一卷賣什麼？主角從哪裡走到哪裡？">${esc(editing?.summary || "")}</textarea></label>
+          <label class="field">開卷目標<textarea id="vol-goal" class="text-area" style="min-height:64px" placeholder="主角在本卷開頭想要什麼？">${esc(editing?.goal || "")}</textarea></label>
+          <label class="field">中段轉折<textarea id="vol-mid" class="text-area" style="min-height:64px" placeholder="中途發生了什麼，讓目標變得更難？">${esc(editing?.mid || "")}</textarea></label>
+          <label class="field">高潮<textarea id="vol-climax" class="text-area" style="min-height:64px" placeholder="本卷最大衝突與代價">${esc(editing?.climax || "")}</textarea></label>
+          <label class="field">卷尾鉤子<textarea id="vol-hook" class="text-area" style="min-height:64px" placeholder="讓讀者非追下一卷不可的懸念">${esc(editing?.hook || "")}</textarea></label>
+        </div>
+        <div class="gen-actions">
+          <span class="hint">${editing ? "修改後儲存，章綱的歸卷會自動沿用。" : "可先新增多卷，再到下方把章節歸進對應的卷。"}</span>
+          <div class="toolbar-actions">${editing ? `<button class="button secondary small" data-action="cancel-volume">取消編輯</button>` : ""}<button class="button small" data-action="save-volume">${editing ? "更新卷綱" : "＋ 新增卷綱"}</button></div>
+        </div>
+      </section>`;
+
+      const chapterSection = !chapter
+        ? `<div class="card section-gap"><div class="empty">還沒有章節。先建立第一章，再回來寫章綱。<br><button class="button small" data-action="new-chapter" style="margin-top:10px">＋ 建立新章節</button></div></div>`
+        : `<div class="two-col section-gap">
+            <section class="card integration-card">
+              <div class="integration-heading"><div class="integration-mark">Ⅲ</div><div><h2>章綱與場景細綱</h2><p>${esc(chapter.title)}</p></div></div>
+              <div class="form-grid">
+                <label class="field full">所屬卷<select id="outline-volume" class="select-input">${volumeChoices}</select></label>
+                <label class="field">章節目標（主角要什麼）<textarea id="outline-goal" class="text-area" style="min-height:60px" placeholder="例：在會議結束前拿到錄音檔">${esc(outline.goal || "")}</textarea></label>
+                <label class="field">阻礙（誰／什麼擋住）<textarea id="outline-obstacle" class="text-area" style="min-height:60px" placeholder="例：會長鎖了錄音室，還找來警衛">${esc(outline.obstacle || "")}</textarea></label>
+                <label class="field">轉折（意外變化）<textarea id="outline-turn" class="text-area" style="min-height:60px" placeholder="例：錄音檔裡竟是會長自己的聲音">${esc(outline.turn || "")}</textarea></label>
+                <label class="field">代價（失去什麼）<textarea id="outline-cost" class="text-area" style="min-height:60px" placeholder="例：為了聽完，主角得放棄唯一的朋友">${esc(outline.cost || "")}</textarea></label>
+                <label class="field full">章尾鉤子<textarea id="outline-hook" class="text-area" style="min-height:60px" placeholder="讀者為什麼非翻下一章不可？">${esc(outline.hook || "")}</textarea></label>
+                <label class="field full">場景細綱（每行一拍；已完成請在行首加 [x]）
+                  <textarea id="outline-beats" class="text-area" style="min-height:110px" placeholder="[x] 主角潛入錄音室&#10;會長突然開燈，提出交易&#10;主角按下播放鍵，聽見自己的聲音">${esc(beats.map(beat => `${beat.done ? "[x] " : ""}${beat.text}`).join("\n"))}</textarea>
+                </label>
+              </div>
+              ${outline.hook_review ? `<div class="hook-review"><b>總編鉤子審核：</b>\n${esc(outline.hook_review)}</div>` : ""}
+              <div class="gen-actions">
+                <span class="hint">儲存後，主筆生成時會自動注入這份章綱。</span>
+                <div class="toolbar-actions">
+                  <button class="button secondary small" data-action="review-hook">⌕ 總編審核章尾鉤子</button>
+                  <button class="button small" data-action="save-outline">儲存章綱</button>
+                </div>
+              </div>
+            </section>
+            <section class="card integration-card">
+              <div class="integration-heading"><div class="integration-mark">✧</div><div><h2>劇情推演：三個走向，老闆拍板</h2><p>總編 ${esc(teamMember("chief_editor")?.name || "霧島蒼")} 依章綱、聖經與前文尾段推演；只企劃，不寫正文。</p></div></div>
+              <div class="row-between" style="margin-bottom:10px">
+                <span class="hint">每個選項都有衝突點與章尾鉤子；拍板後自動把走向帶入寫作台的「故事構想」。</span>
+                <button class="button small" data-action="plot-options">✧ 推演 3 個走向</button>
+              </div>
+              ${chosen ? `<div class="chosen-banner"><div><strong>已拍板：${esc(chosen.title)}</strong><span>${esc(chosen.direction)}${chosen.conflict ? `　·　衝突：${esc(chosen.conflict)}` : ""}${chosen.hook ? `　·　鉤子：${esc(chosen.hook)}` : ""}</span></div><button class="button small" data-action="use-option">帶入構想並去寫作台 →</button></div>` : ""}
+              ${options.length ? `<div class="stack">${options.map(option => {
+                const isChosen = chosen && chosen.id === option.id;
+                return `<article class="option-card ${isChosen ? "chosen" : ""}">
+                  <div class="row-between"><h4>${esc(option.title)}</h4>${isChosen ? `<span class="badge plum">已拍板</span>` : ""}</div>
+                  <p>${esc(option.direction)}</p>
+                  ${option.conflict ? `<div class="meta"><b>衝突點：</b>${esc(option.conflict)}</div>` : ""}
+                  ${option.hook ? `<div class="meta"><b>章尾鉤子：</b>${esc(option.hook)}</div>` : ""}
+                  <div class="volume-actions">${isChosen ? `<button class="button secondary xs" data-action="use-option">帶入故事構想</button>` : `<button class="button xs" data-action="choose-option" data-option-id="${esc(option.id)}">拍板這個走向</button>`}</div>
+                </article>`;
+              }).join("")}</div>` : `<div class="empty">尚未推演。填好章綱後按「推演 3 個走向」，總編會提出三個明顯不同的下一幕走向。</div>`}
+              ${optionRecord?.created ? `<div class="hint" style="margin-top:8px">推演時間：${stamp(optionRecord.created)}</div>` : ""}
+            </section>
+          </div>`;
+
+      return heading(
+        "企劃桌 · Outline",
+        "先把骨架搭好，再讓主筆動筆。",
+        "三級大綱：總綱（故事聖經）→ 卷綱 → 章綱（目標／阻礙／轉折／代價／鉤子＋場景細綱）。卡關時讓總編推演三個走向，由老闆拍板。",
+        `<button class="button secondary" data-page="write">前往寫作台 →</button>${chapter ? `<button class="button" data-open="${esc(chapter.id)}">繼續寫本章 →</button>` : ""}`
+      ) +
+      `<section class="card"><div class="card-head"><div><div class="card-title">卷綱（第一級＋第二級）</div><div class="card-sub">總綱寫在故事聖經的「一句話賣點」；卷綱管理一整卷的起承轉合</div></div><span class="eyebrow">${volumes.length} VOLUMES</span></div><div class="card-body">${volumeCards}</div></section>` +
+      volumeForm +
+      `<div class="card section-gap" style="padding:14px 18px"><div class="row-between">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><strong style="font-size:12.5px;white-space:nowrap">企劃章節：</strong><select id="outline-chapter-select" class="select-input" style="max-width:360px">${chapterList.length ? chapterList.map(ch => `<option value="${esc(ch.id)}" ${chapter && ch.id === chapter.id ? "selected" : ""}>${esc(ch.title)}（${ch.words.toLocaleString()} 字 · ${statusLabel(ch.status)}）</option>`).join("") : `<option value="">尚未建立章節</option>`}</select>${chapter ? statusBadge(chapter.status) : ""}</div>
+        <div class="toolbar-actions">${chapter ? `<button class="button secondary small" data-open="${esc(chapter.id)}">開啟寫作台 →</button>` : ""}</div>
+      </div></div>` +
+      chapterSection;
+    }
+
+    function writerPage() {
+      const chapter = selectedChapter();
+      const hasUnsavedDraft = chapter && Boolean(state.drafts[chapter.id]);
+      const draft = chapter && state.drafts[chapter.id] ? state.drafts[chapter.id] : chapter;
+      const bodyText = draft ? stripChapterHeading(draft.content) : "";
+      const words = countWords(bodyText);
+      const targetMin = 1500;
+      const pct = Math.min(100, Math.round((words / targetMin) * 100));
+      const stages = ["人物角色設定", "大綱劇情", "情節", "撰寫"];
+      const skillOptions = state.skills.map(skill => `<option value="${esc(skill.id)}">${skill.custom ? "自訂 · " : ""}${esc(skill.name)}</option>`).join("");
+      const canUndo = chapter && Boolean(state.undo[chapter.id]);
+      const outline = chapter ? chapterOutline(chapter.id) : null;
+      const chosen = outline?.chosen_option || null;
+      const beats = outline?.beats || [];
+      const outlineHasContent = Boolean(outline && (chosen || outline.goal || outline.obstacle || outline.turn || outline.cost || outline.hook || beats.length));
+      const briefValue = chapter ? (state.briefs[chapter.id] || "") : "";
+      const outlineSummary = outlineHasContent
+        ? `<section class="card outline-summary">
+            <div class="row-between"><div><div class="card-title">本章三級大綱</div><div class="card-sub">總編企劃 → 主筆撰寫；生成時會自動注入，不必再貼一次</div></div><button class="button secondary xs" data-page="outline">✎ 編輯章綱／推演劇情</button></div>
+            ${chosen ? `<div class="chosen-banner" style="margin-top:10px;margin-bottom:0"><div><strong>已拍板走向：${esc(chosen.title)}</strong><span>${esc(chosen.direction)}${chosen.conflict ? `　·　衝突：${esc(chosen.conflict)}` : ""}${chosen.hook ? `　·　鉤子：${esc(chosen.hook)}` : ""}</span></div></div>` : ""}
+            <div class="outline-mini-grid">
+              ${outline.goal ? `<div><b>目標：</b>${esc(outline.goal)}</div>` : ""}
+              ${outline.obstacle ? `<div><b>阻礙：</b>${esc(outline.obstacle)}</div>` : ""}
+              ${outline.turn ? `<div><b>轉折：</b>${esc(outline.turn)}</div>` : ""}
+              ${outline.cost ? `<div><b>代價：</b>${esc(outline.cost)}</div>` : ""}
+              ${outline.hook ? `<div><b>章尾鉤子：</b>${esc(outline.hook)}</div>` : ""}
+              ${beats.length ? `<div><b>場景細綱：</b>${beats.length} 拍（完成 ${beats.filter(b => b.done).length}）</div>` : ""}
+            </div>
+          </section>`
+        : `<section class="card outline-summary"><div class="row-between"><div><div class="card-title">本章還沒有大綱</div><div class="card-sub">先讓總編開章綱、推演 3 個走向，能大幅降低 8GB 模型寫偏的機率。</div></div><button class="button secondary small" data-page="outline">❖ 前往三級大綱</button></div></section>`;
+
+      return heading(
+        "寫作桌 · Manuscript",
+        "把腦海裡的世界，寫下來。",
+        "支援 Ctrl+S 儲存、Ctrl+Enter 觸發生成；每次生成前自動保留還原點，寫壞了可以一鍵退回。",
+        `<button class="button secondary" data-page="review">前往檢討 →</button><button class="button" data-action="new-chapter">＋ 新章節</button>`
+      ) +
+      `<div class="writer-layout">
+        <aside class="card chapter-list">
+          <div class="list-head">
+            <span>作品章節（${state.chapters.length}）</span>
+            <select id="chapter-sort" class="select-input" style="height:28px;width:auto;padding:0 6px;font-size:11px" aria-label="章節排序方式">
+              <option value="order" ${state.sort === "order" ? "selected" : ""}>手動順序</option>
+              <option value="number" ${state.sort === "number" ? "selected" : ""}>章節編號</option>
+              <option value="title" ${state.sort === "title" ? "selected" : ""}>標題</option>
+              <option value="updated" ${state.sort === "updated" ? "selected" : ""}>最近修改</option>
+              <option value="words" ${state.sort === "words" ? "selected" : ""}>字數</option>
+            </select>
+          </div>
+          ${sortedChapters().length ? sortedChapters().map((ch, index) => `
+            <div class="chapter-choice ${state.selected === ch.id ? "active" : ""}" ${state.sort === "order" ? `draggable="true" data-drag-chapter="${esc(ch.id)}"` : ""}>
+              <span class="chapter-order">${String(index + 1).padStart(2, "0")}</span>
+              <button class="chapter-open" data-open="${esc(ch.id)}">
+                <strong>${esc(ch.title)}${state.drafts[ch.id] ? " •" : ""}</strong>
+                <span>${ch.words.toLocaleString()} 字 · ${statusLabel(ch.status)}</span>
+              </button>
+              ${state.sort === "order" ? `<div class="chapter-move"><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="-1" title="上移" aria-label="上移" ${index === 0 ? "disabled" : ""}>↑</button><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="1" title="下移" aria-label="下移" ${index === sortedChapters().length - 1 ? "disabled" : ""}>↓</button></div>` : ""}
+              <button class="chapter-delete" data-delete-chapter="${esc(ch.id)}" title="刪除章節" aria-label="刪除章節">✕</button>
+            </div>`).join("") : `<div class="empty">還沒有章節<br>點擊「＋ 新章節」開始寫作</div>`}
+        </aside>
+        <div>
+          <section class="card editor-card">
+            <div class="editor-toolbar">
+              <div class="editor-state">
+                <span class="save-dot ${hasUnsavedDraft ? "dirty" : ""}" id="save-dot"></span>
+                <span id="save-state">${hasUnsavedDraft ? "有未儲存的修改" : chapter ? "已儲存至本機" : "尚未選取章節"}</span>
+                ${chapter ? `<select id="chapter-status" class="select-input" style="height:28px;width:auto;padding:0 8px;font-size:11px"><option value="draft" ${chapter.status === "draft" ? "selected" : ""}>草稿</option><option value="review" ${chapter.status === "review" ? "selected" : ""}>待檢討</option><option value="final" ${chapter.status === "final" ? "selected" : ""}>定稿</option></select>` : ""}
+              </div>
+              <div class="toolbar-actions">
+                ${canUndo ? `<button class="button secondary small" data-action="undo-gen">↩ 還原生成前</button>` : ""}
+                ${hasCliNoise(bodyText) ? `<button class="button secondary small" data-action="clean-noise" title="移除 llama-cli 標題、英文 Thinking Process 與尾端速度統計">🧹 清理雜訊</button>` : ""}
+                <button class="button secondary small" data-action="extract-lore" ${chapter ? "" : "disabled"} title="設定師：從本章提取新設定，產出故事聖經更新提案（不會直接改聖經）">⌖ 提取新設定</button>
+                <button class="button secondary small" data-action="copy-chapter" ${chapter ? "" : "disabled"}>複製正文</button>
+                <button class="button secondary small" data-action="export-vault" ${chapter ? "" : "disabled"}>↗ 匯出 Obsidian</button>
+                <button class="button small" data-action="save-chapter" ${chapter ? "" : "disabled"}>儲存稿件</button>
+              </div>
+            </div>
+            <div class="editor-inputs">
+              <input id="chapter-title" class="title-input" placeholder="章節標題，例如：第一話・雨停之前" value="${esc(draft?.title || "")}" ${chapter ? "" : "disabled"}>
+            </div>
+            <textarea id="chapter-content" class="editor-area" placeholder="先寫下一個畫面。可以是不合時宜的腳步聲、一封寄錯的信，或主角忽然想起的某句話……" ${chapter ? "" : "disabled"}>${esc(bodyText)}</textarea>
+            <div class="editor-footer">
+              <span>UTF-8 Markdown · 快捷鍵：Ctrl+S 儲存 / Ctrl+Enter 生成</span>
+              <div class="target-meter">
+                <div class="progress-bar"><div class="progress-seg ${words >= targetMin ? "final" : "plum"}" id="word-bar" style="width:${pct}%"></div></div>
+                <span id="word-count">${words.toLocaleString()} / 1,500 字</span>
+              </div>
+            </div>
+          </section>
+          ${outlineSummary}
+          <section class="card gen-panel">
+            <div class="card-head" style="padding:0 0 11px">
+              <div><div class="card-title">故事生成器</div><div class="card-sub">自動過濾舊章節的 CLI 雜訊與英文思考，精準銜接「上一章真實尾段 + 本章草稿」</div></div>
+              <span class="eyebrow">LOCAL INFERENCE</span>
+            </div>
+            <div class="role-hint" id="role-hint">${roleHintHtml("chapter")}</div>
+            <div class="chip-row" style="margin-bottom:11px">
+              <span class="hint">快速指令：</span>
+              ${BRIEF_TEMPLATES.map((tpl, i) => `<button type="button" class="chip" data-brief-tpl="${i}">${esc(tpl.label)}</button>`).join("")}
+            </div>
+            <div class="gen-grid">
+              <label class="field">本章節奏<select id="stage-select" class="select-input">${stages.map(stage => `<option>${stage}</option>`).join("")}</select></label>
+              <label class="field">執行 Skill<select id="skill-select" class="select-input">${skillOptions}</select></label>
+              <label class="field">目標篇幅<select id="length-select" class="select-input"><option value="600">短段落 · 約 600 字（最快）</option><option value="1200" selected>一節 · 約 1,200 字（建議）</option><option value="2000">長節 · 約 2,000 字（較慢）</option></select></label>
+              <label class="field">輸出語言<select id="output-language" class="select-input">${languageOptions(state.language)}</select></label>
+              <label class="field">寫入方式<select id="gen-mode" class="select-input"><option value="append" ${state.genMode === "append" ? "selected" : ""}>接到文末</option><option value="replace" ${state.genMode === "replace" ? "selected" : ""}>取代目前正文</option></select></label>
+              <label class="field" style="grid-column:span 3">銜接上一章<select id="prev-chapter-select" class="select-input">${prevChapterOptions(chapter)}</select></label>
+              <label class="field" style="grid-column:span 2">內容分級<select id="rating-select" class="select-input"><option value="general" selected>一般</option><option value="r18">R18</option></select></label>
+              <label class="field full">故事構想（Ctrl+Enter 直接生成）<textarea id="story-brief" class="text-area" placeholder="這一節要發生什麼？主角想要什麼、遇上什麼阻礙，又會付出什麼代價？">${esc(briefValue)}</textarea></label>
+            </div>
+            <div class="gen-actions">
+              <span class="hint">8GB 建議：一次 600–1,200 字分段續寫；後端會依職務權限檢查、注入章綱，並自動移除英文 Thinking Process 與 CLI 橫幅。</span>
+              <button class="button" data-action="generate">✧ 生成初稿</button>
+            </div>
+          </section>
+        </div>
+      </div>`;
+    }
+
+    function reviewPage() {
+      const targetId = state.reviewChapterId || state.selected;
+      const saved = state.chapters.find(c => c.id === targetId) || null;
+      const chapter = saved && state.drafts[saved.id] ? state.drafts[saved.id] : saved;
+      const checks = (chapter && state.reviewChecks[chapter.id]) || {};
+      const record = saved ? latestReview(saved.id) : null;
+      const tickets = record?.tickets || [];
+      const resolved = record?.resolved_ids || [];
+      const unresolved = tickets.filter(ticket => !resolved.includes(ticket.id));
+      const summary = state.reviewSummary || {};
+      const revision = state.lastRevision && saved && state.lastRevision.chapterId === saved.id ? state.lastRevision : null;
+      const hasBody = Boolean(chapter && chapterDraftBody(chapter).trim());
+      const stages = [
+        ["1", "毒舌責編・退修單", "至少 3 個具體缺點：段落位置＋原文引用＋可執行修改指令；不准只給籠統讚美。", `<button class="button small" data-action="review-tickets" ${hasBody ? "" : "disabled"}>◉ 產生退修單</button>`],
+        ["2", "主筆・局部重寫", "只重寫被勾選的退修點所在段落，其餘原文一字不動；修訂稿進寫作台草稿，不覆寫原檔。", `<button class="button sage small" data-action="review-revise" ${hasBody && unresolved.length ? "" : "disabled"}>✎ 局部重寫勾選項目</button>`],
+        ["3", "毒舌責編・複核", "確認上一輪退修點是否真的解決；未解決者保留並標「未解決：」，新問題另列。", `<button class="button secondary small" data-action="review-recheck" ${hasBody ? "" : "disabled"}>✓ 複核修訂稿</button>`],
+      ];
+      const ticketHtml = tickets.map(ticket => {
+        const done = resolved.includes(ticket.id);
+        return `<div class="ticket ${done ? "resolved" : ""}">
+          <div class="ticket-head">
+            <input type="checkbox" data-ticket-id="${ticket.id}" ${done ? "checked disabled" : "checked"} aria-label="選取退修點 ${ticket.id}">
+            <span class="ticket-no">#${ticket.id}</span>
+            <span class="badge plum">${esc(ticket.kind || "其他")}</span>
+            <span class="badge ${esc(ticket.severity || "medium")}">${severityLabel(ticket.severity)}</span>
+            ${done ? `<span class="badge final">已局部重寫</span>` : ""}
+            <span class="ticket-loc">${esc(ticket.location || "未標位置")}</span>
+          </div>
+          ${ticket.quote ? `<div class="ticket-quote">「${esc(ticket.quote)}」</div>` : ""}
+          <div class="ticket-line"><b>問題：</b>${esc(ticket.issue || "—")}</div>
+          <div class="ticket-line"><b>修改指令：</b>${esc(ticket.instruction || "—")}</div>
+        </div>`;
+      }).join("");
+      const recordHtml = record
+        ? `<div class="record-head">
+            <span class="badge ${record.verdict === "pass" ? "final" : "warn"}">${record.verdict === "pass" ? "可出貨・通過" : "退修・需修改"}</span>
+            <span class="hint">第 ${record.round || 1} 輪・${stamp(record.created)}</span>
+            <span class="record-score" style="margin-left:auto">${record.score}<small style="font-family:inherit;font-size:11px;font-weight:500;color:var(--muted)"> / 100</small></span>
+          </div>
+          ${record.summary ? `<p class="record-summary">${esc(record.summary)}</p>` : ""}
+          ${tickets.length
+            ? `<div class="row-between" style="margin-top:10px"><span class="hint">勾選要交給主筆局部重寫的退修點（已重寫的自動鎖定）</span><span class="toolbar-actions"><button class="button ghost xs" data-ticket-toggle="all" ${unresolved.length ? "" : "disabled"}>全選</button><button class="button ghost xs" data-ticket-toggle="none" ${unresolved.length ? "" : "disabled"}>全不選</button></span></div>${ticketHtml}`
+            : `<div class="empty" style="padding:16px 8px">這輪沒有退修項目${record.verdict === "pass" ? "，稿件可以出貨了。" : "。"}</div>`}
+          ${record.raw ? `<details style="margin-top:12px"><summary class="hint" style="cursor:pointer">查看模型原始輸出</summary><div class="review-output" style="min-height:0;padding:12px 0 0;font-size:12px">${esc(record.raw)}</div></details>` : ""}`
+        : `<div class="empty">這章還沒有退修單。<br>先按「產生退修單」，毒舌責編會列出至少 3 個具體缺點（段落位置、原文引用、修改指令）。</div>`;
+      const revisionHtml = revision
+        ? `<div class="diff-box">
+            <div class="row-between"><strong style="font-size:12.5px">本次局部重寫（${revision.changes.length} 段）</strong><span class="hint">修訂稿已放入寫作台草稿，原稿尚未覆寫；確認後再到寫作台儲存</span></div>
+            ${revision.changes.map(change => `<div class="diff-row"><b>第 ${change.paragraph_index + 1} 段</b> <span class="hint">（退修點 ${change.ticket_ids.map(id => `#${id}`).join("、")}）</span><div class="before">${esc(change.before)}</div><div class="after">${esc(change.after)}</div></div>`).join("")}
+            ${revision.skipped.length ? `<div class="hint" style="margin-top:6px">略過 ${revision.skipped.length} 項：${esc(revision.skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；"))}</div>` : ""}
+          </div>`
+        : "";
+      const stageCards = stages.map(stage => `<article class="card review-card"><div class="review-icon">${stage[0]}</div><h3>${stage[1]}</h3><p>${stage[2]}</p>${stage[3]}</article>`).join("");
+
+      return heading(
+        "讀稿室 · Editorial",
+        "好故事，值得被認真讀兩遍。",
+        "毒舌責編開結構化退修單 → 主筆只重寫被退修的段落 → 毒舌責編複核。修訂稿只會放入寫作台草稿，確認儲存前絕不覆寫原稿。"
+      ) +
+      `<div class="card review-top">
+        <div class="review-selector">
+          <strong style="font-size:12px;white-space:nowrap">審查章節：</strong>
+          <select id="review-chapter-select" class="select-input">
+            ${state.chapters.length ? sortedChapters().map(ch => `<option value="${esc(ch.id)}" ${ch.id === targetId ? "selected" : ""}>${esc(ch.title)}（${ch.words.toLocaleString()} 字 · ${statusLabel(ch.status)}）</option>`).join("") : `<option value="">尚未建立章節</option>`}
+          </select>
+          <select id="review-language" class="select-input" style="width:auto;min-width:128px" aria-label="檢討輸出語言">${languageOptions(state.language)}</select>
+          ${chapter ? statusBadge(chapter.status) : ""}
+        </div>
+        <div class="toolbar-actions">
+          ${chapter ? `<button class="button secondary small" data-set-status="review" data-target-id="${esc(chapter.id)}">標記待檢討</button><button class="button sage small" data-set-status="final" data-target-id="${esc(chapter.id)}">標記定稿 ✓</button><button class="button secondary small" data-open="${esc(chapter.id)}">前往寫作台 →</button>` : ""}
+        </div>
+      </div>
+      <div class="grid review-grid">${stageCards}</div>
+      <div class="card section-gap" style="padding:14px 18px">
+        <div class="row-between">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <button class="button" data-action="review-revise-review" ${hasBody ? "" : "disabled"}>✧ 退修單 → 局部重寫 → 複核</button>
+            <span class="hint">三階段自動串接；初審通過時自動停下，不浪費算力。中途逾時也會保留已產出的退修單。</span>
+          </div>
+          ${record ? `<button class="button secondary xs" data-action="copy-review">複製退修單</button>` : ""}
+        </div>
+        ${state.review ? `<div class="progress-note" id="review-progress">${esc(state.review)}</div>` : `<div class="progress-note" id="review-progress" style="display:none"></div>`}
+      </div>
+      <div class="review-layout">
+        <article class="card">
+          <div class="card-head" style="border-bottom:1px solid #f0ede7">
+            <div><div class="card-title">退修單與局部修訂</div><div class="card-sub">${chapter ? `目前對象：${esc(chapter.title)}${state.drafts[chapter.id] ? "（含未儲存草稿）" : ""}` : "請先建立並選取章節"}</div></div>
+            <div class="toolbar-actions">${record ? `<span class="badge ${record.verdict === "pass" ? "final" : "review"}">${record.tickets.length} 個退修點</span>` : ""}</div>
+          </div>
+          <div class="card-body" style="padding-top:14px" id="review-record">${recordHtml}${revisionHtml}</div>
+        </article>
+        <aside class="stack">
+          <article class="card checklist">
+            <div class="card-title" style="margin-bottom:8px">品管 KPI（初審）</div>
+            <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px">
+              <div><div class="kpi-big" style="font-size:18px">${summary.total || 0}</div><div class="hint">初審次數</div></div>
+              <div><div class="kpi-big" style="font-size:18px;color:${(summary.rejection_rate || 0) > 50 ? "var(--danger)" : "var(--ink)"}">${summary.rejection_rate || 0}%</div><div class="hint">退修率</div></div>
+              <div><div class="kpi-big" style="font-size:18px">${summary.avg_score || 0}</div><div class="hint">平均分</div></div>
+            </div>
+            <div class="hint" style="margin-bottom:10px">退修率＝初審被要求修改的比例（複核不計入，避免稀釋）。</div>
+            <div class="card-title" style="margin-bottom:4px">商業輕小說檢核表</div>
+            <div class="card-sub" style="margin-bottom:10px">定稿前勾選確認（本機記憶）</div>
+            ${REVIEW_CHECKLIST.map((label, idx) => `<label class="check-item"><input type="checkbox" data-review-check="${idx}" ${checks[idx] ? "checked" : ""}><span>${esc(label)}</span></label>`).join("")}
+          </article>
+        </aside>
+      </div>`;
+    }
+
+    function sopPage() {
+      const finals = state.chapters.filter(c => c.status === "final");
+      const reviews = state.chapters.filter(c => c.status === "review");
+      const drafts = state.chapters.filter(c => c.status === "draft");
+      const words = state.chapters.reduce((s, c) => s + c.words, 0);
+      const tracker = state.tracker || {};
+      const dailyMap = tracker.daily || {};
+      const dailyGoal = Number(tracker.daily_goal || 2000);
+      const bookGoal = Number(tracker.book_goal || 100000);
+      const today = todayWords();
+      const bookPct = Math.min(100, Math.max(0, Math.round((words / Math.max(1, bookGoal)) * 100)));
+      const todayPct = Math.min(100, Math.max(0, Math.round((today / Math.max(1, dailyGoal)) * 100)));
+      const summary = state.reviewSummary || {};
+      const foreshadowing = tracker.foreshadowing || [];
+      const openFs = foreshadowing.filter(item => (item.status || "open") === "open");
+      const paidFs = foreshadowing.filter(item => item.status === "paid");
+      const droppedFs = foreshadowing.filter(item => item.status === "dropped");
+      const characters = tracker.characters || [];
+      const todayKey = twDateKey();
+      const days = Array.from({ length: 7 }, (_, index) => dateKeyOffset(6 - index));
+      const dayValues = days.map(key => Number(dailyMap[key]?.words || 0));
+      const chartMax = Math.max(dailyGoal, ...dayValues.map(value => Math.max(0, value)), 1);
+      const chartHtml = days.map((key, index) => {
+        const value = dayValues[index];
+        const height = Math.max(value > 0 ? 4 : 2, Math.round((Math.max(0, value) / chartMax) * 100));
+        const isToday = key === todayKey;
+        const hit = value >= dailyGoal;
+        const label = Math.abs(value) >= 10000 ? `${(value / 10000).toFixed(1)}萬` : value.toLocaleString();
+        return `<div class="kpi-bar-col ${isToday ? "today" : ""}" title="${key}：${signed(value)} 字（${dailyMap[key]?.saved || 0} 次儲存）">
+          <span class="kpi-bar-val">${signed(value)}</span>
+          <div class="kpi-bar-track"><div class="kpi-bar ${isToday ? "today" : ""} ${hit ? "hit" : ""}" style="height:${height}%"></div></div>
+          <span class="kpi-bar-day">${isToday ? "今天" : `週${weekdayLabel(key)}`} ${Number(key.slice(5, 7))}/${Number(key.slice(8, 10))}</span>
+        </div>`;
+      }).join("");
+      const paidOutside = dailyMap && Object.keys(dailyMap).filter(key => !days.includes(key)).reduce((sum, key) => sum + Number(dailyMap[key]?.words || 0), 0);
+
+      const editingFs = state.foreshadowEditing ? foreshadowing.find(item => item.id === state.foreshadowEditing) : null;
+      const fsPlantedKnown = editingFs && state.chapters.some(ch => ch.id === editingFs.planted_chapter_id);
+      const fsCustomPlanted = editingFs && editingFs.planted_chapter && !fsPlantedKnown;
+      const plantedOptions = `<option value="">（未指定）</option>${state.chapters.map(ch => `<option value="${esc(ch.id)}" ${editingFs && editingFs.planted_chapter_id === ch.id ? "selected" : ""}>${esc(ch.title)}</option>`).join("")}${fsCustomPlanted ? `<option value="__custom" selected>${esc(editingFs.planted_chapter)}</option>` : ""}`;
+      const fsForm = `<form class="tracker-form" id="foreshadow-form">
+        <div class="form-grid">
+          <label class="field full">伏筆標題<input id="fs-title" class="text-input" maxlength="120" placeholder="例：抽屜裡那張沒寄出的照片" value="${esc(editingFs?.title || "")}"></label>
+          <label class="field">埋設章節<select id="fs-planted" class="select-input">${plantedOptions}</select></label>
+          <label class="field">回收章節／位置<input id="fs-payoff" class="text-input" maxlength="120" placeholder="例：第三話・真相" value="${esc(editingFs?.payoff_chapter || "")}"></label>
+          <label class="field">狀態<select id="fs-status" class="select-input"><option value="open" ${(editingFs?.status || "open") === "open" ? "selected" : ""}>未回收</option><option value="paid" ${editingFs?.status === "paid" ? "selected" : ""}>已回收</option><option value="dropped" ${editingFs?.status === "dropped" ? "selected" : ""}>棄置</option></select></label>
+          <label class="field">備註<input id="fs-note" class="text-input" maxlength="400" placeholder="埋在哪些細節？預計怎麼回收？" value="${esc(editingFs?.note || "")}"></label>
+        </div>
+        <div class="gen-actions" style="margin-top:10px">
+          <span class="hint">${editingFs ? `正在編輯：${esc(editingFs.title)}` : "未回收的伏筆會列入總覽提醒，避免寫到後面忘記補。"}</span>
+          <div class="toolbar-actions">${editingFs ? `<button type="button" class="button secondary small" data-action="cancel-foreshadow">取消</button>` : ""}<button type="button" class="button small" data-action="save-foreshadow">${editingFs ? "更新伏筆" : "＋ 新增伏筆"}</button></div>
+        </div>
+      </form>`;
+      const fsList = foreshadowing.length
+        ? `<div class="tracker-list">${foreshadowing.map(item => {
+            const status = item.status || "open";
+            return `<div class="tracker-item">
+              <div class="tracker-head"><span class="tracker-title">${esc(item.title)}</span><span class="badge ${esc(status)}">${foreshadowStatusLabel(status)}</span></div>
+              <div class="tracker-meta">埋設：${esc(item.planted_chapter || "未指定")}${item.payoff_chapter ? `　→　回收：${esc(item.payoff_chapter)}` : ""}${item.note ? `<br>${esc(item.note)}` : ""}</div>
+              <div class="tracker-actions">
+                ${status === "open" ? `<button class="button sage xs" data-action="pay-foreshadow" data-id="${esc(item.id)}">✓ 標記已回收</button>` : ""}
+                <button class="button secondary xs" data-action="edit-foreshadow" data-id="${esc(item.id)}">編輯</button>
+                <button class="button ghost xs" data-action="delete-foreshadow" data-id="${esc(item.id)}">刪除</button>
+              </div>
+            </div>`;
+          }).join("")}</div>`
+        : `<div class="empty">還沒有伏筆。把埋下的梗記在這裡，回收時一目了然。</div>`;
+
+      const editingChar = state.characterEditing ? characters.find(item => item.id === state.characterEditing) : null;
+      const charForm = `<form class="tracker-form" id="character-form">
+        <div class="form-grid">
+          <label class="field">角色名<input id="char-name" class="text-input" maxlength="60" placeholder="例：霧島蒼" value="${esc(editingChar?.name || "")}"></label>
+          <label class="field">定位<input id="char-role" class="text-input" maxlength="80" placeholder="例：女主角／學生會長" value="${esc(editingChar?.role || "")}"></label>
+          <label class="field full">目前狀態<input id="char-status" class="text-input" maxlength="200" placeholder="例：已察覺主角的秘密，態度開始動搖" value="${esc(editingChar?.status || "")}"></label>
+          <label class="field">好感度（-100 ~ 100）<input id="char-affection" class="text-input" type="number" min="-100" max="100" step="1" value="${Number(editingChar?.affection || 0)}"></label>
+          <label class="field">備註<input id="char-notes" class="text-input" maxlength="400" placeholder="口頭禪、關係變化、未解的心結…" value="${esc(editingChar?.notes || "")}"></label>
+        </div>
+        <div class="gen-actions" style="margin-top:10px">
+          <span class="hint">${editingChar ? `正在編輯：${esc(editingChar.name)}` : "好感度僅供追蹤角色關係曲線，不會自動寫入故事聖經。"}</span>
+          <div class="toolbar-actions">${editingChar ? `<button type="button" class="button secondary small" data-action="cancel-character">取消</button>` : ""}<button type="button" class="button small" data-action="save-character">${editingChar ? "更新角色" : "＋ 新增角色"}</button></div>
+        </div>
+      </form>`;
+      const charList = characters.length
+        ? `<div class="tracker-list">${characters.map(item => {
+            const affection = Math.max(-100, Math.min(100, Number(item.affection || 0)));
+            const width = Math.round(((affection + 100) / 200) * 100);
+            return `<div class="tracker-item">
+              <div class="tracker-head"><span class="tracker-title">${esc(item.name)}</span>${item.role ? `<span class="badge plum">${esc(item.role)}</span>` : ""}</div>
+              ${item.status ? `<div class="tracker-meta">${esc(item.status)}</div>` : ""}
+              <div class="affection" title="好感度 ${signed(affection)}（-100 ~ 100）"><div class="progress-bar"><div class="progress-seg ${affection >= 0 ? "final" : "plum"}" style="width:${width}%"></div></div><span class="affection-num">${signed(affection)}</span></div>
+              ${item.notes ? `<div class="tracker-meta">${esc(item.notes)}</div>` : ""}
+              <div class="tracker-actions">
+                <button class="button secondary xs" data-action="edit-character" data-id="${esc(item.id)}">編輯</button>
+                <button class="button ghost xs" data-action="delete-character" data-id="${esc(item.id)}">刪除</button>
+              </div>
+            </div>`;
+          }).join("")}</div>`
+        : `<div class="empty">還沒有角色紀錄。新增角色與好感度，追蹤誰的關係正在升溫或破裂。</div>`;
+
+      const col = (title, status, list, badgeClass) => `
+        <div class="kanban-col">
+          <div class="kanban-head"><span>${title}</span><span class="badge ${badgeClass}">${list.length}</span></div>
+          ${list.length ? list.map(ch => `
+            <div class="kanban-card">
+              <strong data-open="${esc(ch.id)}">${esc(ch.title)}</strong>
+              <div class="kanban-meta">${ch.words.toLocaleString()} 字 · ${stamp(ch.updated)}</div>
+              <div class="kanban-actions">
+                ${status !== "draft" ? `<button class="button secondary xs" data-set-status="draft" data-target-id="${esc(ch.id)}">← 草稿</button>` : ""}
+                ${status !== "review" ? `<button class="button secondary xs" data-set-status="review" data-target-id="${esc(ch.id)}">${status === "draft" ? "待檢討 →" : "← 待檢討"}</button>` : ""}
+                ${status !== "final" ? `<button class="button sage xs" data-set-status="final" data-target-id="${esc(ch.id)}">定稿 ✓</button>` : ""}
+              </div>
+            </div>`).join("") : `<div class="empty" style="padding:18px 8px">目前沒有章節</div>`}
+        </div>`;
+
+      return heading(
+        "Production · 製作看板 / KPI",
+        "小團隊、爛機器，也要像流水線一樣穩定出貨。",
+        "用 KPI 儀表板看書籍目標、每日產出、退修率與伏筆回收；用三欄看板一眼抓出卡關章節，靠流程而不是硬體硬扛。",
+        `<button class="button secondary" data-action="export-all">↓ 下載全書合稿</button><button class="button" data-action="new-chapter">＋ 新增章節</button>`
+      ) +
+      `<div class="grid stats">
+        <div class="card stat"><div class="stat-top"><span>書籍目標進度</span><span class="stat-symbol">◎</span></div><div class="stat-number" style="font-size:22px">${words.toLocaleString()} <span style="font-size:12px;color:var(--muted);font-weight:500">/ ${fmtGoal(bookGoal)} 字</span></div><div class="progress-bar" style="margin-top:8px"><div class="progress-seg plum" style="width:${bookPct}%"></div></div><div class="stat-note">${bookPct}% 完成・草稿 ${drafts.length} / 待檢討 ${reviews.length} / 定稿 ${finals.length}</div></div>
+        <div class="card stat"><div class="stat-top"><span>今日產出</span><span class="stat-symbol">文</span></div><div class="stat-number" style="font-size:22px">${signed(today)} <span style="font-size:12px;color:var(--muted);font-weight:500">/ ${fmtGoal(dailyGoal)} 字</span></div><div class="progress-bar" style="margin-top:8px"><div class="progress-seg ${today >= dailyGoal ? "final" : "plum"}" style="width:${todayPct}%"></div></div><div class="stat-note">${today >= 2500 ? "已超過 2,500 字，超額達標！" : today >= 1500 ? "落在 1,500–2,500 字的健康區間" : today >= dailyGoal ? "已達日目標，往 1,500 字衝刺" : `還差 ${Math.max(0, dailyGoal - today).toLocaleString()} 字・建議單章 1,500–2,500 字`}</div></div>
+        <div class="card stat"><div class="stat-top"><span>初審退修率</span><span class="stat-symbol">◉</span></div><div class="stat-number" style="font-size:22px;color:${(summary.rejection_rate || 0) > 50 ? "var(--danger)" : "var(--ink)"}">${summary.total ? `${summary.rejection_rate || 0}%` : "—"}</div><div class="stat-note">${summary.total ? `退修 ${summary.revise} / 通過 ${summary.pass}（共 ${summary.total} 次初審）· 平均 ${summary.avg_score || 0} 分` : "尚無初審紀錄；到讀稿室產生第一張退修單"}</div></div>
+        <div class="card stat"><div class="stat-top"><span>伏筆與角色</span><span class="stat-symbol">✦</span></div><div class="stat-number" style="font-size:22px">${openFs.length} <span style="font-size:12px;color:var(--muted);font-weight:500">條未回收</span></div><div class="stat-note">已回收 ${paidFs.length} · 棄置 ${droppedFs.length} · 追蹤角色 ${characters.length} 位</div></div>
+      </div>
+      <div class="grid dashboard-grid" style="margin-bottom:16px">
+        <article class="card">
+          <div class="card-head"><div><div class="card-title">近 7 日寫作產出</div><div class="card-sub">真實統計：每次建立或儲存章節的淨字數變化（UTC+8 日期）</div></div><span class="eyebrow">DAILY GOAL ${fmtGoal(dailyGoal)}</span></div>
+          <div class="card-body">
+            <div class="kpi-bars">${chartHtml}</div>
+            <div class="kpi-legend"><span><i style="background:var(--plum)"></i>今日產出</span><span><i style="background:var(--sage)"></i>達到日目標</span><span><i style="background:#d8c6d3"></i>其他日期</span><span>7 日合計 ${signed(dayValues.reduce((sum, value) => sum + value, 0))} 字</span></div>
+            <div class="hint" style="margin-top:8px">只統計最近 7 天；更早的每日紀錄仍保留在 <code>tracker.json</code>${paidOutside ? `（其他日期合計 ${signed(paidOutside)} 字）` : ""}。</div>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><div class="card-title">目標設定</div><div class="card-sub">日目標依 8GB 單機節奏建議 1,500–2,500 字</div></div></div>
+          <div class="card-body">
+            <div class="form-grid">
+              <label class="field">每日字數目標<input id="goal-daily" class="text-input" type="number" min="300" max="20000" step="100" value="${dailyGoal}"></label>
+              <label class="field">全書字數目標<input id="goal-book" class="text-input" type="number" min="1000" max="10000000" step="1000" value="${bookGoal}"></label>
+            </div>
+            <div class="chip-row" style="margin-top:10px"><span class="hint">日目標快選：</span><button type="button" class="chip" data-goal-preset="1500">1,500</button><button type="button" class="chip" data-goal-preset="2000">2,000</button><button type="button" class="chip" data-goal-preset="2500">2,500</button></div>
+            <div class="gen-actions"><span class="hint">儲存後會立即反映在上方 KPI 與 7 日圖表。</span><button class="button small" data-action="save-goals">儲存目標</button></div>
+            <div class="integration-note" style="margin-top:12px">目前每日產出 <b>${signed(today)}</b> 字，目標 <b>${fmtGoal(dailyGoal)}</b> 字，達成率 <b>${todayPct}%</b>。</div>
+          </div>
+        </article>
+      </div>
+      <div class="grid two-col" style="margin-bottom:16px">
+        <article class="card">
+          <div class="card-head"><div><div class="card-title">伏筆追蹤</div><div class="card-sub">埋設 → 回收，不讓好梗爛尾</div></div><span class="eyebrow">${openFs.length} OPEN / ${foreshadowing.length} TOTAL</span></div>
+          <div class="card-body">${fsList}${fsForm}</div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><div class="card-title">角色狀態與好感度</div><div class="card-sub">追蹤角色定位、目前狀態與關係溫度</div></div><span class="eyebrow">${characters.length} CHARACTERS</span></div>
+          <div class="card-body">${charList}${charForm}</div>
+        </article>
+      </div>
+      <div class="kanban">
+        ${col("草稿 Draft", "draft", drafts, "draft")}
+        ${col("待檢討 Review", "review", reviews, "review")}
+        ${col("定稿 Final", "final", finals, "final")}
+      </div>
+      <div class="grid dashboard-grid" style="margin-top:16px">
+        <article class="card">
+          <div class="card-head"><div><div class="card-title">每日生產 SOP（8GB 單機版）</div><div class="card-sub">先穩定，再求快。快是制度帶來的，不是硬拉生成長度。</div></div></div>
+          <div class="card-body pipeline">
+            ${[
+              ["定章綱與走向", `總編 ${teamMember("chief_editor")?.name || "霧島蒼"}`, "到「三級大綱」填卷綱與章綱；卡關就推演 3 個走向，由老闆拍板。"],
+              ["分段生成初稿", `主筆 ${teamMember("lead_writer")?.name || "總撰寫"}`, "每次 600–1,200 字分段續寫，分 2–3 次拼出完整一章；章綱自動注入。"],
+              ["人工修第一遍", "老闆＋主筆", "補感官、角色個性與刪重複句。這一步最決定商業品質。"],
+              ["退修單 → 局部重寫 → 複核", `毒舌責編 ${teamMember("harsh_editor")?.name || "月縞澪"} → 主筆`, "在讀稿室勾選退修點局部重寫；修訂稿進草稿，確認後再儲存覆寫。"],
+              ["設定提取與回寫", `設定師 ${teamMember("lore_keeper")?.name || "劉川莉央"}`, "從章節提取新設定，到故事聖經審核提案，勾選後才寫入。"],
+              ["定稿入庫與備份", "老闆拍板", "卡片移至「定稿」，下載合稿或匯出至 Obsidian 備份。"],
+            ].map((s, i) => `<div class="pipeline-step"><span class="step-number ${i < 2 ? "current" : ""}">${i + 1}</span><div><div class="step-name">${s[0]}</div><div class="step-owner">${s[1]} · ${s[2]}</div></div><span class="step-status">${i < 2 ? "先做" : "流程"}</span></div>`).join("")}
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><div class="card-title">8GB 硬體守則</div><div class="card-sub">避免 OOM / 卡死 / 產出崩壞</div></div></div>
+          <div class="card-body">
+            <div class="integration-note" style="margin-top:0">
+              <b>模型選擇：</b>優先 4B（Q4_K_M / Q6_K），檔案小於 4.2GB 最穩；若跑 9B 量化版，務必將 ctx 降到 4096。<br><br>
+              <b>建議參數：</b>ctx-size 4096~8192、ngl 999、temp 0.75~0.85、repeat 1.1、top-p 0.92。<br><br>
+              <b>寫作策略：</b>每次 600–1,200 字分段續寫；不滿意就點「還原生成前」重抽，不要硬改爛稿。<br><br>
+              <b>當機排除：</b>逾時或 OOM 時，先到「模型與硬體」點「省顯存 4K」預設，再把單次篇幅改為 600 字。
+            </div>
+          </div>
+        </article>
+      </div>`;
+    }
+
+    function biblePage() {
+      const len = countWords(state.bible);
+      const ctx = state.settings.ctx_size || 8192;
+      const budget = ctx <= 4096 ? 1200 : ctx <= 8192 ? 1800 : 2600;
+      const overBudget = len > budget;
+      const loreHtml = state.lorePending.length
+        ? `<section class="section-gap" id="lore-pending">
+            <div class="row-between" style="margin-bottom:10px"><div><div class="card-title">設定師的更新提案（${state.lorePending.length}）</div><div class="card-sub">設定師只提出建議，不會直接改故事聖經；勾選要採用的條目後按「寫入故事聖經」。也可在寫作台點「提取新設定」產生新提案。</div></div></div>
+            ${state.lorePending.map(suggestion => `<article class="card lore-card" data-lore-card="${esc(suggestion.id)}">
+              <div class="row-between"><div><strong style="font-size:13px">${esc(suggestion.chapter_title || "未命名章節")}</strong><span class="badge plum" style="margin-left:8px">${esc(dateKeyFromSecs(suggestion.created))}</span>${suggestion.summary ? `<div class="hint" style="margin-top:3px">${esc(suggestion.summary)}</div>` : ""}</div></div>
+              <div style="margin-top:8px">${(suggestion.entries || []).map((entry, index) => `<label class="lore-entry"><input type="checkbox" data-lore-entry="${esc(suggestion.id)}:${index}" checked><span><span class="badge plum">${esc(entry.category || "設定")}</span> <b>${esc(entry.name || "未命名")}</b>：${esc(entry.fact || "")}${entry.evidence ? `<span class="lore-evidence">原文依據：「${esc(entry.evidence)}」</span>` : ""}</span></label>`).join("")}</div>
+              <div class="gen-actions"><span class="hint">採用的條目會以「## 設定補充｜章名（日期）」附加到故事聖經末尾，之後生成與審稿都會讀到。</span><div class="toolbar-actions"><button class="button secondary small" data-action="dismiss-lore" data-id="${esc(suggestion.id)}">全部忽略</button><button class="button sage small" data-action="apply-lore" data-id="${esc(suggestion.id)}">寫入故事聖經（勾選項目）</button></div></div>
+            </article>`).join("")}
+          </section>`
+        : "";
+      return heading(
+        "Story Bible · 故事聖經",
+        "把世界觀一次定清楚，後面每章都省力。",
+        "這份聖經會自動注入本機生成提示。8GB 機器最怕角色 OOC 與設定漂移，聖經就是成本最低的品質保險。"
+      ) +
+      `<div class="grid stats">
+        <div class="card stat"><div class="stat-top"><span>聖經字數</span></div><div class="stat-number">${len.toLocaleString()}</div><div class="stat-note">目前上限 ${budget.toLocaleString()} 字（ctx ${ctx}）</div></div>
+        <div class="card stat"><div class="stat-top"><span>預算狀態</span></div><div class="stat-number" style="font-size:20px;color:${overBudget ? "var(--danger)" : "var(--sage)"}">${overBudget ? "偏長會截斷" : "剛剛好"}</div><div class="stat-note">${overBudget ? "超過部分不會被模型讀到" : "完整注入每次生成"}</div></div>
+        <div class="card stat"><div class="stat-top"><span>章節數</span></div><div class="stat-number">${state.chapters.length}</div><div class="stat-note">全書共用這份設定</div></div>
+        <div class="card stat"><div class="stat-top"><span>定稿章節</span></div><div class="stat-number">${state.chapters.filter(c => c.status === "final").length}</div><div class="stat-note">寫作與檢討共同基準</div></div>
+      </div>
+      ${loreHtml}
+      <section class="card integration-card">
+        <div class="integration-heading"><div class="integration-mark">⌖</div><div><h2>故事聖經（Markdown）</h2><p>建議精簡扼要：角色 / 世界規則 / 禁忌 / 商業章節規格</p></div></div>
+        <div class="chip-row" style="margin-bottom:11px">
+          <span class="hint">快速插入範本：</span>
+          <button type="button" class="chip" data-bible-tpl="core">+ 一句話賣點</button>
+          <button type="button" class="chip" data-bible-tpl="char">+ 角色卡</button>
+          <button type="button" class="chip" data-bible-tpl="world">+ 世界規則</button>
+          <button type="button" class="chip" data-bible-tpl="spec">+ 章節規格</button>
+        </div>
+        <form id="bible-form" class="skill-form">
+          <textarea id="bible-text" class="text-area" style="min-height:420px;font-family:'Noto Sans TC',monospace;font-size:13px;line-height:1.85" placeholder="# 作品聖經\n\n## 一句話賣點\n\n## 主角\n- 姓名/年齡/外在目標/內在缺口/口頭禪：\n\n## 世界規則（不可違背）\n\n## 文風與禁忌\n- 視角：\n- 禁忌：不要OOC、不要說教、不要突然現代梗…">${esc(state.bible || "")}</textarea>
+          <div class="gen-actions">
+            <span class="hint">Ctrl+S 可直接儲存。保持精簡能大幅加快 8GB GPU 推論速度。</span>
+            <button class="button" type="submit">儲存故事聖經</button>
+          </div>
+        </form>
+      </section>`;
+    }
+
+    function teamPage() {
+      const team = state.team || [];
+      const core = team.filter(member => member.core);
+      const readers = team.filter(member => !member.core);
+      const coreCards = core.map(member => `<article class="card team-edit" data-team-card="${esc(member.id)}">
+        <div class="team-core-head">
+          <div class="member-avatar">${esc((member.name || "?").slice(0, 1))}</div>
+          <div style="flex:1;min-width:0"><div class="member-name">${esc(member.name)} <span class="badge plum">${esc(member.title)}</span></div><div class="member-role">${esc(member.department || member.group || "")}　${esc(member.focus || "")}</div></div>
+        </div>
+        <label class="field">專注範圍<input class="text-input" data-team-field="focus" maxlength="300" value="${esc(member.focus || "")}"></label>
+        <label class="field">系統提示詞（角色定位與規矩）<textarea class="text-area" data-team-field="system_prompt">${esc(member.system_prompt || "")}</textarea></label>
+        <label class="field">職務檢核表（每行一項）<textarea class="text-area" style="min-height:96px" data-team-field="checklist">${esc((member.checklist || []).join("\n"))}</textarea></label>
+        <div class="field">可執行任務（後端會強制檢查）<div class="perm-grid">${Object.entries(PERMISSION_LABELS).map(([key, label]) => `<label class="perm-check"><input type="checkbox" data-team-perm="${key}" ${(member.permissions || []).includes(key) ? "checked" : ""}><span>${label}</span></label>`).join("")}</div></div>
+        <div class="form-grid" style="margin-top:10px">
+          <label class="field">Temperature（0.1–1.5）<input class="text-input" type="number" step="0.05" min="0.1" max="1.5" data-team-field="temperature" value="${esc(String(member.temperature ?? 0.8))}"></label>
+          <div class="field">目前授權<span class="hint">${(member.permissions || []).map(key => PERMISSION_LABELS[key] || key).join("、") || "（無）"}</span></div>
+        </div>
+        <div class="team-edit-foot"><span class="hint">提示詞與檢核表會注入該職務的每次生成／審稿；未授權的任務後端一律拒絕。</span><button class="button small" data-action="save-team" data-id="${esc(member.id)}">儲存職務設定</button></div>
+      </article>`).join("");
+
+      return heading(
+        "People · 工作室編制",
+        "不是一個人，撐起整間工作室。",
+        "四位核心虛擬員工各有職務、系統提示詞、檢核表與權限；權限由後端強制執行，避免「單一模型換皮」。"
+      ) +
+      `<div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div><div class="card-title">核心職務（企劃部／創作部／資料部／品管部）</div><div class="card-sub">修改系統提示詞、檢核表、可執行任務與 Temperature 後按「儲存職務設定」</div></div><span class="eyebrow">${core.length} CORE ROLES</span></div>
+        <div class="card-body grid two-col">${coreCards || `<div class="empty">尚未載入職務編制</div>`}</div>
+      </div>` +
+      `<div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div><div class="card-title">閱讀檢討組</div><div class="card-sub">試閱讀者只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿</div></div><span class="eyebrow">${readers.length} READERS</span></div>
+        <div class="card-body grid roster-grid">${readers.map(member => `<article class="card member-card"><div class="member-avatar">${esc((member.name || "?").slice(0, 1))}</div><div><div class="member-name">${esc(member.name)}</div><div class="member-role">${esc(member.focus || member.title || "")}</div><div class="member-group">${esc(member.group || "閱讀檢討組")}</div></div></article>`).join("") || `<div class="empty">沒有讀者成員</div>`}</div>
+      </div>` +
+      `<div class="integration-note"><b>職務權限矩陣：</b>總編（企劃部）只能建章綱、推演走向、審核鉤子，不寫正文；主筆（創作部）只寫場景與局部修訂，不審稿；設定師（資料部）只從章節提取設定提案；毒舌責編（品管部）只開退修單、複核與校對，不改稿。<br><br>工作室協作約定：工作分工服務於故事品質。涉及戀愛或親密情節時，角色須明確成年並且彼此合意。</div>`;
+    }
+
+    function integrationsPage() {
+      const model = state.settings.model_path || "";
+      const vault = state.settings.vault_path || "";
+      const llamaCli = state.settings.llama_cli_path || "";
+      const gpuLayers = Number.isInteger(state.settings.gpu_layers) ? state.settings.gpu_layers : 999;
+      const ctxSize = state.settings.ctx_size || 8192;
+      const temp = state.settings.temperature ?? 0.8;
+      const rp = state.settings.repeat_penalty ?? 1.1;
+      const topP = state.settings.top_p ?? 0.92;
+      const vaultLooksLikeApp = /\\Programs\\Obsidian/i.test(vault) || /\/Programs\/Obsidian/i.test(vault);
+
+      return heading(
+        "Local AI · 模型與硬體",
+        "模型留在本機，資料留在本機。",
+        "針對 8GB VRAM 最佳化：一鍵切換本機 GGUF 模型與推論預設，快速找到穩定又好寫的參數組合。"
+      ) +
+      `<div class="grid integration-grid">
+        <section class="card integration-card">
+          <div class="integration-heading"><div class="integration-mark">◈</div><div><h2>GGUF 本機模型</h2><p>自動掃描 models/ 資料夾，點擊即可切換</p></div></div>
+          <div class="model-drop">
+            <div>
+              <strong>${model ? esc(model.split(/[\\/]/).pop()) : "尚未選擇本機模型"}</strong>
+              <span>${model ? "目前啟用中 · 推論時交由 llama-cli 載入" : "建議優先選用 4B Q4_K_M / Q6_K（小於 4.2GB）"}</span>
+            </div>
+          </div>
+          ${state.models.length ? `
+            <div class="model-list">
+              ${state.models.map(m => {
+                const isActive = model && (model === m.path || model.endsWith(m.name));
+                const tooBig = m.size > 4.6 * 1024 * 1024 * 1024;
+                return `<div class="model-row ${isActive ? "active" : ""}">
+                  <div class="model-row-info">
+                    <div class="model-row-name" title="${esc(m.name)}">${esc(m.name)}</div>
+                    <div class="model-row-meta"><span>${formatSize(m.size)}</span><span class="badge ${tooBig ? "review" : "final"}">${tooBig ? "偏大・建議 ctx 4K" : "適合 8GB"}</span></div>
+                  </div>
+                  <button class="button ${isActive ? "secondary" : ""} xs" data-select-model="${esc(m.path)}" ${isActive ? "disabled" : ""}>${isActive ? "使用中" : "選用"}</button>
+                </div>`;
+              }).join("")}
+            </div>` : `<div class="integration-note"><code>${esc(state.modelDir || "studio-data/models")}</code> 目前沒有找到 .gguf 模型檔。可直接填下方路徑或上傳。</div>`}
+          <label class="field">手動模型路徑<input id="model-path" class="text-input" placeholder="C:\\path\\to\\model.gguf" value="${esc(model)}"></label>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button class="button small" data-action="load-model">設定模型路徑</button>
+            <label class="button secondary small" for="model-upload" style="cursor:pointer">上傳 GGUF<input id="model-upload" type="file" accept=".gguf"></label>
+          </div>
+          <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+          <div class="chip-row" style="margin-bottom:8px">
+            <span class="hint">一鍵預設：</span>
+            <button type="button" class="chip" data-preset="safe4k">省顯存 4K</button>
+            <button type="button" class="chip" data-preset="bal8k">平衡 8K</button>
+            <button type="button" class="chip" data-preset="strict">嚴謹修稿</button>
+            <button type="button" class="chip" data-preset="creative">高創意寫作</button>
+          </div>
+          <label class="field">llama-cli 路徑（可選）<input id="llama-cli-path" class="text-input" placeholder="留空則使用系統 PATH" value="${esc(llamaCli)}"></label>
+          <div class="gen-grid" style="margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr))">
+            <label class="field">GPU 層數 (-ngl)<input id="gpu-layers" class="text-input" type="number" min="0" max="999" value="${esc(String(gpuLayers))}"></label>
+            <label class="field">上下文 ctx-size<input id="ctx-size" class="text-input" type="number" min="2048" max="32768" value="${esc(String(ctxSize))}"></label>
+            <label class="field">Temperature<input id="temp" class="text-input" type="number" step="0.05" min="0.1" max="1.5" value="${esc(String(temp))}"></label>
+            <label class="field">Repeat Penalty<input id="repeat-penalty" class="text-input" type="number" step="0.05" min="0.8" max="2.0" value="${esc(String(rp))}"></label>
+            <label class="field">Top-p<input id="top-p" class="text-input" type="number" step="0.01" min="0.1" max="1.0" value="${esc(String(topP))}"></label>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px"><button class="button small" data-action="save-runtime">儲存推論設定</button></div>
+        </section>
+        <section class="card integration-card">
+          <div class="integration-heading"><div class="integration-mark">◎</div><div><h2>Obsidian Vault</h2><p>匯入 Markdown 筆記 / 匯出章節備份</p></div></div>
+          <label class="field">Vault 資料夾路徑<input id="vault-path" class="text-input" placeholder="C:\\Users\\you\\Documents\\MyVault" value="${esc(vault)}"></label>
+          ${vaultLooksLikeApp ? `<div class="integration-note warn">⚠ 目前路徑看起來像 Obsidian <strong>程式安裝資料夾</strong>，不是你的筆記 Vault 資料夾（通常在 Documents 底下）。</div>` : ""}
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button class="button small" data-action="connect-vault">連接 Vault</button>
+            <button class="button secondary small" data-action="list-notes">瀏覽筆記</button>
+          </div>
+          <div class="integration-note">設定正確的筆記 Vault 路徑後，可匯入 Markdown 筆記，或將章節匯出到 Vault 的 <code>Rust Writing Studio/</code> 資料夾定期備份。</div>
+          <div class="notes-list" id="notes-list">${state.notes.length ? renderNotes() : ""}</div>
+        </section>
+      </div>`;
+    }
+
+    function renderNotes() {
+      return state.notes.map(note => `<div class="note-row"><span title="${esc(note)}">▤ ${esc(note)}</span><button class="button secondary xs" data-import-note="${esc(note)}">匯入</button></div>`).join("");
+    }
+
+    function skillsPage() {
+      const builtins = state.skills.filter(skill => !skill.custom);
+      const customs = state.skills.filter(skill => skill.custom);
+      const installedCount = customs.filter(skill => skill.installed).length;
+      const row = (skill, kind) => {
+        const tag = kind === "builtin"
+          ? `<span class="skill-tag builtin">內建</span>`
+          : skill.installed
+            ? `<span class="skill-tag installed">已安裝</span>`
+            : `<span class="skill-tag">自訂</span>`;
+        const source = skill.installed && skill.installed_from ? `<span style="font-size:10.5px;color:#9c978d">來源：skills/${esc(skill.installed_from)}</span>` : "";
+        const search = `${skill.name || ""} ${skill.description || ""} ${skill.id || ""} ${skill.installed_from || ""}`.toLowerCase();
+        return `<div class="skill-row" data-skill-row data-skill-text="${esc(search)}"><div class="skill-mark">${kind === "builtin" ? "◆" : skill.installed ? "↻" : "✧"}</div><div class="skill-info"><strong>${esc(skill.name)}${tag}</strong><span>${esc(skill.description || skill.id)}</span>${source}</div></div>`;
+      };
+      return heading(
+        "Skills · 工具箱",
+        "把工作流程沉澱成可重複使用的 Skill。",
+        "內建 Skill 直接驅動寫作與審稿；自訂 Skill 以 Markdown 保存在 studio-data/skills/。也可以一鍵把 skills/ 子資料夾裡的 SKILL.md 技能包安裝進來。",
+        `<button class="button" data-action="install-skills">↻ 安裝 skills 資料夾技能</button>`
+      ) +
+      `<div class="skills-layout">
+        <article class="card">
+          <div class="card-head"><div><div class="card-title">Skill 清單</div><div class="card-sub">內建 ${builtins.length} 個・自訂 ${customs.length} 個（其中 ${installedCount} 個由技能包安裝）</div></div><input id="skill-filter" class="text-input skill-filter" placeholder="搜尋 Skill 名稱或說明…" aria-label="搜尋 Skill"></div>
+          <div class="card-body" style="max-height:720px;overflow:auto">
+            <div class="tiny-label" style="margin-bottom:2px">內建流程</div>
+            ${builtins.map(skill => row(skill, "builtin")).join("")}
+            <div class="tiny-label" style="margin:14px 0 2px">自訂與已安裝技能包（${customs.length}）</div>
+            ${customs.length ? customs.map(skill => row(skill, "custom")).join("") : `<div class="empty">還沒有自訂 Skill。可按右上角「安裝 skills 資料夾技能」，或在右側新增。</div>`}
+            <div class="empty" id="skill-empty" style="display:none">沒有符合搜尋條件的 Skill。</div>
+          </div>
+        </article>
+        <div class="stack">
+          <article class="card">
+            <div class="card-head"><div><div class="card-title">從 skills 資料夾安裝</div><div class="card-sub">掃描 studio-data/skills 下所有 SKILL.md 技能包</div></div></div>
+            <div class="card-body">
+              <div class="integration-note" style="margin-top:0">會遞迴掃描每個技能包的 <code>SKILL.md</code>（略過 <code>_archived</code>、點開頭目錄與建置資料夾），解析 frontmatter 的 name／description 後，複製成 <code>skills/&lt;技能名&gt;.md</code> 並標記來源。<br><br>已存在的檔案不會被覆蓋，所以可以放心重複執行；新安裝的技能會立刻出現在寫作台的 Skill 下拉選單。</div>
+              <div class="gen-actions"><span class="hint">目前有 ${installedCount} 個已安裝技能包。</span><button class="button small" data-action="install-skills">↻ 掃描並安裝</button></div>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-head"><div><div class="card-title">新增自訂 Skill</div><div class="card-sub">以 Markdown 編寫，儲存於本機工作室</div></div></div>
+            <div class="card-body">
+              <form id="skill-form" class="skill-form">
+                <label class="field">Skill 名稱<input id="skill-name" name="name" class="text-input" placeholder="例：熱血戰鬥分鏡" required></label>
+                <label class="field">Skill 內容<textarea id="skill-content" name="content" class="text-area" style="min-height:240px" placeholder="寫清楚角色口吻、禁忌、段落結構與輸出格式…" required></textarea></label>
+                <div class="gen-actions"><span class="hint">儲存後立刻出現在寫作台的 Skill 下拉選單（由主筆執行）。</span><button class="button" type="submit">儲存 Skill</button></div>
+              </form>
+            </div>
+          </article>
+        </div>
+      </div>`;
+    }
+
+    function render() {
+      const pages = {
+        home: ["工作室總覽", homePage],
+        write: ["章節寫作", writerPage],
+        outline: ["三級大綱", outlinePage],
+        bible: ["故事聖經", biblePage],
+        review: ["閱讀與檢討", reviewPage],
+        sop: ["製作看板/SOP", sopPage],
+        team: ["工作室編制", teamPage],
+        integrations: ["模型與硬體", integrationsPage],
+        skills: ["Skills 工具箱", skillsPage],
+      };
+      const [title, page] = pages[state.page] || pages.home;
+      document.getElementById("app").innerHTML = layout(page(), title);
+      bind();
+    }
+
+    function bind() {
+      document.querySelectorAll("[data-page]").forEach(el => el.addEventListener("click", () => {
+        if (state.busy) return;
+        captureEditor();
+        state.page = el.dataset.page;
+        if (state.page === "outline" && !state.outlineChapterId) state.outlineChapterId = state.selected;
+        render();
+      }));
+      document.querySelectorAll("[data-open]").forEach(el => el.addEventListener("click", () => {
+        if (state.busy) return;
+        captureEditor();
+        state.selected = el.dataset.open;
+        state.reviewChapterId = el.dataset.open;
+        state.outlineChapterId = el.dataset.open;
+        state.page = "write";
+        render();
+      }));
+      document.querySelectorAll("[data-delete-chapter]").forEach(el => el.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); deleteChapter(el.dataset.deleteChapter); }));
+      document.getElementById("chapter-sort")?.addEventListener("change", (event) => { captureEditor(); state.sort = event.target.value; localStorage.setItem("chapter-sort", state.sort); render(); });
+      document.getElementById("gen-mode")?.addEventListener("change", (event) => { state.genMode = event.target.value; localStorage.setItem("gen-mode", state.genMode); });
+      document.getElementById("output-language")?.addEventListener("change", (event) => { state.language = event.target.value; localStorage.setItem("output-language", state.language); });
+      document.getElementById("review-language")?.addEventListener("change", (event) => { state.language = event.target.value; localStorage.setItem("output-language", state.language); });
+      document.getElementById("prev-chapter-select")?.addEventListener("change", (event) => { state.prevChapterId = event.target.value; });
+      document.getElementById("review-chapter-select")?.addEventListener("change", (event) => { state.reviewChapterId = event.target.value; state.selected = event.target.value; state.outlineChapterId = event.target.value; state.review = ""; render(); });
+      document.getElementById("outline-chapter-select")?.addEventListener("change", (event) => { state.outlineChapterId = event.target.value; render(); });
+      document.getElementById("skill-select")?.addEventListener("change", (event) => { const hint = document.getElementById("role-hint"); if (hint) hint.innerHTML = roleHintHtml(event.target.value); });
+      document.getElementById("story-brief")?.addEventListener("input", (event) => { if (state.selected) state.briefs[state.selected] = event.target.value; });
+      document.getElementById("skill-filter")?.addEventListener("input", (event) => {
+        const query = event.target.value.trim().toLowerCase();
+        let visible = 0;
+        document.querySelectorAll("[data-skill-row]").forEach(row => {
+          const matched = !query || (row.dataset.skillText || "").includes(query);
+          row.style.display = matched ? "" : "none";
+          if (matched) visible += 1;
+        });
+        const empty = document.getElementById("skill-empty");
+        if (empty) empty.style.display = visible ? "none" : "";
+      });
+      document.querySelectorAll("[data-ticket-toggle]").forEach(el => el.addEventListener("click", () => {
+        const check = el.dataset.ticketToggle === "all";
+        document.querySelectorAll("#review-record [data-ticket-id]").forEach(box => { if (!box.disabled) box.checked = check; });
+      }));
+      document.querySelectorAll("[data-goal-preset]").forEach(el => el.addEventListener("click", () => {
+        const input = document.getElementById("goal-daily");
+        if (input) { input.value = el.dataset.goalPreset; input.focus(); }
+      }));
+      document.querySelectorAll("[data-review-check]").forEach(el => el.addEventListener("change", () => {
+        const cid = state.reviewChapterId || state.selected;
+        if (!cid) return;
+        state.reviewChecks[cid] = { ...(state.reviewChecks[cid] || {}), [el.dataset.reviewCheck]: el.checked };
+      }));
+      document.querySelectorAll("[data-set-status]").forEach(el => el.addEventListener("click", () => updateChapterStatus(el.dataset.setStatus, el.dataset.targetId)));
+      document.querySelectorAll("[data-move-chapter]").forEach(el => el.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); moveChapter(el.dataset.moveChapter, Number(el.dataset.dir)); }));
+      document.querySelectorAll("[data-drag-chapter]").forEach(el => {
+        el.addEventListener("dragstart", (event) => { captureEditor(); state.dragId = el.dataset.dragChapter; el.classList.add("dragging"); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", state.dragId); });
+        el.addEventListener("dragend", () => { state.dragId = null; document.querySelectorAll(".chapter-choice").forEach(row => row.classList.remove("dragging", "drag-over")); });
+        el.addEventListener("dragover", (event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; el.classList.add("drag-over"); });
+        el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+        el.addEventListener("drop", (event) => { event.preventDefault(); el.classList.remove("drag-over"); const from = state.dragId || event.dataTransfer.getData("text/plain"); if (from) reorderChapter(from, el.dataset.dragChapter); });
+      });
+      document.querySelectorAll("[data-brief-tpl]").forEach(el => el.addEventListener("click", () => {
+        const tpl = BRIEF_TEMPLATES[Number(el.dataset.briefTpl)];
+        if (!tpl) return;
+        const briefEl = document.getElementById("story-brief");
+        const skillEl = document.getElementById("skill-select");
+        const stageEl = document.getElementById("stage-select");
+        const lenEl = document.getElementById("length-select");
+        if (briefEl) briefEl.value = tpl.text;
+        if (skillEl) skillEl.value = tpl.skill;
+        if (stageEl) stageEl.value = tpl.stage;
+        if (lenEl) lenEl.value = tpl.length;
+        if (state.selected) state.briefs[state.selected] = tpl.text;
+        const hint = document.getElementById("role-hint");
+        if (hint) hint.innerHTML = roleHintHtml(tpl.skill);
+        toast(`已套用範本「${tpl.label}」。`);
+      }));
+      document.querySelectorAll("[data-bible-tpl]").forEach(el => el.addEventListener("click", () => {
+        const box = document.getElementById("bible-text");
+        if (!box) return;
+        const snippets = {
+          core: "\n\n## 一句話賣點\n- （例：被退隊的廢柴錄音師，靠聽見魔物心聲成為最強指揮。）\n",
+          char: "\n\n## 角色卡\n- 姓名 / 年齡：\n- 外在目標：\n- 內在缺口：\n- 說話習慣 / 口頭禪：\n- 絕對不會做的事：\n",
+          world: "\n\n## 世界規則（不可違背）\n- 核心代價 / 限制：\n- 陣營與禁忌：\n",
+          spec: "\n\n## 商業章節規格\n- 每章 1,500–2,500 字\n- 開頭：承接上一章懸念\n- 中段：目標 → 阻礙 → 轉折 → 代價\n- 結尾：必留鉤子或新危機\n",
+        };
+        box.value += snippets[el.dataset.bibleTpl] || "";
+        box.focus();
+      }));
+      document.querySelectorAll("[data-select-model]").forEach(el => el.addEventListener("click", () => quickSelectModel(el.dataset.selectModel, el)));
+      document.querySelectorAll("[data-preset]").forEach(el => el.addEventListener("click", () => applyPreset(el.dataset.preset)));
+      document.querySelectorAll("[data-action]").forEach(el => el.addEventListener("click", () => runAction(el.dataset.action, el)));
+      document.querySelectorAll("[data-import-note]").forEach(el => el.addEventListener("click", () => importNote(el.dataset.importNote).catch(error => toast(error.message, true))));
+      document.getElementById("chapter-content")?.addEventListener("input", updateWordCount);
+      document.getElementById("chapter-title")?.addEventListener("input", () => { captureEditor(); markDirty(); });
+      document.getElementById("chapter-status")?.addEventListener("change", (e) => updateChapterStatus(e.target.value, state.selected));
+      document.getElementById("model-upload")?.addEventListener("change", uploadModel);
+      document.getElementById("skill-form")?.addEventListener("submit", saveSkill);
+      document.getElementById("bible-form")?.addEventListener("submit", saveBible);
+    }
+
+    function markDirty() {
+      const save = document.getElementById("save-state");
+      const dot = document.getElementById("save-dot");
+      if (save && state.selected) save.textContent = "有未儲存的修改";
+      if (dot) dot.classList.add("dirty");
+    }
+
+    function updateWordCount() {
+      const content = document.getElementById("chapter-content")?.value || "";
+      const count = countWords(content);
+      captureEditor();
+      const label = document.getElementById("word-count");
+      const bar = document.getElementById("word-bar");
+      if (label) label.textContent = `${count.toLocaleString()} / 1,500 字`;
+      if (bar) {
+        bar.style.width = `${Math.min(100, Math.round((count / 1500) * 100))}%`;
+        bar.className = `progress-seg ${count >= 1500 ? "final" : "plum"}`;
+      }
+      markDirty();
+    }
+
+    function captureEditor() {
+      if (!state.selected) return;
+      const title = document.getElementById("chapter-title")?.value;
+      const content = document.getElementById("chapter-content")?.value;
+      if (title !== undefined && content !== undefined) {
+        const original = selectedChapter();
+        if (!original) return;
+        const originalBody = stripChapterHeading(original.content);
+        if (title === original.title && content.trim() === originalBody.trim() && !state.drafts[state.selected]) return;
+        state.drafts[state.selected] = {
+          ...original,
+          title,
+          content: `# ${title}\n\n${content}`,
+          words: countWords(content),
+        };
+      }
+    }
+
+    function chapterNumber(chapter) {
+      const headingLine = chapter?.content?.split(/\r?\n/, 1)[0] || "";
+      const match = `${chapter?.title || ""} ${headingLine}`.match(/\d+/);
+      return match ? Number(match[0]) : null;
+    }
+
+    function stripChapterHeading(content) {
+      return (content || "").replace(/^#.*(?:\r?\n)?/, "").trim();
+    }
+
+    function languageOptions(current) {
+      const langs = [
+        ["zh-TW", "繁體中文（台灣）"],
+        ["zh-CN", "简体中文"],
+        ["ja", "日本語"],
+        ["en", "English"],
+      ];
+      return langs.map(([code, label]) => `<option value="${code}" ${current === code ? "selected" : ""}>${label}</option>`).join("");
+    }
+
+    function hasCliNoise(text) {
+      const s = text || "";
+      return s.includes("Loading model...") || s.includes("[Start thinking]") || s.includes("<think>") || s.includes("[ Prompt:") || s.includes("available commands:");
+    }
+
+    function cleanCliNoise(raw) {
+      let text = String(raw || "").replace(/\r\n/g, "\n");
+      for (const marker of ["[End thinking]", "</think>"]) {
+        const idx = text.lastIndexOf(marker);
+        if (idx >= 0) text = text.slice(idx + marker.length);
+      }
+      for (const marker of ["[Start thinking]", "<think>"]) {
+        const idx = text.indexOf(marker);
+        if (idx >= 0) text = text.slice(0, idx);
+      }
+      const statIdx = text.lastIndexOf("[ Prompt:");
+      if (statIdx >= 0) text = text.slice(0, statIdx);
+      const lines = text.split("\n");
+      let end = lines.length;
+      while (end > 0) {
+        const t = lines[end - 1].trim();
+        if (!t || t === ">" || t === "Exiting..." || t === "(End)") end -= 1;
+        else break;
+      }
+      let start = 0;
+      const cmdIdx = lines.slice(0, end).findIndex(l => l.trim().startsWith("available commands:"));
+      if (cmdIdx >= 0) {
+        start = cmdIdx + 1;
+        while (start < end && lines[start].trim()) start += 1;
+        while (start < end && !lines[start].trim()) start += 1;
+        if (start < end && lines[start].trimStart().startsWith("> ")) {
+          while (start < end && lines[start].trim()) start += 1;
+        }
+      }
+      return lines.slice(start, end).join("\n").trim();
+    }
+
+    function resolvePreviousChapter(current) {
+      if (!current) return null;
+      if (state.prevChapterId === "none") return null;
+      if (state.prevChapterId && state.prevChapterId !== "auto" && state.prevChapterId !== current.id) {
+        const picked = state.chapters.find(ch => ch.id === state.prevChapterId);
+        if (picked) return state.drafts[picked.id] || picked;
+      }
+      // Prefer exact chapter number match first (solves manual order having 02 before 01!).
+      const currentNumber = chapterNumber(current);
+      if (currentNumber !== null) {
+        const byPrevNum = state.chapters
+          .filter(ch => ch.id !== current.id)
+          .map(ch => state.drafts[ch.id] || ch)
+          .find(ch => chapterNumber(ch) === currentNumber - 1);
+        if (byPrevNum) return byPrevNum;
+      }
+      // Otherwise fall back to the neighbor in current list order.
+      const ordered = sortedChapters().map(ch => ({ chapter: ch, draft: state.drafts[ch.id] || ch }));
+      const position = ordered.findIndex(item => item.chapter.id === current.id);
+      if (position > 0) return ordered[position - 1].draft;
+      return null;
+    }
+
+    function prevChapterOptions(current) {
+      const autoPrev = current ? (() => {
+        const savedMode = state.prevChapterId;
+        state.prevChapterId = "auto";
+        const found = resolvePreviousChapter(current);
+        state.prevChapterId = savedMode;
+        return found;
+      })() : null;
+      const autoLabel = autoPrev ? `自動偵測（目前：${esc(autoPrev.title)}）` : "自動偵測（無上一章）";
+      const opts = [
+        `<option value="auto" ${state.prevChapterId === "auto" ? "selected" : ""}>${autoLabel}</option>`,
+        `<option value="none" ${state.prevChapterId === "none" ? "selected" : ""}>不銜接（獨立生成）</option>`,
+      ];
+      state.chapters
+        .filter(ch => !current || ch.id !== current.id)
+        .forEach(ch => {
+          opts.push(`<option value="${esc(ch.id)}" ${state.prevChapterId === ch.id ? "selected" : ""}>指定：${esc(ch.title)}</option>`);
+        });
+      return opts.join("");
+    }
+
+    function buildGenerationContext(currentContent, includePrevious = true, chapter = null) {
+      const current = chapter || selectedChapter();
+      if (!current) return cleanCliNoise(stripChapterHeading(currentContent || ""));
+      const parts = [];
+      if (includePrevious) {
+        const previous = resolvePreviousChapter(current);
+        if (previous) {
+          const previousText = cleanCliNoise(stripChapterHeading(previous.content)).slice(-1500);
+          if (previousText) {
+            parts.push(`【上一章：${previous.title || "未命名章節"}】尾段（必須無縫銜接）：\n${previousText}`);
+          }
+        }
+      }
+      const currentText = cleanCliNoise(stripChapterHeading(currentContent || ""));
+      if (currentText) {
+        parts.push(`【本章目前已寫草稿】：\n${currentText.slice(-2400)}`);
+      }
+      return parts.join("\n\n");
+    }
+
+    async function runAction(action, button) {
+      try {
+        const id = button?.dataset?.id || "";
+        const optionId = button?.dataset?.optionId || "";
+        if (action === "new-chapter") return createChapter();
+        if (action === "save-chapter") return await saveChapter(button);
+        if (action === "generate") return await generateDraft(button);
+        if (action === "undo-gen") return undoGeneration();
+        if (action === "clean-noise") {
+          captureEditor();
+          const ch = selectedChapter();
+          if (!ch) return;
+          const prevBody = document.getElementById("chapter-content")?.value || "";
+          const cleaned = cleanCliNoise(prevBody);
+          if (!cleaned) return toast("清理後沒有剩餘正文（可能全部是英文 Thinking Process 截斷）。", true);
+          state.undo[ch.id] = { title: ch.title, body: prevBody };
+          state.drafts[ch.id] = {
+            ...ch,
+            title: document.getElementById("chapter-title")?.value || ch.title,
+            content: `# ${document.getElementById("chapter-title")?.value || ch.title}\n\n${cleaned}`,
+            words: countWords(cleaned),
+          };
+          render();
+          return toast("已清理 CLI 雜訊與英文思考內容！確認後請按「儲存稿件」。");
+        }
+        if (action === "copy-chapter") {
+          const text = document.getElementById("chapter-content")?.value || "";
+          await navigator.clipboard.writeText(text);
+          return toast("已複製本章正文。");
+        }
+        if (action === "copy-review") {
+          const text = state.review || reviewRecordText(latestReview(state.reviewChapterId || state.selected));
+          if (!text) return toast("目前沒有退修單可以複製。", true);
+          await navigator.clipboard.writeText(text);
+          return toast("已複製退修單。");
+        }
+        if (action === "clear-review") { state.review = ""; return render(); }
+
+        // 三級大綱與劇情推演
+        if (action === "save-volume") return await saveVolume(button);
+        if (action === "edit-volume") {
+          state.volumeEditing = id;
+          render();
+          document.getElementById("volume-form-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+        if (action === "cancel-volume") { state.volumeEditing = null; return render(); }
+        if (action === "delete-volume") return await deleteVolume(id);
+        if (action === "save-outline") return await saveOutline(button);
+        if (action === "review-hook") return await reviewHook(button);
+        if (action === "plot-options") return await generatePlotOptions(button);
+        if (action === "choose-option") return await choosePlotOption(button, optionId);
+        if (action === "use-option") return usePlotOption(button);
+
+        // 設定師提案
+        if (action === "extract-lore") { captureEditor(); return await extractLore(button); }
+        if (action === "apply-lore") return await applyLore(button, id);
+        if (action === "dismiss-lore") return await dismissLore(button, id);
+
+        // 讀稿室：退修單 → 局部重寫 → 複核
+        if (action === "review-tickets") return await reviewTickets(button);
+        if (action === "review-revise") return await reviewRevise(button);
+        if (action === "review-recheck") return await reviewRecheck(button);
+        if (action === "review-revise-review") return await reviewReviseReview(button);
+
+        // KPI 與追蹤器
+        if (action === "save-goals") return await saveGoals(button);
+        if (action === "edit-foreshadow") {
+          state.foreshadowEditing = id;
+          render();
+          document.getElementById("foreshadow-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+          document.getElementById("fs-title")?.focus();
+          return;
+        }
+        if (action === "cancel-foreshadow") { state.foreshadowEditing = null; return render(); }
+        if (action === "save-foreshadow") return await saveForeshadow(button);
+        if (action === "pay-foreshadow") return await payForeshadow(button, id);
+        if (action === "delete-foreshadow") return await deleteForeshadow(button, id);
+        if (action === "edit-character") {
+          state.characterEditing = id;
+          render();
+          document.getElementById("character-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+          document.getElementById("char-name")?.focus();
+          return;
+        }
+        if (action === "cancel-character") { state.characterEditing = null; return render(); }
+        if (action === "save-character") return await saveCharacter(button);
+        if (action === "delete-character") return await deleteCharacter(button, id);
+
+        // 職務編制與 Skills
+        if (action === "save-team") return await saveTeamMember(button, id);
+        if (action === "install-skills") return await installSkills(button);
+
+        if (action === "load-model") return await loadModel(button);
+        if (action === "save-runtime") return await saveRuntimeSettings(button);
+        if (action === "connect-vault") return await connectVault(button);
+        if (action === "list-notes") return await listNotes();
+        if (action === "export-vault") return await exportVault();
+        if (action === "export-all") return exportFullManuscript();
+      } catch (error) {
+        toast(error.message || "發生未知錯誤", true);
+      }
+    }
+
+    function beginBusy(button, label) {
+      if (state.busy) {
+        toast("本機模型正在忙碌中，請稍候。", true);
+        return false;
+      }
+      state.busy = true;
+      if (button) {
+        if (!button.dataset.originalLabel) button.dataset.originalLabel = button.textContent;
+        button.disabled = true;
+        if (label) startGenTimer(button, label);
+      }
+      return true;
+    }
+    function endBusy(button) {
+      stopGenTimer();
+      state.busy = false;
+      if (button && button.isConnected) {
+        button.disabled = false;
+        if (button.dataset.originalLabel) {
+          button.textContent = button.dataset.originalLabel;
+          delete button.dataset.originalLabel;
+        }
+      }
+    }
+
+    function undoGeneration() {
+      if (!state.selected || !state.undo[state.selected]) return;
+      const prev = state.undo[state.selected];
+      delete state.undo[state.selected];
+      state.drafts[state.selected] = {
+        ...selectedChapter(),
+        title: prev.title,
+        content: `# ${prev.title}\n\n${prev.body}`,
+        words: countWords(prev.body),
+      };
+      render();
+      toast("已還原至生成前的版本。");
+    }
+
+    // ---------------------------------------------------------------------
+    // 三級大綱：卷綱、章綱、鉤子審核、劇情推演
+    // ---------------------------------------------------------------------
+    function outlineFormPayload(chapterId) {
+      const existing = chapterOutline(chapterId)?.beats || [];
+      const beats = (document.getElementById("outline-beats")?.value || "")
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map(line => {
+          const done = /^\[[xX]\]\s*/.test(line);
+          const text = line.replace(/^\[[ xX]\]\s*/, "").trim();
+          return { text, done };
+        })
+        .filter(beat => beat.text);
+      beats.forEach(beat => {
+        const found = existing.find(item => item.text === beat.text && !item.done === !beat.done) || existing.find(item => item.text === beat.text);
+        if (found) beat.id = found.id;
+      });
+      return {
+        volume_id: document.getElementById("outline-volume")?.value || "",
+        goal: document.getElementById("outline-goal")?.value.trim() || "",
+        obstacle: document.getElementById("outline-obstacle")?.value.trim() || "",
+        turn: document.getElementById("outline-turn")?.value.trim() || "",
+        cost: document.getElementById("outline-cost")?.value.trim() || "",
+        hook: document.getElementById("outline-hook")?.value.trim() || "",
+        beats,
+      };
+    }
+    function outlineContextFor(chapterId) {
+      const chapter = chapterById(chapterId);
+      if (!chapter) return "";
+      return buildGenerationContext(chapterDraftBody(chapter), true, chapter);
+    }
+    async function saveVolume(button) {
+      const title = document.getElementById("vol-title")?.value.trim();
+      if (!title) return toast("請先填寫卷名。", true);
+      const payload = {
+        title,
+        summary: document.getElementById("vol-summary")?.value.trim() || "",
+        goal: document.getElementById("vol-goal")?.value.trim() || "",
+        mid: document.getElementById("vol-mid")?.value.trim() || "",
+        climax: document.getElementById("vol-climax")?.value.trim() || "",
+        hook: document.getElementById("vol-hook")?.value.trim() || "",
+      };
+      const editing = state.volumeEditing;
+      if (editing) payload.id = editing;
+      button.disabled = true;
+      try {
+        const result = await api("/api/outline/volume", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        state.outline.volumes = result.volumes || [];
+        state.volumeEditing = null;
+        render();
+        toast(editing ? "卷綱已更新。" : "卷綱已新增。");
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function deleteVolume(id) {
+      const volume = (state.outline.volumes || []).find(item => item.id === id);
+      if (!confirm(`確定要刪除卷綱「${volume?.title || ""}」嗎？章節的歸卷會被清空，但章綱內容與章節不會被刪除。`)) return;
+      const result = await api(`/api/outline/volume/${encodeURIComponent(id)}`, { method: "DELETE" });
+      state.outline.volumes = result.volumes || [];
+      Object.values(state.outline.chapters || {}).forEach(outline => { if (outline.volume_id === id) outline.volume_id = ""; });
+      if (state.volumeEditing === id) state.volumeEditing = null;
+      render();
+      toast("卷綱已刪除。");
+    }
+    async function saveOutline(button) {
+      const chapterId = state.outlineChapterId || state.selected;
+      if (!chapterId) return toast("請先建立章節。", true);
+      const payload = outlineFormPayload(chapterId);
+      button.disabled = true;
+      try {
+        const result = await api(`/api/outline/chapter/${encodeURIComponent(chapterId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        state.outline.chapters = state.outline.chapters || {};
+        state.outline.chapters[chapterId] = result.outline;
+        render();
+        toast("章綱已儲存，主筆生成時會自動引用。");
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function reviewHook(button) {
+      const chapterId = state.outlineChapterId || state.selected;
+      const chapter = chapterById(chapterId);
+      if (!chapter) return toast("請先建立章節。", true);
+      const payload = outlineFormPayload(chapterId);
+      if (!payload.hook) return toast("請先填寫章尾鉤子，再請總編審核。", true);
+      if (!payload.goal && !payload.turn && !payload.obstacle) return toast("請至少先填寫章節目標、阻礙或轉折，總編才有依據審核鉤子。", true);
+      if (!beginBusy(button, "總編審核鉤子中")) return;
+      try {
+        const beatText = payload.beats.map(beat => `${beat.done ? "（已完成）" : ""}${beat.text}`).join("；") || "（未填）";
+        const result = await api("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: chapter.title,
+            brief: `請以總編角度審核本章的「章尾鉤子」是否夠強、是否從本章目標與代價自然長出來，以及讀者是否會想立刻翻下一章。\n章節目標：${payload.goal || "（未填）"}\n阻礙：${payload.obstacle || "（未填）"}\n轉折：${payload.turn || "（未填）"}\n代價：${payload.cost || "（未填）"}\n章尾鉤子：${payload.hook}\n場景細綱：${beatText}\n\n輸出格式：先寫「鉤子強度：強／中／弱（0–100 分）」，再列 2–3 個具體理由（指出問題並說明怎麼改），最後給 1 句可直接替換的強化版鉤子。不要寫正文，不要客套。`,
+            context: "",
+            skill: "outline",
+            role: "chief_editor",
+            task: "hook_review",
+            chapter_id: chapterId,
+            stage: "鉤子審核",
+            length: 500,
+            language: state.language,
+          }),
+        });
+        const reviewText = (result.draft || "").trim();
+        if (!reviewText) throw new Error("總編沒有回傳審核意見，請稍後再試。");
+        const saved = await api(`/api/outline/chapter/${encodeURIComponent(chapterId)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, hook_review: reviewText }),
+        });
+        state.outline.chapters[chapterId] = saved.outline;
+        render();
+        toast("總編已完成鉤子審核，意見已附在章綱下方。");
+      } finally {
+        endBusy(button);
+      }
+    }
+    async function generatePlotOptions(button) {
+      const chapterId = state.outlineChapterId || state.selected;
+      const chapter = chapterById(chapterId);
+      if (!chapter) return toast("請先建立章節。", true);
+      const payload = outlineFormPayload(chapterId);
+      const parts = [];
+      if (payload.goal) parts.push(`章節目標：${payload.goal}`);
+      if (payload.obstacle) parts.push(`阻礙：${payload.obstacle}`);
+      if (payload.turn) parts.push(`轉折：${payload.turn}`);
+      if (payload.cost) parts.push(`代價：${payload.cost}`);
+      if (payload.hook) parts.push(`章尾鉤子：${payload.hook}`);
+      if (payload.beats.length) parts.push(`場景細綱：${payload.beats.map(beat => beat.text).join("；")}`);
+      if (!beginBusy(button, "總編推演劇情中")) return;
+      try {
+        const result = await api("/api/plot/options", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chapter_id: chapterId, brief: parts.join("\n"), context: outlineContextFor(chapterId), language: state.language }),
+        });
+        const options = result.options || [];
+        if (!options.length) throw new Error("總編沒有回傳可用的劇情走向，請再試一次。");
+        state.outline.options = state.outline.options || {};
+        state.outline.options[chapterId] = { created: result.created || Math.floor(Date.now() / 1000), options };
+        render();
+        toast(`總編已推演出 ${options.length} 個走向，請拍板。`);
+      } finally {
+        endBusy(button);
+      }
+    }
+    async function choosePlotOption(button, optionId) {
+      const chapterId = state.outlineChapterId || state.selected;
+      if (!chapterId || !optionId) return;
+      if (!beginBusy(button)) return;
+      try {
+        const result = await api("/api/plot/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chapter_id: chapterId, option_id: optionId }) });
+        state.outline.chapters = state.outline.chapters || {};
+        state.outline.chapters[chapterId] = result.outline;
+        state.briefs[chapterId] = outlineOptionBrief(result.chosen_option);
+        render();
+        toast(`已拍板「${result.chosen_option.title}」，走向已帶入寫作台的故事構想。`);
+      } finally {
+        endBusy(button);
+      }
+    }
+    function usePlotOption() {
+      const chapterId = state.outlineChapterId || state.selected;
+      if (!chapterId) return;
+      const chosen = chapterOutline(chapterId)?.chosen_option;
+      if (!chosen) return toast("這章尚未拍板任何走向。", true);
+      state.briefs[chapterId] = outlineOptionBrief(chosen);
+      state.selected = chapterId;
+      state.reviewChapterId = chapterId;
+      state.page = "write";
+      render();
+      toast("已把拍板走向帶入「故事構想」，可直接生成或再修改。");
+    }
+
+    // ---------------------------------------------------------------------
+    // 讀稿室：毒舌責編退修單 → 主筆局部重寫 → 毒舌責編複核
+    // ---------------------------------------------------------------------
+    function reviewTarget() {
+      const targetId = state.reviewChapterId || state.selected;
+      const saved = state.chapters.find(ch => ch.id === targetId) || null;
+      if (!saved) return null;
+      return { saved, id: saved.id, title: saved.title, body: chapterDraftBody(saved) };
+    }
+    async function requestTickets(target, round) {
+      const result = await api("/api/review/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chapter_id: target.id, content: target.body, round, language: document.getElementById("review-language")?.value || state.language }),
+      });
+      state.reviewsLatest = { ...(state.reviewsLatest || {}), [target.id]: result.record };
+      if (result.review_summary) state.reviewSummary = result.review_summary;
+      return result.record;
+    }
+    function applyRevisionToDraft(target, revision, title) {
+      const current = target.saved;
+      const prevBody = chapterDraftBody(current);
+      const finalTitle = title || current.title;
+      const clean = stripChapterHeading(revision);
+      state.undo[target.id] = { title: state.drafts[target.id]?.title ?? current.title, body: prevBody };
+      state.drafts[target.id] = {
+        ...(state.drafts[target.id] || current),
+        title: finalTitle,
+        content: `# ${finalTitle}\n\n${clean}`,
+        words: countWords(clean),
+      };
+      state.selected = target.id;
+    }
+    function applyRevisionFromResponse(target, result) {
+      applyRevisionToDraft(target, result.revision, result.title || target.title);
+      state.lastRevision = {
+        chapterId: target.id,
+        changes: result.changes || [],
+        skipped: result.skipped || [],
+        applied: result.applied_ticket_ids || [],
+      };
+      if (result.record) state.reviewsLatest = { ...(state.reviewsLatest || {}), [target.id]: result.record };
+    }
+    async function reviewTickets(button) {
+      const target = reviewTarget();
+      if (!target) return toast("請先建立並選取一個章節。", true);
+      if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
+      if (!beginBusy(button, "毒舌責編審稿中")) return;
+      try {
+        const record = await requestTickets(target, 1);
+        state.review = reviewRecordText(record);
+        render();
+        toast(record.verdict === "pass" ? `初審通過（${record.score} 分），可以出貨。` : `退修單已產出（${record.score} 分，${record.tickets.length} 個退修點）。`);
+      } finally {
+        endBusy(button);
+      }
+    }
+    async function reviewRevise(button) {
+      const target = reviewTarget();
+      if (!target) return toast("請先建立並選取一個章節。", true);
+      if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
+      const record = latestReview(target.id);
+      if (!record) return toast("這章還沒有退修單，請先按「產生退修單」。", true);
+      const resolved = record.resolved_ids || [];
+      const ticketIds = [...document.querySelectorAll("#review-record [data-ticket-id]")]
+        .filter(box => !box.disabled && box.checked)
+        .map(box => Number(box.dataset.ticketId))
+        .filter(id => Number.isFinite(id) && !resolved.includes(id));
+      if (!ticketIds.length) return toast("請至少勾選一個要局部重寫的退修點。", true);
+      if (!beginBusy(button, `主筆局部重寫 ${ticketIds.length} 項中`)) return;
+      try {
+        const result = await api("/api/review/revise", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chapter_id: target.id, content: target.body, ticket_ids: ticketIds, language: document.getElementById("review-language")?.value || state.language }),
+        });
+        applyRevisionFromResponse(target, result);
+        const changes = result.changes || [];
+        const skipped = result.skipped || [];
+        const changeText = changes.map(change => `第 ${change.paragraph_index + 1} 段（退修點 ${change.ticket_ids.map(id => `#${id}`).join("、")}）：\n${change.before}\n→ ${change.after}`).join("\n\n");
+        const skippedText = skipped.length ? `\n\n略過 ${skipped.length} 項：${skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；")}` : "";
+        state.review = `【局部重寫完成】修改 ${changes.length} 段（退修點 ${(result.applied_ticket_ids || []).map(id => `#${id}`).join("、")}）${skippedText}\n\n${changeText}\n\n修訂稿已放入寫作台草稿，原稿尚未覆寫；可接著按「複核修訂稿」，或到寫作台確認後按「儲存稿件」。`;
+        render();
+        toast(`局部重寫完成（修改 ${changes.length} 段${skipped.length ? `，略過 ${skipped.length} 項` : ""}）；修訂稿已進草稿。`);
+      } finally {
+        endBusy(button);
+      }
+    }
+    async function reviewRecheck(button) {
+      const target = reviewTarget();
+      if (!target) return toast("請先建立並選取一個章節。", true);
+      if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
+      const previous = latestReview(target.id);
+      const round = Math.min(3, Math.max(2, (previous?.round || 1) + 1));
+      if (!beginBusy(button, "毒舌責編複核中")) return;
+      try {
+        const record = await requestTickets(target, round);
+        state.review = reviewRecordText(record);
+        render();
+        const unresolved = (record.tickets || []).filter(ticket => !(record.resolved_ids || []).includes(ticket.id));
+        toast(record.verdict === "pass" ? `複核通過（${record.score} 分），可以出貨。` : `複核完成（${record.score} 分）：還有 ${unresolved.length} 個退修點待處理。`);
+      } finally {
+        endBusy(button);
+      }
+    }
+    async function reviewReviseReview(button) {
+      const target = reviewTarget();
+      if (!target) return toast("請先建立並選取一個章節。", true);
+      if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
+      if (!beginBusy(button, "退修單流程")) return toast("本機模型正在忙碌中，請稍候。", true);
+      const lines = [];
+      const progress = () => {
+        state.review = lines.join("\n\n");
+        const el = document.getElementById("review-progress");
+        if (el) { el.style.display = ""; el.textContent = state.review; }
+      };
+      let stage1 = null;
+      try {
+        startGenTimer(button, "① 毒舌責編開退修單");
+        lines.push("① 毒舌責編審稿中…");
+        progress();
+        stage1 = await requestTickets(target, 1);
+        lines[0] = reviewRecordText(stage1);
+        progress();
+        const unresolved1 = (stage1.tickets || []).filter(ticket => !(stage1.resolved_ids || []).includes(ticket.id));
+        if (stage1.verdict === "pass" || !unresolved1.length) {
+          state.review = `${reviewRecordText(stage1)}\n\n✓ 初審通過，流程自動停下（不浪費後續算力）。`;
+          render();
+          toast("初審通過，可出貨；未進行後續改稿。");
+          return;
+        }
+
+        startGenTimer(button, "② 主筆局部重寫");
+        lines.push(`② 主筆局部重寫 ${unresolved1.length} 個退修點所在段落中…`);
+        progress();
+        const revise = await api("/api/review/revise", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chapter_id: target.id, content: target.body, ticket_ids: unresolved1.map(ticket => ticket.id), language: document.getElementById("review-language")?.value || state.language }),
+        });
+        applyRevisionFromResponse(target, revise);
+        const changed = revise.changes || [];
+        const skipped = revise.skipped || [];
+        lines.push(`✓ 局部重寫：修改 ${changed.length} 段（退修點 ${(revise.applied_ticket_ids || []).map(id => `#${id}`).join("、")}）${skipped.length ? `，略過 ${skipped.length} 項：${skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；")}` : ""}`);
+        changed.forEach(change => lines.push(`・第 ${change.paragraph_index + 1} 段\n${change.before}\n→ ${change.after}`));
+        progress();
+
+        const round = Math.min(3, Math.max(2, (stage1.round || 1) + 1));
+        const recheckTarget = { ...target, body: stripChapterHeading(revise.revision) };
+        startGenTimer(button, "③ 毒舌責編複核修訂稿");
+        lines.push(`③ 毒舌責編複核修訂稿（第 ${round} 輪）中…`);
+        progress();
+        const finalRecord = await requestTickets(recheckTarget, round);
+        const unresolved2 = (finalRecord.tickets || []).filter(ticket => !(finalRecord.resolved_ids || []).includes(ticket.id));
+        lines.push(reviewRecordText(finalRecord));
+        const verdictLine = finalRecord.verdict === "pass"
+          ? `✓ 複核通過（${finalRecord.score} 分）：修訂稿已放入寫作台草稿，原稿尚未覆寫；請到寫作台確認後按「儲存稿件」，不滿意也可按「還原生成前」。`
+          : `⚠ 複核仍有 ${unresolved2.length} 個退修點待處理（${finalRecord.score} 分）：修訂稿已放入寫作台草稿，原稿尚未覆寫；可回讀稿室再勾選局部重寫，或到寫作台手動修稿後儲存。`;
+        state.review = `${lines.join("\n\n")}\n\n${verdictLine}`;
+        render();
+        toast(finalRecord.verdict === "pass" ? "退修單 → 局部重寫 → 複核完成，複核通過！" : `流程完成（${finalRecord.score} 分）；複核仍有 ${unresolved2.length} 個退修點。`);
+      } catch (error) {
+        const kept = stage1 ? "\n\n（第一輪退修單已保存，原稿未受影響。）" : "";
+        state.review = `${lines.length ? `${lines.join("\n\n")}\n\n` : ""}⚠ 流程中斷：${error.message || "發生錯誤"}${kept}`;
+        render();
+        toast(error.message || "工作流程中斷；原稿保持不變。", true);
+      } finally {
+        endBusy(button);
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // 設定師：提取新設定提案（不直接改聖經）
+    // ---------------------------------------------------------------------
+    async function extractLore(button) {
+      const chapterId = state.selected;
+      const chapter = chapterById(chapterId);
+      if (!chapter) return toast("請先建立並選取一個章節。", true);
+      const body = chapterDraftBody(chapter);
+      if (!body.trim()) return toast("章節目前沒有內容，無法提取設定。", true);
+      if (!beginBusy(button, "設定師提取設定中")) return;
+      try {
+        const result = await api("/api/lore/extract", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chapter_id: chapterId, content: body, language: state.language }),
+        });
+        if (Array.isArray(result.lore_pending)) state.lorePending = result.lore_pending;
+        if (!result.suggestion) {
+          toast(result.message || "設定師沒有找到需要新增的設定。");
+          return;
+        }
+        if (!Array.isArray(result.lore_pending)) state.lorePending = [...state.lorePending, result.suggestion];
+        render();
+        toast(`設定師提出 ${result.suggestion.entries.length} 條新設定，請到「故事聖經」審核。`);
+      } finally {
+        endBusy(button);
+      }
+    }
+    async function applyLore(button, id) {
+      const boxes = [...document.querySelectorAll("[data-lore-entry]")].filter(box => box.dataset.loreEntry.startsWith(`${id}:`));
+      const indexes = boxes.filter(box => box.checked).map(box => Number(box.dataset.loreEntry.split(":").pop())).filter(index => Number.isFinite(index));
+      if (!indexes.length) return toast("請至少勾選一條要寫入故事聖經的設定。", true);
+      button.disabled = true;
+      try {
+        const result = await api("/api/lore/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, indexes }) });
+        state.bible = result.bible || state.bible;
+        state.lorePending = result.lore_pending || [];
+        render();
+        toast(`已把 ${result.applied} 條設定寫入故事聖經。`);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function dismissLore(button, id) {
+      if (!confirm("確定要忽略這筆設定提案嗎？之後仍可從章節重新提取。")) return;
+      button.disabled = true;
+      try {
+        const result = await api(`/api/lore/${encodeURIComponent(id)}/dismiss`, { method: "POST" });
+        state.lorePending = result.lore_pending || [];
+        render();
+        toast("已忽略這筆設定提案。");
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // KPI 與追蹤器：目標、伏筆、角色
+    // ---------------------------------------------------------------------
+    async function saveGoals(button) {
+      const daily = Number(document.getElementById("goal-daily")?.value);
+      const book = Number(document.getElementById("goal-book")?.value);
+      if (!Number.isFinite(daily) || !Number.isFinite(book) || daily <= 0 || book <= 0) return toast("請輸入有效的目標字數。", true);
+      button.disabled = true;
+      try {
+        const result = await api("/api/tracker/goals", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ daily_goal: Math.round(daily), book_goal: Math.round(book) }) });
+        state.tracker = { ...state.tracker, ...(result.tracker || {}), daily_goal: result.daily_goal, book_goal: result.book_goal };
+        render();
+        toast(`目標已更新：每日 ${fmtGoal(result.daily_goal)} 字、全書 ${fmtGoal(result.book_goal)} 字。`);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function saveForeshadow(button) {
+      const title = document.getElementById("fs-title")?.value.trim();
+      if (!title) return toast("請填寫伏筆標題。", true);
+      const plantedSelect = document.getElementById("fs-planted");
+      const plantedValue = plantedSelect?.value || "";
+      const plantedLabel = plantedSelect && plantedSelect.selectedIndex >= 0 ? plantedSelect.options[plantedSelect.selectedIndex]?.textContent || "" : "";
+      const plantedId = plantedValue === "__custom" ? "" : plantedValue;
+      const payload = {
+        title,
+        planted_chapter: plantedId ? plantedLabel : (plantedValue === "__custom" ? plantedLabel : ""),
+        planted_chapter_id: plantedId,
+        payoff_chapter: document.getElementById("fs-payoff")?.value.trim() || "",
+        status: document.getElementById("fs-status")?.value || "open",
+        note: document.getElementById("fs-note")?.value.trim() || "",
+      };
+      const editing = Boolean(state.foreshadowEditing);
+      if (editing) payload.id = state.foreshadowEditing;
+      button.disabled = true;
+      try {
+        const result = await api("/api/tracker/foreshadow", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        state.tracker = { ...state.tracker, foreshadowing: result.foreshadowing || [] };
+        state.foreshadowEditing = null;
+        render();
+        toast(editing ? "伏筆已更新。" : "伏筆已加入追蹤。");
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function payForeshadow(button, id) {
+      const item = (state.tracker.foreshadowing || []).find(entry => entry.id === id);
+      if (!item) return;
+      button.disabled = true;
+      try {
+        const result = await api("/api/tracker/foreshadow", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: item.id,
+            title: item.title,
+            planted_chapter: item.planted_chapter || "",
+            planted_chapter_id: item.planted_chapter_id || "",
+            note: item.note || "",
+            status: "paid",
+            payoff_chapter: item.payoff_chapter || `已回收（${twDateKey()}）`,
+          }),
+        });
+        state.tracker = { ...state.tracker, foreshadowing: result.foreshadowing || [] };
+        if (state.foreshadowEditing === id) state.foreshadowEditing = null;
+        render();
+        toast(`伏筆「${item.title}」已標記回收。`);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function deleteForeshadow(button, id) {
+      const item = (state.tracker.foreshadowing || []).find(entry => entry.id === id);
+      if (!confirm(`確定要刪除伏筆「${item?.title || ""}」嗎？`)) return;
+      button.disabled = true;
+      try {
+        const result = await api(`/api/tracker/foreshadow/${encodeURIComponent(id)}`, { method: "DELETE" });
+        state.tracker = { ...state.tracker, foreshadowing: result.foreshadowing || [] };
+        if (state.foreshadowEditing === id) state.foreshadowEditing = null;
+        render();
+        toast("伏筆已刪除。");
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function saveCharacter(button) {
+      const name = document.getElementById("char-name")?.value.trim();
+      if (!name) return toast("請填寫角色名。", true);
+      const affectionRaw = Number(document.getElementById("char-affection")?.value || 0);
+      const payload = {
+        name,
+        role: document.getElementById("char-role")?.value.trim() || "",
+        status: document.getElementById("char-status")?.value.trim() || "",
+        affection: Math.max(-100, Math.min(100, Math.round(Number.isFinite(affectionRaw) ? affectionRaw : 0))),
+        notes: document.getElementById("char-notes")?.value.trim() || "",
+      };
+      const editing = Boolean(state.characterEditing);
+      if (editing) payload.id = state.characterEditing;
+      button.disabled = true;
+      try {
+        const result = await api("/api/tracker/character", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        state.tracker = { ...state.tracker, characters: result.characters || [] };
+        state.characterEditing = null;
+        render();
+        toast(editing ? "角色紀錄已更新。" : "角色已加入追蹤。");
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function deleteCharacter(button, id) {
+      const item = (state.tracker.characters || []).find(entry => entry.id === id);
+      if (!confirm(`確定要刪除角色「${item?.name || ""}」的追蹤紀錄嗎？`)) return;
+      button.disabled = true;
+      try {
+        const result = await api(`/api/tracker/character/${encodeURIComponent(id)}`, { method: "DELETE" });
+        state.tracker = { ...state.tracker, characters: result.characters || [] };
+        if (state.characterEditing === id) state.characterEditing = null;
+        render();
+        toast("角色紀錄已刪除。");
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // 職務編制與 Skills 安裝
+    // ---------------------------------------------------------------------
+    async function saveTeamMember(button, id) {
+      const card = [...document.querySelectorAll("[data-team-card]")].find(el => el.dataset.teamCard === id);
+      if (!card) return;
+      const field = name => card.querySelector(`[data-team-field="${name}"]`);
+      const permissions = [...card.querySelectorAll("[data-team-perm]")].filter(box => box.checked).map(box => box.dataset.teamPerm);
+      const temperature = Number(field("temperature")?.value ?? 0.8);
+      const payload = {
+        focus: field("focus")?.value.trim() || "",
+        system_prompt: field("system_prompt")?.value.trim() || "",
+        checklist: (field("checklist")?.value || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean),
+        permissions,
+        temperature,
+      };
+      if (!payload.system_prompt) return toast("系統提示詞不可空白。", true);
+      if (!permissions.length) return toast("核心職務至少需要一項權限。", true);
+      if (!Number.isFinite(temperature)) return toast("Temperature 需為數字。", true);
+      button.disabled = true;
+      try {
+        const result = await api(`/api/team/${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        state.team = result.team || state.team;
+        state.members = (state.team || []).map(member => ({ id: member.id, name: member.name, role: `${member.department}・${member.title}`, group: member.group, core: member.core }));
+        render();
+        toast(`${result.member?.name || "成員"}的職務設定已儲存。`);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function installSkills(button) {
+      if (state.busy) return toast("本機模型正在忙碌中，請稍候。", true);
+      button.disabled = true;
+      try {
+        const result = await api("/api/skills/install", { method: "POST" });
+        await refresh();
+        toast(`掃描 ${result.scanned} 個 SKILL.md：新安裝 ${result.installed} 個、已存在 ${result.skipped} 個。`);
+      } catch (error) {
+        if (button.isConnected) button.disabled = false;
+        throw error;
+      }
+    }
+
+    async function deleteChapter(id) {
+      const chapter = state.chapters.find(ch => ch.id === id);
+      const name = chapter ? chapter.title : "這個章節";
+      if (!confirm(`確定要刪除「${name}」嗎？此動作無法復原。`)) return;
+      try {
+        await api(`/api/chapter/${encodeURIComponent(id)}`, { method: "DELETE" });
+        delete state.drafts[id];
+        delete state.undo[id];
+        if (state.selected === id) state.selected = null;
+        if (state.reviewChapterId === id) { state.reviewChapterId = null; state.review = ""; }
+        await refresh();
+        toast("章節已刪除。");
+      } catch (error) {
+        toast(error.message || "刪除失敗", true);
+      }
+    }
+
+    async function applyChapterOrder(ids) {
+      try {
+        const byId = new Map(state.chapters.map(ch => [ch.id, ch]));
+        state.chapters = ids.map(id => byId.get(id)).filter(Boolean);
+        state.sort = "order";
+        localStorage.setItem("chapter-sort", "order");
+        render();
+        await api("/api/chapter/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+        toast("章節順序已儲存。");
+      } catch (error) {
+        toast(error.message || "排序儲存失敗", true);
+        await refresh();
+      }
+    }
+
+    async function moveChapter(id, dir) {
+      const ids = state.chapters.map(ch => ch.id);
+      const from = ids.indexOf(id);
+      const to = from + dir;
+      if (from < 0 || to < 0 || to >= ids.length) return;
+      [ids[from], ids[to]] = [ids[to], ids[from]];
+      await applyChapterOrder(ids);
+    }
+
+    async function reorderChapter(fromId, toId) {
+      if (fromId === toId) return;
+      const ids = state.chapters.map(ch => ch.id);
+      const from = ids.indexOf(fromId);
+      const to = ids.indexOf(toId);
+      if (from < 0 || to < 0) return;
+      ids.splice(to, 0, ids.splice(from, 1)[0]);
+      await applyChapterOrder(ids);
+    }
+
+    async function updateChapterStatus(status, targetId = state.selected) {
+      if (!targetId) return;
+      try {
+        await api(`/api/chapter/${encodeURIComponent(targetId)}/status`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
+        });
+        const ch = state.chapters.find(c => c.id === targetId);
+        if (ch) ch.status = status;
+        toast(`狀態已更新為「${statusLabel(status)}」。`);
+        render();
+      } catch (error) {
+        toast(error.message || "狀態更新失敗", true);
+      }
+    }
+
+    async function saveBible(event) {
+      event.preventDefault();
+      const bible = document.getElementById("bible-text")?.value || "";
+      try {
+        await api("/api/bible", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bible }) });
+        state.bible = bible;
+        render();
+        toast("故事聖經已儲存，後續生成會自動引用。");
+      } catch (error) {
+        toast(error.message || "儲存失敗", true);
+      }
+    }
+
+    function createChapter() {
+      const modal = document.createElement("div");
+      modal.className = "modal-bg";
+      modal.innerHTML = `<form class="modal" id="new-chapter-form"><h2>開一本新章</h2><p>先替故事取個暫時的名字，標題之後隨時能改。</p><label class="field">章節標題<input class="text-input" name="title" required maxlength="120" placeholder="第一話・紙鳶飛起的那天"></label><div class="modal-actions"><button type="button" class="button secondary" data-close>取消</button><button class="button">建立章節</button></div></form>`;
+      document.body.append(modal);
+      modal.querySelector("[data-close]").onclick = () => modal.remove();
+      modal.onclick = event => { if (event.target === modal) modal.remove(); };
+      modal.querySelector("input").focus();
+      modal.querySelector("form").onsubmit = async event => {
+        event.preventDefault();
+        try {
+          const title = new FormData(event.currentTarget).get("title");
+          const chapter = await api("/api/chapter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) });
+          modal.remove();
+          state.selected = chapter.id;
+          state.reviewChapterId = chapter.id;
+          state.page = "write";
+          await refresh();
+          toast("新章節已建立，寫下第一句吧。");
+        } catch (error) {
+          toast(error.message, true);
+        }
+      };
+    }
+
+    async function saveChapter(button) {
+      if (!state.selected) return;
+      const title = document.getElementById("chapter-title").value.trim();
+      const content = document.getElementById("chapter-content").value;
+      button.disabled = true;
+      try {
+        await api(`/api/chapter/${encodeURIComponent(state.selected)}`, {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, content }),
+        });
+        delete state.drafts[state.selected];
+        await refresh();
+        toast("稿件已儲存至本機。");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function generateDraft(button) {
+      captureEditor();
+      const chapterId = state.selected;
+      const title = document.getElementById("chapter-title")?.value.trim();
+      const brief = document.getElementById("story-brief")?.value.trim();
+      const prevBody = document.getElementById("chapter-content")?.value || "";
+      if (!chapterId || !title) return toast("請先建立章節並填入標題。", true);
+      if (!brief) return toast("請先輸入故事構想或點上方快速指令。", true);
+      const mode = document.getElementById("gen-mode")?.value || state.genMode;
+      const context = buildGenerationContext(prevBody, true);
+      const skillId = document.getElementById("skill-select").value;
+      const roleMeta = roleForSkill(skillId);
+      state.briefs[chapterId] = brief;
+      if (state.busy) return toast("本機模型正在忙碌中，請稍候。", true);
+      state.busy = true;
+      button.disabled = true;
+      startGenTimer(button, "本機模型生成中");
+      try {
+        const result = await api("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title,
+            brief,
+            context,
+            skill: skillId,
+            role: roleMeta.role,
+            task: roleMeta.task,
+            chapter_id: chapterId,
+            stage: document.getElementById("stage-select").value,
+            length: Number(document.getElementById("length-select").value),
+            rating: document.getElementById("rating-select")?.value || "general",
+            language: document.getElementById("output-language")?.value || state.language,
+          }),
+        });
+        state.undo[chapterId] = { title, body: prevBody };
+        const nextBody = mode === "replace"
+          ? result.draft.trim()
+          : `${prevBody.trimEnd()}${prevBody.trim() ? "\n\n" : ""}${result.draft.trim()}`;
+        state.drafts[chapterId] = {
+          ...state.chapters.find(c => c.id === chapterId),
+          title,
+          content: `# ${title}\n\n${nextBody}`,
+          words: countWords(nextBody),
+        };
+        if (state.page === "write" && state.selected === chapterId) render();
+        toast("初稿已生成（若不滿意可點「還原生成前」）。");
+      } finally {
+        state.busy = false;
+        stopGenTimer();
+        if (button.isConnected) {
+          button.disabled = false;
+          button.textContent = "✧ 生成初稿";
+        }
+      }
+    }
+
+    function applyPreset(name) {
+      const presets = {
+        safe4k: { gpu_layers: 999, ctx_size: 4096, temperature: 0.78, repeat_penalty: 1.12, top_p: 0.90 },
+        bal8k: { gpu_layers: 999, ctx_size: 8192, temperature: 0.80, repeat_penalty: 1.10, top_p: 0.92 },
+        strict: { gpu_layers: 999, ctx_size: 4096, temperature: 0.55, repeat_penalty: 1.15, top_p: 0.85 },
+        creative: { gpu_layers: 999, ctx_size: 8192, temperature: 0.95, repeat_penalty: 1.08, top_p: 0.95 },
+      };
+      const p = presets[name];
+      if (!p) return;
+      document.getElementById("gpu-layers").value = p.gpu_layers;
+      document.getElementById("ctx-size").value = p.ctx_size;
+      document.getElementById("temp").value = p.temperature;
+      document.getElementById("repeat-penalty").value = p.repeat_penalty;
+      document.getElementById("top-p").value = p.top_p;
+      toast("已填入預設值，記得按「儲存推論設定」。");
+    }
+
+    async function quickSelectModel(path, button) {
+      button.disabled = true;
+      try {
+        const result = await api("/api/model/select", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }),
+        });
+        state.settings.model_path = result.path;
+        render();
+        toast("已切換本機模型。");
+      } catch (error) {
+        toast(error.message || "切換模型失敗", true);
+        button.disabled = false;
+      }
+    }
+
+    async function saveRuntimeSettings(button) {
+      const payload = {
+        llama_cli_path: document.getElementById("llama-cli-path")?.value.trim() || "",
+        gpu_layers: Number(document.getElementById("gpu-layers")?.value ?? 999),
+        ctx_size: Number(document.getElementById("ctx-size")?.value ?? 8192),
+        temperature: Number(document.getElementById("temp")?.value ?? 0.8),
+        repeat_penalty: Number(document.getElementById("repeat-penalty")?.value ?? 1.1),
+        top_p: Number(document.getElementById("top-p")?.value ?? 0.92),
+      };
+      button.disabled = true;
+      try {
+        const result = await api("/api/settings/runtime", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        });
+        state.settings = { ...state.settings, ...(result.settings || {}) };
+        toast("推論設定已儲存。");
+      } catch (error) {
+        toast(error.message || "儲存推論設定失敗", true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function loadModel(button) {
+      const path = document.getElementById("model-path").value.trim();
+      if (!path) return toast("請輸入本機 GGUF 模型路徑，或從上方清單選用。", true);
+      button.disabled = true;
+      try {
+        const result = await api("/api/model/select", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }),
+        });
+        state.settings.model_path = result.path;
+        render();
+        toast("GGUF 路徑已設定。");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function uploadModel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith(".gguf")) return toast("請選擇 .gguf 模型檔案。", true);
+      const data = new FormData();
+      data.append("file", file);
+      toast(`開始上傳 ${file.name}（${(file.size / 1024 / 1024).toFixed(0)} MB）…`);
+      try {
+        const result = await api("/api/model/upload", { method: "POST", body: data });
+        state.settings.model_path = result.path;
+        await refresh();
+        toast("模型已儲存並啟用。");
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    async function connectVault(button) {
+      const path = document.getElementById("vault-path").value.trim();
+      if (!path) return toast("請輸入 Obsidian Vault 資料夾路徑。", true);
+      button.disabled = true;
+      try {
+        const result = await api("/api/vault", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
+        state.settings.vault_path = result.path;
+        state.notes = [];
+        render();
+        toast("Obsidian Vault 已連接。");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function listNotes() {
+      const result = await api("/api/vault/notes");
+      state.notes = result.notes;
+      render();
+      if (!state.notes.length) toast("Vault 中尚未找到 Markdown 筆記。");
+    }
+
+    async function importNote(path) {
+      const chapter = await api("/api/vault/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
+      state.selected = chapter.id;
+      state.reviewChapterId = chapter.id;
+      state.page = "write";
+      await refresh();
+      toast("Obsidian 筆記已匯入章節。");
+    }
+
+    async function exportVault() {
+      const saved = selectedChapter();
+      const chapter = saved && state.drafts[saved.id] ? state.drafts[saved.id] : saved;
+      if (!chapter) return toast("請先建立並選取一個章節。", true);
+      await api("/api/vault/export", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+          title: document.getElementById("chapter-title").value,
+          content: document.getElementById("chapter-content").value,
+        }),
+      });
+      toast("Markdown 已匯出至 Obsidian Vault。");
+    }
+
+    async function saveSkill(event) {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      try {
+        await api("/api/skills", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: data.get("name"), content: data.get("content") }),
+        });
+        await refresh();
+        state.page = "skills";
+        render();
+        toast("Skill 已儲存在本機工作室。");
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    refresh().catch(error => {
+      document.getElementById("app").innerHTML = `<main class="page"><div class="card" style="margin:60px auto;padding:24px;max-width:500px"><div class="eyebrow">連線錯誤</div><h1>工作室還沒準備好</h1><p class="subtitle">${esc(error.message)}<br>請確認 Rust 伺服器正在執行，再重新整理頁面。</p></div></main>`;
+    });
+  </script>
+</body>
+</html>
