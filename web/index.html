@@ -216,6 +216,70 @@
     .check-item:last-child { border-bottom: 0; }
     .check-item input { margin-top: 3px; accent-color: var(--plum); }
 
+    /* 陪審團：人格員工各自用視角審稿 */
+    .jury-panel { padding: 16px 18px; margin-bottom: 15px; }
+    .jury-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 11px; }
+    .jury-title { font-family: "Noto Serif TC", Georgia, serif; font-size: 14.5px; font-weight: 700; }
+    .jury-sub { color: var(--muted); font-size: 11.5px; line-height: 1.6; margin-top: 2px; }
+    .jury-count { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: var(--plum-soft); color: var(--plum-dark); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .jury-status { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .jury-live { display: none; align-items: center; gap: 5px; color: var(--plum-dark); font-size: 10.5px; font-weight: 700; }
+    .jury-panel.working .jury-live { display: inline-flex; }
+    .jury-live::before { content: ""; width: 6px; height: 6px; background: var(--plum); animation: pixelBlink .9s steps(2, end) infinite; }
+    .jury-panel.working { border-color: #c9b4c5; box-shadow: 0 0 0 3px rgba(114, 75, 102, .07); }
+    .jury-panel.working .juror { opacity: .72; }
+    .jury-panel.working .juror.selected { opacity: 1; background: #fffdfb; }
+    .jury-panel.working .juror.selected .juror-face { animation: pixelWork 1s steps(2, end) infinite; }
+    .jury-panel.working .juror:nth-child(2) .juror-face { animation-delay: .12s; }
+    .jury-panel.working .juror:nth-child(3) .juror-face { animation-delay: .24s; }
+    .jury-panel.working .juror:nth-child(4) .juror-face { animation-delay: .36s; }
+    .jury-panel.working .juror:nth-child(5) .juror-face { animation-delay: .48s; }
+    .jury-panel.working .juror:nth-child(n+6) .juror-face { animation-delay: .6s; }
+    @keyframes pixelWork { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    @keyframes pixelBlink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+    .jury-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+    .juror { display: flex; align-items: flex-start; gap: 9px; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: #fbf9f4; cursor: pointer; transition: .15s ease; }
+    .juror:hover { border-color: #cbb8c5; }
+    .juror.selected { border-color: var(--plum); background: #fff; box-shadow: 0 3px 10px rgba(90, 55, 75, .09); }
+    .juror input { margin-top: 3px; accent-color: var(--plum); flex: none; }
+    .juror-face, .panel-face { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 7px; color: #fff; font-family: "Noto Serif TC", serif; font-size: 15px; font-weight: 700; image-rendering: pixelated; box-shadow: 3px 3px 0 rgba(45, 35, 40, .16), inset 0 -3px 0 rgba(0, 0, 0, .16); }
+    .juror-body { min-width: 0; display: grid; gap: 2px; }
+    .juror-name { font-size: 12px; font-weight: 700; line-height: 1.35; }
+    .juror-name small { margin-left: 4px; color: var(--muted); font-size: 10px; font-weight: 500; }
+    .juror-lens { justify-self: start; margin-top: 2px; padding: 1px 6px; border-radius: 5px; background: #efe8f0; color: var(--plum-dark); font-size: 9.5px; font-weight: 700; }
+    .juror-focus { color: var(--muted); font-size: 10px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .golden-banner { margin-top: 11px; padding: 9px 12px; border: 1px solid #ead8b1; border-radius: 9px; background: var(--gold-soft); color: #73541d; font-size: 11.5px; line-height: 1.65; }
+    .golden-banner b { color: #5d4013; }
+    .record-gate { margin-top: 10px; padding: 9px 12px; border-radius: 9px; font-size: 11.5px; line-height: 1.65; border: 1px solid #ead8b1; background: #fbf7ee; color: #73541d; }
+    .record-gate.ok { border-color: #c6ddcd; background: #f1f8f2; color: #3f6a52; }
+    .record-gate.fail { border-color: #ecc8c5; background: #fdf3f2; color: #8a4240; }
+    .panel-reports { display: grid; gap: 11px; margin-top: 12px; }
+    .panel-report { border: 1px solid var(--line); border-left: 4px solid #b9a6b3; border-radius: 11px; padding: 12px 13px; background: #fcfaf6; }
+    .panel-report.pass { border-left-color: #6f987c; background: #fbfdfb; }
+    .panel-report.revise { border-left-color: #b56a67; }
+    .panel-report.error { border-left-color: #c9a227; background: #fdfbf3; }
+    .panel-report-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .panel-person { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+    .panel-meta { min-width: 0; display: grid; gap: 2px; }
+    .panel-name { font-size: 12.5px; font-weight: 700; }
+    .panel-name small { margin-left: 5px; color: var(--muted); font-size: 10.5px; font-weight: 500; }
+    .panel-lens { justify-self: start; padding: 1px 6px; border-radius: 5px; background: #efe8f0; color: var(--plum-dark); font-size: 9.5px; font-weight: 700; }
+    .panel-score-wrap { display: grid; gap: 4px; justify-items: end; min-width: 112px; }
+    .panel-score-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .panel-score { font-family: "Noto Serif TC", serif; font-size: 19px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+    .panel-score small { font-family: inherit; font-size: 10px; font-weight: 500; color: var(--muted); }
+    .drop-row { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 9.5px; white-space: nowrap; }
+    .drop-bar { width: 48px; height: 5px; border-radius: 99px; background: #ece6df; overflow: hidden; }
+    .drop-fill { height: 100%; border-radius: 99px; background: #7f9d8b; }
+    .drop-fill.warn { background: #d0a14a; }
+    .drop-fill.bad { background: #c26a64; }
+    .panel-summary { margin: 9px 0 0; font-size: 12px; line-height: 1.7; color: var(--ink-soft); }
+    .panel-highlight { margin: 8px 0 0; padding: 7px 10px; border-left: 3px solid #86a88f; border-radius: 7px; background: #f2f7f1; color: #3d5c48; font-size: 11.5px; line-height: 1.65; }
+    .panel-tickets { margin-top: 4px; }
+    .panel-report .ticket { margin-top: 8px; }
+    .panel-error { margin-top: 8px; color: #8a6a20; font-size: 11.5px; line-height: 1.65; }
+    .panel-empty-note { margin-top: 8px; color: var(--muted); font-size: 11px; }
+
     /* Kanban */
     .kanban { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; align-items: start; }
     .kanban-col { border: 1px solid var(--line); border-radius: var(--radius); background: #f8f5ef; padding: 12px; min-height: 180px; }
@@ -267,6 +331,58 @@
     .notes-list { display: grid; gap: 6px; max-height: 260px; overflow: auto; margin-top: 12px; }
     .note-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid #ede8df; border-radius: 8px; font-size: 11.5px; }
     .note-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* AI 生成引擎：CPU＋GPU＋記憶體協同推論面板 */
+    .engine-panel { position: relative; margin-bottom: 16px; padding: 20px; overflow: hidden; border: 1px solid #3c3347; border-radius: 14px; background: radial-gradient(circle at 94% -12%, rgba(199, 155, 182, 0.3), transparent 44%), linear-gradient(135deg, #241f2b, #2f2637 55%, #222a2c); color: #f4eef2; box-shadow: 0 14px 34px rgba(31, 24, 36, 0.2); }
+    .engine-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .engine-title { display: flex; align-items: center; gap: 11px; }
+    .engine-mark { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; border-radius: 12px; background: linear-gradient(135deg, #c79bb6, #8fb3a2); color: #221c27; font-size: 16px; font-weight: 700; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25); }
+    .engine-title h2 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 17px; color: #fbf6fa; letter-spacing: 0.02em; }
+    .engine-title p { margin: 3px 0 0; color: #c3b6c6; font-size: 11px; }
+    .engine-mode { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid rgba(143, 211, 168, 0.35); border-radius: 99px; background: rgba(143, 211, 168, 0.12); color: #d8f0e0; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .engine-mode::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #8fd3a8; box-shadow: 0 0 0 3px rgba(143, 211, 168, 0.16); }
+    .engine-mode.mix { border-color: rgba(230, 194, 122, 0.4); background: rgba(230, 194, 122, 0.12); color: #f4e0bd; }
+    .engine-mode.mix::before { background: #e6c27a; box-shadow: 0 0 0 3px rgba(230, 194, 122, 0.16); }
+    .engine-mode.off { border-color: rgba(225, 138, 130, 0.42); background: rgba(225, 138, 130, 0.12); color: #f4ccc8; }
+    .engine-mode.off::before { background: #e18a82; box-shadow: 0 0 0 3px rgba(225, 138, 130, 0.16); }
+    .engine-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+    .engine-meter { min-width: 0; padding: 12px 13px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 11px; background: rgba(255, 255, 255, 0.045); }
+    .engine-meter-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #b9abc0; font-size: 10px; letter-spacing: 0.08em; }
+    .engine-meter-label b { color: #f1e6ef; font-size: 10.5px; font-weight: 600; letter-spacing: 0; }
+    .engine-meter-value { margin-top: 7px; font-family: "Noto Serif TC", serif; font-size: 19px; font-weight: 700; line-height: 1.15; color: #fbf6fa; font-variant-numeric: tabular-nums; }
+    .engine-meter-value small { font-family: inherit; font-size: 11px; font-weight: 400; color: #b9abc0; }
+    .engine-bar { height: 6px; margin-top: 9px; overflow: hidden; border-radius: 99px; background: rgba(255, 255, 255, 0.1); }
+    .engine-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8fbfa3, #c79bb6); }
+    .engine-bar.hot > i { background: linear-gradient(90deg, #e6c27a, #e08f7a); }
+    .engine-meter-sub { margin-top: 7px; overflow: hidden; color: #b9abc0; font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+    .engine-fit { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+    .engine-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; background: rgba(255, 255, 255, 0.05); color: #efe4ee; font-size: 11px; }
+    .engine-chip em { font-style: normal; color: #a99cae; }
+    .engine-chip b { color: #ffffff; font-weight: 650; }
+    .engine-reason { margin-top: 12px; color: #d9ccdc; font-size: 11.5px; line-height: 1.7; }
+    .engine-reason b { color: #ffffff; }
+    .engine-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .engine-actions .button { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08); color: #f7eff6; }
+    .engine-actions .button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.26); }
+    .engine-actions .button.primary { border-color: transparent; background: linear-gradient(135deg, #e3c3d6, #b9d3c3); color: #241d2a; font-weight: 700; }
+    .engine-actions .button.primary:hover:not(:disabled) { background: linear-gradient(135deg, #ecd0e0, #c6decf); border-color: transparent; }
+    .engine-actions .button:disabled { opacity: 0.5; cursor: default; }
+    .engine-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 15px; padding-top: 13px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+    .engine-stat { min-width: 0; }
+    .engine-stat span { display: block; color: #a99cae; font-size: 10px; letter-spacing: 0.05em; }
+    .engine-stat strong { display: block; margin-top: 4px; color: #fbf6fa; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .engine-stat strong small { color: #b9abc0; font-size: 10px; font-weight: 400; }
+    .engine-stat > small { display: block; margin-top: 2px; color: #b9abc0; font-size: 10px; }
+    .engine-tips { margin: 12px 0 0; padding: 0 0 0 17px; color: #e6d6c3; font-size: 11px; line-height: 1.75; }
+    .engine-tips li::marker { color: #e6c27a; }
+    .engine-empty { padding: 16px 0; color: #c3b6c6; font-size: 12px; }
+    .engine-adv { margin-top: 10px; padding-top: 12px; border-top: 1px dashed rgba(255, 255, 255, 0.14); }
+    .engine-adv-note { color: #b9abc0; font-size: 10.5px; line-height: 1.65; }
+    .runtime-advanced-title { grid-column: 1 / -1; margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--line); color: var(--plum); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; }
+    @media (max-width: 900px) {
+      .engine-meters { grid-template-columns: 1fr; }
+      .engine-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
 
     .skills-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 16px; align-items: start; }
     .skill-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f0ede7; }
@@ -412,6 +528,7 @@
       .gen-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .review-layout { grid-template-columns: 1fr; }
       .option-grid { grid-template-columns: 1fr; }
+      .jury-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     @media (max-width: 980px) {
       .app { grid-template-columns: 208px minmax(0, 1fr); }
@@ -432,6 +549,7 @@
       .main { padding: 0 14px 28px; }
       .topbar { height: 52px; }
       .dashboard-grid, .writer-layout, .integration-grid, .skills-layout, .review-grid { grid-template-columns: 1fr; }
+      .jury-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .chapter-list { position: static; max-height: 260px; order: 2; }
       .editor-card { order: 1; }
       .gen-grid { grid-template-columns: 1fr 1fr; }
@@ -442,7 +560,7 @@
       .recent-row .badge { display: none; }
     }
     @media (max-width: 480px) {
-      .roster-grid, .gen-grid { grid-template-columns: 1fr; }
+      .roster-grid, .gen-grid, .jury-grid { grid-template-columns: 1fr; }
       .page-heading { align-items: flex-start; }
     }
 
@@ -501,6 +619,7 @@
       review: "",
       reviewChapterId: null,
       reviewChecks: {},
+      panelSelection: {},
       lastRevision: null,
       notes: [],
       bible: "",
@@ -511,6 +630,7 @@
       dragId: null,
       models: [],
       modelDir: "",
+      engine: null,
       generating: false,
       genSeconds: 0,
       genTimer: null,
@@ -650,13 +770,69 @@
       const allowed = !member || (member.permissions || []).includes(meta.task);
       return `<span>本次由</span><b>${esc(name)}</b><span>負責「${esc(TASK_LABELS[meta.task] || meta.task)}」</span>${allowed ? "" : `<span style="color:var(--danger)">目前職務未被授予這項權限，生成會被後端拒絕；請到「工作室編制」調整。</span>`}`;
     }
+    const PANEL_LABELS = {
+      harsh_editor: "結構節奏",
+      reader_sawako: "情緒共鳴",
+      reader_yuna: "對白聲線",
+      reader_naoko: "設定考據",
+      reader_rie: "章首章尾鉤子",
+    };
+    const PANEL_COLORS = {
+      harsh_editor: "#7a3d4d",
+      reader_sawako: "#b06a7c",
+      reader_yuna: "#7a5a8c",
+      reader_naoko: "#3f6b78",
+      reader_rie: "#a06a3f",
+    };
+    const PANEL_FALLBACK_COLORS = ["#8c5a45", "#4f6d5a", "#4c5f7a", "#3f6b78", "#7a5a8c", "#8a4f5a"];
+    const panelLensLabel = member => PANEL_LABELS[member?.id] || "讀者體驗";
+    function reviewPanelMembers() {
+      const team = state.team || [];
+      const editor = team.find(member => member.id === "harsh_editor");
+      const readers = team.filter(member => member.id !== "harsh_editor" && (
+        String(member.id || "").startsWith("reader_")
+        || String(member.group || "").includes("閱讀") || String(member.group || "").includes("阅读")
+        || String(member.department || "").includes("閱讀") || String(member.department || "").includes("阅读")
+        || String(member.title || "").includes("讀者")
+      ));
+      return editor ? [editor, ...readers] : readers;
+    }
+    function panelColor(member) {
+      if (PANEL_COLORS[member?.id]) return PANEL_COLORS[member.id];
+      const list = reviewPanelMembers();
+      const idx = Math.max(0, list.findIndex(item => item.id === member?.id));
+      return PANEL_FALLBACK_COLORS[idx % PANEL_FALLBACK_COLORS.length];
+    }
+    function panelSelectedIds(chapterId) {
+      const all = reviewPanelMembers().map(member => member.id);
+      const saved = state.panelSelection[chapterId];
+      if (!Array.isArray(saved)) return all;
+      return all.filter(id => saved.includes(id));
+    }
+    function goldenChapterIds() {
+      return [...state.chapters]
+        .sort((a, b) => ((a.order ?? 999999) - (b.order ?? 999999)) || String(a.id).localeCompare(String(b.id)))
+        .slice(0, 3)
+        .map(ch => ch.id);
+    }
     function reviewRecordText(record) {
       if (!record) return "";
-      const lines = [`【毒舌責編退修單】${record.chapter_title || ""}（第 ${record.round || 1} 輪・${record.verdict === "pass" ? "通過" : "退修"}・${record.score} 分）`];
+      const panel = Array.isArray(record.panel) ? record.panel : [];
+      const source = record.mode === "panel" ? `評審團 ${panel.length} 組` : "毒舌責編";
+      const lines = [`【${source}檢討紀錄】${record.chapter_title || ""}（第 ${record.round || 1} 輪・${record.golden_three ? "黃金三章・" : ""}${record.verdict === "pass" ? "通過" : "退修"}・綜合 ${record.score} 分）`];
+      if (record.gate_note) lines.push(`門檻：${record.gate_note}`);
       if (record.summary) lines.push(`總評：${record.summary}`);
+      panel.forEach(report => {
+        if (!report.ok) {
+          lines.push(`― ${report.reviewer_name || "成員"}（${report.lens || ""}）：未完成${report.error ? `（${report.error}）` : ""}`);
+          return;
+        }
+        lines.push(`― ${report.reviewer_name}（${report.reviewer_title || "評審"}・${report.lens}）：${report.verdict === "pass" ? "通過" : "退修"} ${report.score} 分・棄追風險 ${report.drop_risk ?? "—"}%${report.highlight ? `\n亮點：${report.highlight}` : ""}${report.summary ? `\n評語：${report.summary}` : ""}`);
+      });
       (record.tickets || []).forEach(ticket => {
         const mark = (record.resolved_ids || []).includes(ticket.id) ? "［已局部重寫］" : "";
-        lines.push(`#${ticket.id} ${mark}[${ticket.kind}/${ticket.severity}] ${ticket.location || ""}\n引用：「${ticket.quote || ""}」\n問題：${ticket.issue}\n修改指令：${ticket.instruction}`);
+        const owner = ticket.reviewer_name ? `（${ticket.reviewer_name}）` : "";
+        lines.push(`#${ticket.id} ${mark}[${ticket.kind}/${ticket.severity}]${owner} ${ticket.location || ""}\n引用：「${ticket.quote || ""}」\n問題：${ticket.issue}\n修改指令：${ticket.instruction}`);
       });
       if (!(record.tickets || []).length) lines.push("（沒有退修項目）");
       return lines.join("\n\n");
@@ -704,7 +880,8 @@
     }
 
     async function refresh() {
-      const [workspace, skills, models] = await Promise.all([api("/api/workspace"), api("/api/skills"), api("/api/models")]);
+      const [workspace, skills, models, engine] = await Promise.all([api("/api/workspace"), api("/api/skills"), api("/api/models"), api("/api/engine").catch(() => null)]);
+      state.engine = engine;
       state.chapters = workspace.chapters || [];
       state.members = workspace.members || [];
       state.team = workspace.team || [];
@@ -830,7 +1007,7 @@
       if (!state.settings.model_path) alerts.push("尚未設定 GGUF 模型，無法執行本機生成");
       if (!bibleReady) alerts.push("故事聖經尚未建立，建議先寫角色與規則防止 8GB 模型前後漂移");
       if (state.lorePending.length) alerts.push(`設定師有 ${state.lorePending.length} 筆故事聖經更新提案等待審核`);
-      if (reviews > 0) alerts.push(`目前有 ${reviews} 章在「待檢討」等待毒舌責編開退修單`);
+      if (reviews > 0) alerts.push(`目前有 ${reviews} 章在「待檢討」等待陪審團審稿`);
       const alertPage = !state.settings.model_path ? "integrations" : !bibleReady || state.lorePending.length ? "bible" : "review";
 
       const chief = teamMember("chief_editor");
@@ -840,7 +1017,7 @@
       const steps = [
         ["企劃與聖經", `總編 ${chief?.name || "霧島蒼"} · 設定師 ${keeper?.name || "劉川莉央"}`, bibleReady ? "聖經已備" : "待補聖經", bibleReady],
         ["分段初稿", `主筆 ${writer?.name || "總撰寫"}`, `${drafts} 章草稿中`, drafts > 0],
-        ["退修單與局部重寫", `毒舌責編 ${editor?.name || "月縞澪"} → 主筆`, `${state.reviewSummary.total || 0} 次初審 · 退修率 ${state.reviewSummary.rejection_rate || 0}%`, (state.reviewSummary.total || 0) > 0],
+        ["陪審團與局部重寫", `5 組人格評審（${editor?.name || "月縞澪"}＋閱讀檢討組）→ 主筆`, `${state.reviewSummary.total || 0} 次初審 · 退修率 ${state.reviewSummary.rejection_rate || 0}%`, (state.reviewSummary.total || 0) > 0],
         ["設定回寫與定稿", `設定師 ${keeper?.name || "劉川莉央"} → 老闆拍板`, `${finals} 章已定稿`, finals > 0],
       ];
 
@@ -1127,15 +1304,28 @@
       const tickets = record?.tickets || [];
       const resolved = record?.resolved_ids || [];
       const unresolved = tickets.filter(ticket => !resolved.includes(ticket.id));
+      const highCount = unresolved.filter(ticket => ticket.severity === "high").length;
       const summary = state.reviewSummary || {};
       const revision = state.lastRevision && saved && state.lastRevision.chapterId === saved.id ? state.lastRevision : null;
       const hasBody = Boolean(chapter && chapterDraftBody(chapter).trim());
-      const stages = [
-        ["1", "毒舌責編・退修單", "至少 3 個具體缺點：段落位置＋原文引用＋可執行修改指令；不准只給籠統讚美。", `<button class="button small" data-action="review-tickets" ${hasBody ? "" : "disabled"}>◉ 產生退修單</button>`],
-        ["2", "主筆・局部重寫", "只重寫被勾選的退修點所在段落，其餘原文一字不動；修訂稿進寫作台草稿，不覆寫原檔。", `<button class="button sage small" data-action="review-revise" ${hasBody && unresolved.length ? "" : "disabled"}>✎ 局部重寫勾選項目</button>`],
-        ["3", "毒舌責編・複核", "確認上一輪退修點是否真的解決；未解決者保留並標「未解決：」，新問題另列。", `<button class="button secondary small" data-action="review-recheck" ${hasBody ? "" : "disabled"}>✓ 複核修訂稿</button>`],
-      ];
-      const ticketHtml = tickets.map(ticket => {
+      const jurors = reviewPanelMembers();
+      const selectedIds = saved ? panelSelectedIds(saved.id) : jurors.map(member => member.id);
+      const isGolden = saved ? goldenChapterIds().includes(saved.id) : false;
+      const panelReports = Array.isArray(record?.panel) ? record.panel : [];
+      const jurorHtml = jurors.map(member => {
+        const checked = selectedIds.includes(member.id);
+        const color = panelColor(member);
+        return `<label class="juror ${checked ? "selected" : ""}">
+          <input type="checkbox" data-panel-id="${esc(member.id)}" ${checked ? "checked" : ""} aria-label="選取陪審員 ${esc(member.name)}">
+          <span class="juror-face" style="background:${color}">${esc(String(member.name || "?").slice(0, 1))}</span>
+          <span class="juror-body">
+            <span class="juror-name">${esc(member.name)}<small>${esc(member.title || "評審")}</small></span>
+            <span class="juror-lens">${esc(panelLensLabel(member))}</span>
+            <span class="juror-focus">${esc(member.focus || member.personality || "")}</span>
+          </span>
+        </label>`;
+      }).join("");
+      const renderTicket = ticket => {
         const done = resolved.includes(ticket.id);
         return `<div class="ticket ${done ? "resolved" : ""}">
           <div class="ticket-head">
@@ -1143,6 +1333,7 @@
             <span class="ticket-no">#${ticket.id}</span>
             <span class="badge plum">${esc(ticket.kind || "其他")}</span>
             <span class="badge ${esc(ticket.severity || "medium")}">${severityLabel(ticket.severity)}</span>
+            ${ticket.reviewer_name ? `<span class="hint">${esc(ticket.reviewer_name)}</span>` : ""}
             ${done ? `<span class="badge final">已局部重寫</span>` : ""}
             <span class="ticket-loc">${esc(ticket.location || "未標位置")}</span>
           </div>
@@ -1150,19 +1341,65 @@
           <div class="ticket-line"><b>問題：</b>${esc(ticket.issue || "—")}</div>
           <div class="ticket-line"><b>修改指令：</b>${esc(ticket.instruction || "—")}</div>
         </div>`;
-      }).join("");
+      };
+      const panelHtml = panelReports.length
+        ? `<div class="panel-reports">${panelReports.map(report => {
+            const color = panelColor({ id: report.reviewer_id });
+            const initial = esc(String(report.reviewer_name || "?").slice(0, 1));
+            if (!report.ok) {
+              return `<article class="panel-report error">
+                <div class="panel-report-head">
+                  <div class="panel-person">
+                    <span class="panel-face" style="background:${color}">${initial}</span>
+                    <div class="panel-meta"><div class="panel-name">${esc(report.reviewer_name || "成員")}<small>${esc(report.reviewer_title || "")}</small></div><span class="panel-lens">${esc(report.lens || "讀者體驗")}</span></div>
+                  </div>
+                </div>
+                <div class="panel-error">這一組沒有完成審稿：${esc(report.error || report.summary || "格式無法解析")}（不計入門檻，其餘組別照常計分）</div>
+              </article>`;
+            }
+            const own = tickets.filter(ticket => ticket.reviewer_id === report.reviewer_id || (!ticket.reviewer_id && report.reviewer_id === "harsh_editor"));
+            const drop = Math.min(100, Math.max(0, Number(report.drop_risk || 0)));
+            const dropClass = drop >= 55 ? "bad" : drop >= 30 ? "warn" : "";
+            return `<article class="panel-report ${report.verdict === "pass" ? "pass" : "revise"}">
+              <div class="panel-report-head">
+                <div class="panel-person">
+                  <span class="panel-face" style="background:${color}">${initial}</span>
+                  <div class="panel-meta">
+                    <div class="panel-name">${esc(report.reviewer_name)}<small>${esc(report.reviewer_title || "")}</small></div>
+                    <span class="panel-lens">${esc(report.lens || "讀者體驗")}</span>
+                  </div>
+                </div>
+                <div class="panel-score-wrap">
+                  <div class="panel-score-line">
+                    <span class="badge ${report.verdict === "pass" ? "final" : "warn"}">${report.verdict === "pass" ? "通過" : "退修"}</span>
+                    <span class="panel-score">${report.score}<small> /100</small></span>
+                  </div>
+                  <div class="drop-row"><span>棄追風險 ${drop}%</span><span class="drop-bar"><span class="drop-fill ${dropClass}" style="width:${drop}%"></span></span></div>
+                </div>
+              </div>
+              ${report.summary ? `<p class="panel-summary">${esc(report.summary)}</p>` : ""}
+              ${report.highlight ? `<div class="panel-highlight"><b>亮點：</b>${esc(report.highlight)}</div>` : ""}
+              ${own.length ? `<div class="panel-tickets">${own.map(renderTicket).join("")}</div>` : `<div class="panel-empty-note">這一組沒有提出退修點${report.verdict === "pass" ? "（通過）" : ""}。</div>`}
+            </article>`;
+          }).join("")}</div>`
+        : "";
+      const legacyTicketsHtml = tickets.length
+        ? tickets.map(renderTicket).join("")
+        : `<div class="empty" style="padding:16px 8px">這輪沒有退修項目${record?.verdict === "pass" ? "，稿件可以出貨了。" : "。"}</div>`;
       const recordHtml = record
         ? `<div class="record-head">
             <span class="badge ${record.verdict === "pass" ? "final" : "warn"}">${record.verdict === "pass" ? "可出貨・通過" : "退修・需修改"}</span>
+            ${record.mode === "panel" ? `<span class="badge review">陪審團 ${panelReports.length} 組</span>` : ""}
+            ${record.golden_three ? `<span class="badge warn">黃金三章・定生死</span>` : ""}
             <span class="hint">第 ${record.round || 1} 輪・${stamp(record.created)}</span>
             <span class="record-score" style="margin-left:auto">${record.score}<small style="font-family:inherit;font-size:11px;font-weight:500;color:var(--muted)"> / 100</small></span>
           </div>
           ${record.summary ? `<p class="record-summary">${esc(record.summary)}</p>` : ""}
-          ${tickets.length
-            ? `<div class="row-between" style="margin-top:10px"><span class="hint">勾選要交給主筆局部重寫的退修點（已重寫的自動鎖定）</span><span class="toolbar-actions"><button class="button ghost xs" data-ticket-toggle="all" ${unresolved.length ? "" : "disabled"}>全選</button><button class="button ghost xs" data-ticket-toggle="none" ${unresolved.length ? "" : "disabled"}>全不選</button></span></div>${ticketHtml}`
-            : `<div class="empty" style="padding:16px 8px">這輪沒有退修項目${record.verdict === "pass" ? "，稿件可以出貨了。" : "。"}</div>`}
+          ${record.gate_note ? `<div class="record-gate ${record.verdict === "pass" ? "ok" : "fail"}"><b>${record.verdict === "pass" ? "✓ 門檻達標" : "✕ 尚未過關"}</b>｜${esc(record.gate_note)}</div>` : ""}
+          ${tickets.length ? `<div class="row-between" style="margin-top:10px"><span class="hint">勾選要交給主筆局部重寫的退修點（跨組合併處理；已重寫的自動鎖定）</span><span class="toolbar-actions"><button class="button ghost xs" data-ticket-toggle="all" ${unresolved.length ? "" : "disabled"}>全選</button><button class="button ghost xs" data-ticket-toggle="none" ${unresolved.length ? "" : "disabled"}>全不選</button></span></div>` : ""}
+          ${panelReports.length ? panelHtml : legacyTicketsHtml}
           ${record.raw ? `<details style="margin-top:12px"><summary class="hint" style="cursor:pointer">查看模型原始輸出</summary><div class="review-output" style="min-height:0;padding:12px 0 0;font-size:12px">${esc(record.raw)}</div></details>` : ""}`
-        : `<div class="empty">這章還沒有退修單。<br>先按「產生退修單」，毒舌責編會列出至少 3 個具體缺點（段落位置、原文引用、修改指令）。</div>`;
+        : `<div class="empty">這章還沒有評審團紀錄。<br>先按「召開評審團」，${jurors.length} 組成員會各自用自己的視角與人格審稿：先說一個亮點，再列出真正在意的問題（不硬湊缺點）。</div>`;
       const revisionHtml = revision
         ? `<div class="diff-box">
             <div class="row-between"><strong style="font-size:12.5px">本次局部重寫（${revision.changes.length} 段）</strong><span class="hint">修訂稿已放入寫作台草稿，原稿尚未覆寫；確認後再到寫作台儲存</span></div>
@@ -1170,12 +1407,17 @@
             ${revision.skipped.length ? `<div class="hint" style="margin-top:6px">略過 ${revision.skipped.length} 項：${esc(revision.skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；"))}</div>` : ""}
           </div>`
         : "";
+      const stages = [
+        ["1", "陪審團・獨立審稿", `毒舌責編＋${Math.max(0, jurors.length - 1)} 位個性讀者各用自己的視角、聲線與溫度審稿；先說亮點，再列真實問題，最多 3 條、不硬湊。`, `<button class="button small" data-action="review-panel" ${hasBody && selectedIds.length >= 2 ? "" : "disabled"}>◉ 召開評審團</button>`],
+        ["2", "主筆・局部重寫", "只重寫被勾選的退修點所在段落，其餘原文一字不動；修訂稿進寫作台草稿，不覆寫原檔。", `<button class="button sage small" data-action="review-revise" ${hasBody && unresolved.length ? "" : "disabled"}>✎ 局部重寫勾選項目</button>`],
+        ["3", "陪審團・複核", "原班人馬只確認自己上一輪的退修點是否真的解決；已解決不再重列，未解決標「未解決：」。", `<button class="button secondary small" data-action="review-recheck" ${hasBody && selectedIds.length >= 2 ? "" : "disabled"}>✓ 複核修訂稿</button>`],
+      ];
       const stageCards = stages.map(stage => `<article class="card review-card"><div class="review-icon">${stage[0]}</div><h3>${stage[1]}</h3><p>${stage[2]}</p>${stage[3]}</article>`).join("");
 
       return heading(
         "讀稿室 · Editorial",
         "好故事，值得被認真讀兩遍。",
-        "毒舌責編開結構化退修單 → 主筆只重寫被退修的段落 → 毒舌責編複核。修訂稿只會放入寫作台草稿，確認儲存前絕不覆寫原稿。"
+        "4–5 組人格陪審團各自獨立審稿 → 主筆只重寫被退修的段落 → 原班人馬複核。前三章採「黃金三章・定生死」嚴格門檻；寧可慢工出細活，不為了量產放水。"
       ) +
       `<div class="card review-top">
         <div class="review-selector">
@@ -1185,27 +1427,41 @@
           </select>
           <select id="review-language" class="select-input" style="width:auto;min-width:128px" aria-label="檢討輸出語言">${languageOptions(state.language)}</select>
           ${chapter ? statusBadge(chapter.status) : ""}
+          ${saved ? (isGolden ? `<span class="badge warn">黃金三章・定生死</span>` : `<span class="badge review">一般章節</span>`) : ""}
         </div>
         <div class="toolbar-actions">
           ${chapter ? `<button class="button secondary small" data-set-status="review" data-target-id="${esc(chapter.id)}">標記待檢討</button><button class="button sage small" data-set-status="final" data-target-id="${esc(chapter.id)}">標記定稿 ✓</button><button class="button secondary small" data-open="${esc(chapter.id)}">前往寫作台 →</button>` : ""}
         </div>
       </div>
+      <div class="card jury-panel">
+        <div class="jury-head">
+          <div>
+            <div class="jury-title">陪審團席（人格員工各自發聲）</div>
+            <div class="jury-sub">每位成員都是獨立個體：用自己的關注焦點、說話風格與溫度審稿，不跨組、不硬湊。建議選 <b>4–5 組</b>；選取後按下方按鈕開庭。</div>
+          </div>
+          <span class="jury-status"><span class="jury-live">像素員工審稿中…</span><span class="jury-count">目前 <span id="panel-count">${selectedIds.length}</span> 組 / 共 ${jurors.length} 位</span></span>
+        </div>
+        <div class="jury-grid">${jurorHtml || `<div class="hint">目前沒有可用的評審成員，請到「工作室編制」聘用讀者。</div>`}</div>
+        ${isGolden
+          ? `<div class="golden-banner"><b>黃金三章・定生死：</b>本章是前三章之一。過關門檻：全體評審都通過、無嚴重退修點、綜合分 ≥80；未過關不得標記定稿。寧可慢，不要為了量產放水。</div>`
+          : `<div class="hint" style="margin-top:9px">一般章節門檻：至少 60% 組別通過、無嚴重退修點、綜合分 ≥75。前三章會自動升級為「黃金三章・定生死」嚴格門檻。</div>`}
+      </div>
       <div class="grid review-grid">${stageCards}</div>
       <div class="card section-gap" style="padding:14px 18px">
         <div class="row-between">
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-            <button class="button" data-action="review-revise-review" ${hasBody ? "" : "disabled"}>✧ 退修單 → 局部重寫 → 複核</button>
-            <span class="hint">三階段自動串接；初審通過時自動停下，不浪費算力。中途逾時也會保留已產出的退修單。</span>
+            <button class="button" data-action="review-revise-review" ${hasBody && selectedIds.length >= 2 ? "" : "disabled"}>✧ 陪審團 → 局部重寫 → 陪審團複核</button>
+            <span class="hint">三階段自動串接；初審過關就停下，不浪費算力。陪審團逐組依序審稿，5 組約需 2–4 分鐘。</span>
           </div>
-          ${record ? `<button class="button secondary xs" data-action="copy-review">複製退修單</button>` : ""}
+          ${record ? `<button class="button secondary xs" data-action="copy-review">複製檢討紀錄</button>` : ""}
         </div>
         ${state.review ? `<div class="progress-note" id="review-progress">${esc(state.review)}</div>` : `<div class="progress-note" id="review-progress" style="display:none"></div>`}
       </div>
       <div class="review-layout">
         <article class="card">
           <div class="card-head" style="border-bottom:1px solid #f0ede7">
-            <div><div class="card-title">退修單與局部修訂</div><div class="card-sub">${chapter ? `目前對象：${esc(chapter.title)}${state.drafts[chapter.id] ? "（含未儲存草稿）" : ""}` : "請先建立並選取章節"}</div></div>
-            <div class="toolbar-actions">${record ? `<span class="badge ${record.verdict === "pass" ? "final" : "review"}">${record.tickets.length} 個退修點</span>` : ""}</div>
+            <div><div class="card-title">陪審團報告與局部修訂</div><div class="card-sub">${chapter ? `目前對象：${esc(chapter.title)}${state.drafts[chapter.id] ? "（含未儲存草稿）" : ""}` : "請先建立並選取章節"}</div></div>
+            <div class="toolbar-actions">${record ? `<span class="badge ${record.verdict === "pass" ? "final" : "review"}">${tickets.length} 個退修點${highCount ? `・${highCount} 嚴重` : ""}</span>` : ""}</div>
           </div>
           <div class="card-body" style="padding-top:14px" id="review-record">${recordHtml}${revisionHtml}</div>
         </article>
@@ -1397,7 +1653,7 @@
               ["定章綱與走向", `總編 ${teamMember("chief_editor")?.name || "霧島蒼"}`, "到「三級大綱」填卷綱與章綱；卡關就推演 3 個走向，由老闆拍板。"],
               ["分段生成初稿", `主筆 ${teamMember("lead_writer")?.name || "總撰寫"}`, "每次 600–1,200 字分段續寫，分 2–3 次拼出完整一章；章綱自動注入。"],
               ["人工修第一遍", "老闆＋主筆", "補感官、角色個性與刪重複句。這一步最決定商業品質。"],
-              ["退修單 → 局部重寫 → 複核", `毒舌責編 ${teamMember("harsh_editor")?.name || "月縞澪"} → 主筆`, "在讀稿室勾選退修點局部重寫；修訂稿進草稿，確認後再儲存覆寫。"],
+              ["陪審團 → 局部重寫 → 複核", `5 組人格評審（${teamMember("harsh_editor")?.name || "月縞澪"}＋閱讀檢討組）→ 主筆`, "在讀稿室選 4–5 組陪審員各自用視角與人格審稿；勾選退修點局部重寫；前三章採「黃金三章・定生死」門檻。"],
               ["設定提取與回寫", `設定師 ${teamMember("lore_keeper")?.name || "劉川莉央"}`, "從章節提取新設定，到故事聖經審核提案，勾選後才寫入。"],
               ["定稿入庫與備份", "老闆拍板", "卡片移至「定稿」，下載合稿或匯出至 Obsidian 備份。"],
             ].map((s, i) => `<div class="pipeline-step"><span class="step-number ${i < 2 ? "current" : ""}">${i + 1}</span><div><div class="step-name">${s[0]}</div><div class="step-owner">${s[1]} · ${s[2]}</div></div><span class="step-status">${i < 2 ? "先做" : "流程"}</span></div>`).join("")}
@@ -1423,12 +1679,12 @@
               ["成人合規（R18 必檢）", "所有出場角色明確年滿 18 歲；親密互動全程雙方合意、可隨時停止；禁止未成年、脅迫、剝削與現實人物指涉。"],
               ["分級與定位一致", "寫作台「內容分級」須與作品定位一致（本作：R18 成人向）；封面、簡介與內文不可誤導分級。"],
               ["聖經與設定一致", "力量規則、代價、角色口吻不得與故事聖經衝突；新設定先由設定師提取，經老闆審核才回寫聖經。"],
-              ["退修單零未解", "毒舌責編退修單的 high / medium 項目全部局部重寫並經複核；未解項目不得標記定稿。"],
+              ["陪審團零未解（黃金三章更嚴）", "陪審團退修單的 high / medium 項目全部局部重寫並經原班人馬複核；前三章另須全體評審通過、無嚴重退修點、綜合分 ≥80，未過關不得標記定稿。"],
               ["章節規格達標", "正文 1,500–2,500 字、開頭承接、中段有目標→阻礙→轉折→代價、結尾有章尾鉤子。"],
               ["版本與備份", "定稿前下載全書合稿並匯出 Obsidian；檔名固定「第NN話_章名」，舊稿不覆蓋、只新增版本。"],
             ].map((gate, i) => `<div class="gate-item"><span class="step-number">${i + 1}</span><div><div class="gate-title">${gate[0]}</div><div class="gate-desc">${gate[1]}</div></div></div>`).join("")}
           </div>
-          <div class="integration-note" style="margin-top:12px"><b>每日節奏（約 60–90 分鐘）：</b>① 定章綱與走向 10 分 → ② 分段生成 2–3 段（600–1,200 字）→ ③ 人工修第一遍 15 分 → ④ 退修單 → 局部重寫 → 複核 → ⑤ 設定提取回寫 → ⑥ 定稿、合稿備份。每完成一章即更新看板與角色好感度。</div>
+          <div class="integration-note" style="margin-top:12px"><b>每日節奏（約 60–90 分鐘）：</b>① 定章綱與走向 10 分 → ② 分段生成 2–3 段（600–1,200 字）→ ③ 人工修第一遍 15 分 → ④ 陪審團審稿 → 局部重寫 → 複核 → ⑤ 設定提取回寫 → ⑥ 定稿、合稿備份。不求一次量產，品質優先；每完成一章即更新看板與角色好感度。</div>
         </div>
       </article>`;
     }
@@ -1619,6 +1875,100 @@
       `<div class="integration-note"><b>職務權限矩陣：</b>總編（企劃部）只能建章綱、推演走向、審核鉤子，不寫正文；主筆（創作部）只寫場景與局部修訂，不審稿；設定師（資料部）只從章節提取設定提案；毒舌責編（品管部）只開退修單、複核與校對，不改稿。非核心成員預設沒有自動化權限，可由老闆逐項授權。<br><br>工作室協作約定：工作分工服務於故事品質。涉及戀愛或親密情節時，角色須明確成年並且彼此合意。</div>`;
     }
 
+    function enginePanel() {
+      const engine = state.engine;
+      if (!engine) {
+        return `<section class="engine-panel" id="engine-panel"><div class="engine-empty">正在偵測 CPU／GPU／記憶體與本機引擎…</div></section>`;
+      }
+      const hw = engine.hardware || {};
+      const est = engine.estimate || {};
+      const rec = est.recommended || {};
+      const model = engine.model || {};
+      const llama = engine.llama || {};
+      const stats = engine.stats || null;
+      const tips = engine.tips || [];
+      const mode = est.mode || "—";
+      const modeClass = mode.includes("全 GPU") ? "" : mode.includes("混合") ? " mix" : " off";
+      const pct = (used, total) => total > 0 ? Math.min(100, Math.max(0, Math.round((used / total) * 100))) : 0;
+      const vramTotal = Number(hw.vram_total_mb || 0);
+      const vramFree = Number(hw.vram_free_mb || 0);
+      const vramUsed = Math.max(0, vramTotal - vramFree);
+      const vramPct = pct(vramUsed, vramTotal);
+      const ramTotal = Number(hw.ram_total_mb || 0);
+      const ramFree = Number(hw.ram_available_mb || 0);
+      const ramUsed = Math.max(0, ramTotal - ramFree);
+      const ramPct = pct(ramUsed, ramTotal);
+      const threads = Number(hw.cpu_threads || 0);
+      const cores = Number(hw.cpu_physical_cores || 0);
+      const recThreads = Number(rec.threads || 0);
+      const threadPct = pct(recThreads, threads || 1);
+      const showRec = !!rec.ctx_size;
+      const gpuStatus = vramTotal === 0 ? "無 VRAM 資訊" : (est.fits_full_gpu ? "可完整載入" : "混合卸載");
+
+      return `<section class="engine-panel" id="engine-panel">
+        <div class="engine-head">
+          <div class="engine-title">
+            <div class="engine-mark">AI</div>
+            <div>
+              <h2>AI 生成引擎</h2>
+              <p>CPU ＋ GPU ＋ 記憶體 協同推論 · 本機 llama.cpp 引擎</p>
+            </div>
+          </div>
+          <div class="engine-mode${modeClass}">${esc(mode)}</div>
+        </div>
+        <div class="engine-meters">
+          <div class="engine-meter">
+            <div class="engine-meter-label"><span>GPU · VRAM</span><b>${esc(gpuStatus)}</b></div>
+            <div class="engine-meter-value">${vramTotal ? `${vramFree} <small>/ ${vramTotal} MB 可用</small>` : "<small>未偵測到 NVIDIA VRAM</small>"}</div>
+            <div class="engine-bar${vramPct >= 85 ? " hot" : ""}"><i style="width:${vramTotal ? vramPct : 0}%"></i></div>
+            <div class="engine-meter-sub" title="${esc(hw.gpu_name || "無 GPU 資訊")}">${esc(hw.gpu_name || "無 GPU 資訊")}</div>
+          </div>
+          <div class="engine-meter">
+            <div class="engine-meter-label"><span>系統記憶體 · RAM</span><b>${ramTotal ? `使用 ${ramPct}%` : "未知"}</b></div>
+            <div class="engine-meter-value">${ramTotal ? `${ramFree} <small>/ ${ramTotal} MB 可用</small>` : "<small>無法讀取記憶體資訊</small>"}</div>
+            <div class="engine-bar${ramPct >= 85 ? " hot" : ""}"><i style="width:${ramTotal ? ramPct : 0}%"></i></div>
+            <div class="engine-meter-sub">${model.size_mb ? `模型權重 ${model.size_mb} MB${est.fits_full_gpu ? " · 全數在 GPU" : " · 混合模式會佔用系統記憶體"}` : "尚未載入模型"}</div>
+          </div>
+          <div class="engine-meter">
+            <div class="engine-meter-label"><span>CPU · 執行緒</span><b>${cores ? `${cores} 核心` : "自動"}</b></div>
+            <div class="engine-meter-value">${recThreads ? `${recThreads} <small>執行緒分配 / 共 ${threads} 條</small>` : `${threads} <small>條執行緒</small>`}</div>
+            <div class="engine-bar"><i style="width:${threadPct}%"></i></div>
+            <div class="engine-meter-sub" title="${esc(hw.cpu_name || "未知處理器")}">${esc(hw.cpu_name || "未知處理器")}</div>
+          </div>
+        </div>
+        <div class="engine-fit">
+          <span class="engine-chip"><em>模型</em><b>${esc(model.name || "未選擇")}</b></span>
+          ${model.size_mb ? `<span class="engine-chip"><em>權重</em><b>${model.size_mb} MB${model.quant ? ` · ${esc(model.quant)}` : ""}</b></span>` : ""}
+          ${model.architecture ? `<span class="engine-chip"><em>結構</em><b>${esc(model.architecture)}${model.layers ? ` · ${model.layers} 層` : ""}${model.head_count && model.head_count_kv ? ` · GQA ${model.head_count_kv}/${model.head_count}` : ""}</b></span>` : ""}
+          ${model.size_mb ? `<span class="engine-chip"><em>KV cache 8K</em><b>f16 ${est.kv_f16_8k_mb || 0} MB / q8_0 ${est.kv_q8_8k_mb || 0} MB</b></span>` : ""}
+          ${est.total_at_recommended_mb ? `<span class="engine-chip"><em>建議總需求</em><b>${est.total_at_recommended_mb} MB</b></span>` : ""}
+          <span class="engine-chip"><em>llama.cpp</em><b>${esc(llama.found ? (llama.version || "已安裝") : "找不到執行檔")}</b></span>
+        </div>
+        ${showRec ? `<div class="engine-reason"><b>${esc(mode)}</b> · 建議 ctx ${rec.ctx_size}、${rec.gpu_layers >= 900 ? "全部層" : `${rec.gpu_layers} 層`} 卸載到 GPU、KV cache ${esc(rec.cache_type_k || "f16")}、${rec.threads} 執行緒、Flash Attention ${esc(rec.flash_attn || "auto")}</div>
+        <div class="engine-fit" style="margin-top:10px">
+          <span class="engine-chip"><em>-ngl</em><b>${rec.gpu_layers}</b></span>
+          <span class="engine-chip"><em>ctx</em><b>${rec.ctx_size}</b></span>
+          <span class="engine-chip"><em>-t / -tb</em><b>${rec.threads} / ${rec.threads_batch}</b></span>
+          <span class="engine-chip"><em>-b / -ub</em><b>${rec.batch_size} / ${rec.ubatch_size}</b></span>
+          <span class="engine-chip"><em>-fa</em><b>${esc(rec.flash_attn || "auto")}</b></span>
+          <span class="engine-chip"><em>-ctk / -ctv</em><b>${esc(rec.cache_type_k || "f16")}</b></span>
+        </div>` : ""}
+        <div class="engine-actions">
+          <button class="button primary small" data-action="optimize-engine" ${state.busy ? "disabled" : ""}>套用最佳化設定</button>
+          <button class="button small" data-action="benchmark-engine" ${state.busy || state.generating ? "disabled" : ""}>引擎基準測試</button>
+          <button class="button small" data-action="refresh-engine" ${state.busy ? "disabled" : ""}>重新偵測硬體</button>
+        </div>
+        ${stats ? `<div class="engine-stats">
+          <div class="engine-stat"><span>生成速度 · ${esc(stats.label || "推論")}</span><strong>${Number(stats.eval_tokens_per_sec || 0).toFixed(1)} <small>tok/s</small></strong></div>
+          <div class="engine-stat"><span>提示詞處理</span><strong>${Number(stats.prompt_tokens_per_sec || 0).toFixed(1)} <small>tok/s</small></strong><small>${Number(stats.prompt_tokens || 0) ? `${Number(stats.prompt_tokens)} tokens` : "llama.cpp 計時"}</small></div>
+          <div class="engine-stat"><span>推論模式</span><strong style="font-size:12.5px">${esc(stats.mode || "—")}</strong></div>
+          <div class="engine-stat"><span>總耗時</span><strong>${(Number(stats.duration_ms || 0) / 1000).toFixed(1)} <small>秒</small></strong>${Number(stats.eval_tokens || 0) ? `<small>${Number(stats.eval_tokens)} tokens</small>` : ""}</div>
+        </div>
+        <div class="engine-meter-sub" style="margin-top:8px">最近一次推論：${stats.at ? esc(new Date(stats.at * 1000).toLocaleString("zh-TW")) : "—"}</div>` : `<div class="engine-reason" style="color:#b9abc0">尚無推論紀錄；生成一章或執行「引擎基準測試」後，這裡會顯示實測速度。</div>`}
+        ${tips.length ? `<ul class="engine-tips">${tips.map(tip => `<li>${esc(tip)}</li>`).join("")}</ul>` : ""}
+      </section>`;
+    }
+
     function integrationsPage() {
       const model = state.settings.model_path || "";
       const vault = state.settings.vault_path || "";
@@ -1629,19 +1979,28 @@
       const rp = state.settings.repeat_penalty ?? 1.1;
       const topP = state.settings.top_p ?? 0.92;
       const vaultLooksLikeApp = /\\Programs\\Obsidian/i.test(vault) || /\/Programs\/Obsidian/i.test(vault);
+      const threads = state.settings.threads ?? "";
+      const threadsBatch = state.settings.threads_batch ?? "";
+      const batchSize = state.settings.batch_size ?? "";
+      const ubatchSize = state.settings.ubatch_size ?? "";
+      const flashAttn = state.settings.flash_attn || "auto";
+      const cacheK = state.settings.cache_type_k || "auto";
+      const cacheV = state.settings.cache_type_v || "auto";
+      const engineSelect = (id, value, options) => `<select id="${id}" class="select-input">${options.map(([val, label]) => `<option value="${val}" ${String(value) === String(val) ? "selected" : ""}>${label}</option>`).join("")}</select>`;
 
       return heading(
         "Local AI · 模型與硬體",
         "模型留在本機，資料留在本機。",
-        "針對 8GB VRAM 最佳化：一鍵切換本機 GGUF 模型與推論預設，快速找到穩定又好寫的參數組合。"
+        "AI 生成引擎會偵測 CPU、GPU 與系統記憶體，估算模型與 KV cache 用量，統籌最佳化本機 GGUF 推論參數。"
       ) +
+      enginePanel() +
       `<div class="grid integration-grid">
         <section class="card integration-card">
           <div class="integration-heading"><div class="integration-mark">◈</div><div><h2>GGUF 本機模型</h2><p>自動掃描 models/ 資料夾，點擊即可切換</p></div></div>
           <div class="model-drop">
             <div>
               <strong>${model ? esc(model.split(/[\\/]/).pop()) : "尚未選擇本機模型"}</strong>
-              <span>${model ? "目前啟用中 · 推論時交由 llama-cli 載入" : "建議優先選用 4B Q4_K_M / Q6_K（小於 4.2GB）"}</span>
+              <span>${model ? "目前啟用中 · 引擎已偵測 GPU／VRAM／KV cache 需求" : "引擎會依 GPU VRAM 自動估算可完整載入的模型與 ctx"}</span>
             </div>
           </div>
           ${state.models.length ? `
@@ -1649,10 +2008,15 @@
               ${state.models.map(m => {
                 const isActive = model && (model === m.path || model.endsWith(m.name));
                 const tooBig = m.size > 4.6 * 1024 * 1024 * 1024;
+                const engineFits = isActive && state.engine?.model?.exists && state.engine?.model?.size_mb
+                  ? !!state.engine.estimate?.fits_full_gpu : null;
+                const sizeBadge = isActive && engineFits !== null
+                  ? `<span class="badge ${engineFits ? "final" : "review"}">${engineFits ? "引擎判定：可全 GPU" : "引擎判定：混合卸載"}</span>`
+                  : `<span class="badge ${tooBig ? "review" : "final"}">${tooBig ? "偏大・建議混合卸載" : "適合 8GB"}</span>`;
                 return `<div class="model-row ${isActive ? "active" : ""}">
                   <div class="model-row-info">
                     <div class="model-row-name" title="${esc(m.name)}">${esc(m.name)}</div>
-                    <div class="model-row-meta"><span>${formatSize(m.size)}</span><span class="badge ${tooBig ? "review" : "final"}">${tooBig ? "偏大・建議 ctx 4K" : "適合 8GB"}</span></div>
+                    <div class="model-row-meta"><span>${formatSize(m.size)}</span>${sizeBadge}</div>
                   </div>
                   <button class="button ${isActive ? "secondary" : ""} xs" data-select-model="${esc(m.path)}" ${isActive ? "disabled" : ""}>${isActive ? "使用中" : "選用"}</button>
                 </div>`;
@@ -1679,6 +2043,14 @@
             <label class="field">Repeat Penalty<input id="repeat-penalty" class="text-input" type="number" step="0.05" min="0.8" max="2.0" value="${esc(String(rp))}"></label>
             <label class="field">Top-p<input id="top-p" class="text-input" type="number" step="0.01" min="0.1" max="1.0" value="${esc(String(topP))}"></label>
           <label class="field">參考前文章節數（防止崩盤）<input id="context-previous-chapters" class="text-input" type="number" min="1" max="20" value="${esc(String(state.settings.context_previous_chapters ?? 3))}"></label>
+            <div class="runtime-advanced-title">AI 生成引擎進階參數（留白＝自動；可用上方「套用最佳化設定」一鍵填入）</div>
+            <label class="field">CPU 執行緒 -t（0＝自動）<input id="engine-threads" class="text-input" type="number" min="0" max="64" placeholder="自動" value="${esc(String(threads))}"></label>
+            <label class="field">Batch 執行緒 -tb（0＝自動）<input id="engine-threads-batch" class="text-input" type="number" min="0" max="64" placeholder="自動" value="${esc(String(threadsBatch))}"></label>
+            <label class="field">Batch size -b<input id="engine-batch-size" class="text-input" type="number" min="32" max="8192" placeholder="自動" value="${esc(String(batchSize))}"></label>
+            <label class="field">Ubatch size -ub<input id="engine-ubatch-size" class="text-input" type="number" min="32" max="2048" placeholder="自動" value="${esc(String(ubatchSize))}"></label>
+            <label class="field">Flash Attention -fa${engineSelect("engine-flash-attn", flashAttn, [["auto", "auto（引擎決定）"], ["on", "on（開啟）"], ["off", "off（關閉）"]])}</label>
+            <label class="field">KV cache K -ctk${engineSelect("engine-cache-type-k", cacheK, [["auto", "auto（f16）"], ["f16", "f16"], ["q8_0", "q8_0（省一半 VRAM）"], ["q4_0", "q4_0（最省）"]])}</label>
+            <label class="field">KV cache V -ctv${engineSelect("engine-cache-type-v", cacheV, [["auto", "auto（f16）"], ["f16", "f16"], ["q8_0", "q8_0（省一半 VRAM）"], ["q4_0", "q4_0（最省）"]])}</label>
           </div>
           <div style="display:flex;gap:8px;margin-top:12px"><button class="button small" data-action="save-runtime">儲存推論設定</button></div>
         </section>
@@ -1812,6 +2184,17 @@
       document.querySelectorAll("[data-ticket-toggle]").forEach(el => el.addEventListener("click", () => {
         const check = el.dataset.ticketToggle === "all";
         document.querySelectorAll("#review-record [data-ticket-id]").forEach(box => { if (!box.disabled) box.checked = check; });
+      }));
+      document.querySelectorAll("[data-panel-id]").forEach(el => el.addEventListener("change", () => {
+        if (state.busy) { el.checked = !el.checked; return; }
+        const cid = state.reviewChapterId || state.selected;
+        if (!cid) return;
+        const ids = [...document.querySelectorAll("[data-panel-id]")].filter(box => box.checked).map(box => box.dataset.panelId);
+        state.panelSelection[cid] = ids;
+        document.querySelectorAll("[data-panel-id]").forEach(box => box.closest(".juror")?.classList.toggle("selected", box.checked));
+        const countEl = document.getElementById("panel-count");
+        if (countEl) countEl.textContent = String(ids.length);
+        document.querySelectorAll('[data-action="review-panel"], [data-action="review-recheck"]').forEach(btn => { btn.disabled = ids.length < 2; });
       }));
       document.querySelectorAll("[data-goal-preset]").forEach(el => el.addEventListener("click", () => {
         const input = document.getElementById("goal-daily");
@@ -2156,8 +2539,8 @@
         if (action === "apply-lore") return await applyLore(button, id);
         if (action === "dismiss-lore") return await dismissLore(button, id);
 
-        // 讀稿室：退修單 → 局部重寫 → 複核
-        if (action === "review-tickets") return await reviewTickets(button);
+        // 讀稿室：陪審團審稿 → 局部重寫 → 陪審團複核
+        if (action === "review-panel" || action === "review-tickets") return await reviewPanel(button);
         if (action === "review-revise") return await reviewRevise(button);
         if (action === "review-recheck") return await reviewRecheck(button);
         if (action === "review-revise-review") return await reviewReviseReview(button);
@@ -2212,6 +2595,9 @@
 
         if (action === "load-model") return await loadModel(button);
         if (action === "save-runtime") return await saveRuntimeSettings(button);
+        if (action === "refresh-engine") return await refreshEngine(button);
+        if (action === "optimize-engine") return await optimizeEngine(button);
+        if (action === "benchmark-engine") return await benchmarkEngine(button);
         if (action === "connect-vault") return await connectVault(button);
         if (action === "list-notes") return await listNotes();
         if (action === "export-vault") return await exportVault();
@@ -2441,7 +2827,7 @@
     }
 
     // ---------------------------------------------------------------------
-    // 讀稿室：毒舌責編退修單 → 主筆局部重寫 → 毒舌責編複核
+    // 讀稿室：4–5 組人格陪審團 → 主筆局部重寫 → 陪審團複核
     // ---------------------------------------------------------------------
     function reviewTarget() {
       const targetId = state.reviewChapterId || state.selected;
@@ -2449,11 +2835,36 @@
       if (!saved) return null;
       return { saved, id: saved.id, title: saved.title, body: chapterDraftBody(saved) };
     }
-    async function requestTickets(target, round) {
-      const result = await api("/api/review/tickets", {
+    function panelNames(ids) {
+      return reviewPanelMembers()
+        .filter(member => ids.includes(member.id))
+        .map(member => `${member.name}（${panelLensLabel(member)}）`)
+        .join("、");
+    }
+    function panelToast(record, prefix) {
+      const panel = Array.isArray(record.panel) ? record.panel : [];
+      const okCount = panel.filter(report => report.ok).length;
+      const high = (record.tickets || []).filter(ticket => ticket.severity === "high").length;
+      if (record.verdict === "pass") {
+        return `${prefix}通過（綜合 ${record.score} 分）${record.golden_three ? "・黃金三章過關" : ""}，可以進入定稿。`;
+      }
+      return `${prefix}完成（綜合 ${record.score} 分）：${okCount} 組完成審稿、${record.tickets.length} 個退修點${high ? `（${high} 嚴重）` : ""}。`;
+    }
+    function setReviewProgress(text) {
+      state.review = text;
+      const el = document.getElementById("review-progress");
+      if (el) {
+        el.style.display = "";
+        el.textContent = text;
+      }
+      const jury = document.querySelector(".jury-panel");
+      if (jury) jury.classList.toggle("working", Boolean(text));
+    }
+    async function requestPanel(target, round, reviewerIds) {
+      const result = await api("/api/review/panel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chapter_id: target.id, content: target.body, round, language: document.getElementById("review-language")?.value || state.language }),
+        body: JSON.stringify({ chapter_id: target.id, content: target.body, round, language: document.getElementById("review-language")?.value || state.language, reviewer_ids: reviewerIds }),
       });
       state.reviewsLatest = { ...(state.reviewsLatest || {}), [target.id]: result.record };
       if (result.review_summary) state.reviewSummary = result.review_summary;
@@ -2483,16 +2894,32 @@
       };
       if (result.record) state.reviewsLatest = { ...(state.reviewsLatest || {}), [target.id]: result.record };
     }
-    async function reviewTickets(button) {
+    function reviewPanelIdsOrToast(target) {
+      const ids = panelSelectedIds(target.id);
+      if (ids.length < 2) {
+        toast("陪審團至少需要 2 組（建議 4–5 組）；請在陪審團席勾選成員。", true);
+        return null;
+      }
+      return ids;
+    }
+    async function reviewPanel(button) {
       const target = reviewTarget();
       if (!target) return toast("請先建立並選取一個章節。", true);
       if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
-      if (!beginBusy(button, "毒舌責編審稿中")) return;
+      const ids = reviewPanelIdsOrToast(target);
+      if (!ids) return;
+      const golden = goldenChapterIds().includes(target.id);
+      if (!beginBusy(button, `陪審團 ${ids.length} 組審稿中`)) return;
+      setReviewProgress(`【陪審團 ${ids.length} 組${golden ? "・黃金三章" : ""}初審中】${panelNames(ids)}\n各組用自己的視角、說話風格與溫度依序獨立審稿，約需 2–4 分鐘，請稍候…`);
       try {
-        const record = await requestTickets(target, 1);
+        const record = await requestPanel(target, 1, ids);
         state.review = reviewRecordText(record);
         render();
-        toast(record.verdict === "pass" ? `初審通過（${record.score} 分），可以出貨。` : `退修單已產出（${record.score} 分，${record.tickets.length} 個退修點）。`);
+        toast(panelToast(record, golden ? "黃金三章陪審" : "陪審團初審"));
+      } catch (error) {
+        state.review = `⚠ 陪審團審稿中斷：${error.message || "發生錯誤"}（原稿與先前紀錄未受影響，可稍後重試。）`;
+        render();
+        toast(error.message || "陪審團審稿中斷；原稿保持不變。", true);
       } finally {
         endBusy(button);
       }
@@ -2502,7 +2929,7 @@
       if (!target) return toast("請先建立並選取一個章節。", true);
       if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
       const record = latestReview(target.id);
-      if (!record) return toast("這章還沒有退修單，請先按「產生退修單」。", true);
+      if (!record) return toast("這章還沒有評審團紀錄，請先按「召開評審團」。", true);
       const resolved = record.resolved_ids || [];
       const ticketIds = [...document.querySelectorAll("#review-record [data-ticket-id]")]
         .filter(box => !box.disabled && box.checked)
@@ -2532,15 +2959,22 @@
       const target = reviewTarget();
       if (!target) return toast("請先建立並選取一個章節。", true);
       if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
+      const ids = reviewPanelIdsOrToast(target);
+      if (!ids) return;
       const previous = latestReview(target.id);
       const round = Math.min(3, Math.max(2, (previous?.round || 1) + 1));
-      if (!beginBusy(button, "毒舌責編複核中")) return;
+      if (!beginBusy(button, `陪審團複核中（${ids.length} 組）`)) return;
+      setReviewProgress(`【陪審團複核・第 ${round} 輪】${panelNames(ids)}\n原班人馬只確認上一輪自己的退修點是否真的解決，已解決不再重列，約需 2–4 分鐘…`);
       try {
-        const record = await requestTickets(target, round);
+        const record = await requestPanel(target, round, ids);
         state.review = reviewRecordText(record);
         render();
         const unresolved = (record.tickets || []).filter(ticket => !(record.resolved_ids || []).includes(ticket.id));
-        toast(record.verdict === "pass" ? `複核通過（${record.score} 分），可以出貨。` : `複核完成（${record.score} 分）：還有 ${unresolved.length} 個退修點待處理。`);
+        toast(record.verdict === "pass" ? panelToast(record, "陪審團複核") : `複核完成（綜合 ${record.score} 分）：還有 ${unresolved.length} 個退修點待處理。`);
+      } catch (error) {
+        state.review = `⚠ 陪審團複核中斷：${error.message || "發生錯誤"}（原稿與先前紀錄未受影響，可稍後重試。）`;
+        render();
+        toast(error.message || "陪審團複核中斷；原稿保持不變。", true);
       } finally {
         endBusy(button);
       }
@@ -2549,26 +2983,24 @@
       const target = reviewTarget();
       if (!target) return toast("請先建立並選取一個章節。", true);
       if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
-      if (!beginBusy(button, "退修單流程")) return toast("本機模型正在忙碌中，請稍候。", true);
+      const ids = reviewPanelIdsOrToast(target);
+      if (!ids) return;
+      if (!beginBusy(button, "陪審團流程")) return toast("本機模型正在忙碌中，請稍候。", true);
       const lines = [];
-      const progress = () => {
-        state.review = lines.join("\n\n");
-        const el = document.getElementById("review-progress");
-        if (el) { el.style.display = ""; el.textContent = state.review; }
-      };
+      const progress = () => setReviewProgress(lines.join("\n\n"));
       let stage1 = null;
       try {
-        startGenTimer(button, "① 毒舌責編開退修單");
-        lines.push("① 毒舌責編審稿中…");
+        startGenTimer(button, `① 陪審團 ${ids.length} 組初審`);
+        lines.push(`① 陪審團 ${ids.length} 組獨立審稿中…\n${panelNames(ids)}\n各組用自己的視角與人格依序審稿，約需 2–4 分鐘。`);
         progress();
-        stage1 = await requestTickets(target, 1);
+        stage1 = await requestPanel(target, 1, ids);
         lines[0] = reviewRecordText(stage1);
         progress();
         const unresolved1 = (stage1.tickets || []).filter(ticket => !(stage1.resolved_ids || []).includes(ticket.id));
         if (stage1.verdict === "pass" || !unresolved1.length) {
-          state.review = `${reviewRecordText(stage1)}\n\n✓ 初審通過，流程自動停下（不浪費後續算力）。`;
+          state.review = `${reviewRecordText(stage1)}\n\n✓ 初審過關，流程自動停下（不浪費後續算力）。`;
           render();
-          toast("初審通過，可出貨；未進行後續改稿。");
+          toast(stage1.golden_three ? "黃金三章陪審通過，可出貨；未進行後續改稿。" : "陪審團初審通過，可出貨；未進行後續改稿。");
           return;
         }
 
@@ -2589,20 +3021,20 @@
 
         const round = Math.min(3, Math.max(2, (stage1.round || 1) + 1));
         const recheckTarget = { ...target, body: stripChapterHeading(revise.revision) };
-        startGenTimer(button, "③ 毒舌責編複核修訂稿");
-        lines.push(`③ 毒舌責編複核修訂稿（第 ${round} 輪）中…`);
+        startGenTimer(button, `③ 陪審團 ${ids.length} 組複核`);
+        lines.push(`③ 陪審團複核修訂稿（第 ${round} 輪）中…\n原班人馬只確認自己的退修點是否已解決，約需 2–4 分鐘。`);
         progress();
-        const finalRecord = await requestTickets(recheckTarget, round);
+        const finalRecord = await requestPanel(recheckTarget, round, ids);
         const unresolved2 = (finalRecord.tickets || []).filter(ticket => !(finalRecord.resolved_ids || []).includes(ticket.id));
         lines.push(reviewRecordText(finalRecord));
         const verdictLine = finalRecord.verdict === "pass"
-          ? `✓ 複核通過（${finalRecord.score} 分）：修訂稿已放入寫作台草稿，原稿尚未覆寫；請到寫作台確認後按「儲存稿件」，不滿意也可按「還原生成前」。`
-          : `⚠ 複核仍有 ${unresolved2.length} 個退修點待處理（${finalRecord.score} 分）：修訂稿已放入寫作台草稿，原稿尚未覆寫；可回讀稿室再勾選局部重寫，或到寫作台手動修稿後儲存。`;
+          ? `✓ 複核通過（綜合 ${finalRecord.score} 分${finalRecord.golden_three ? "・黃金三章過關" : ""}）：修訂稿已放入寫作台草稿，原稿尚未覆寫；請到寫作台確認後按「儲存稿件」，不滿意也可按「還原生成前」。`
+          : `⚠ 複核仍有 ${unresolved2.length} 個退修點待處理（綜合 ${finalRecord.score} 分）：修訂稿已放入寫作台草稿，原稿尚未覆寫；可回讀稿室再勾選局部重寫，或到寫作台手動修稿後儲存。`;
         state.review = `${lines.join("\n\n")}\n\n${verdictLine}`;
         render();
-        toast(finalRecord.verdict === "pass" ? "退修單 → 局部重寫 → 複核完成，複核通過！" : `流程完成（${finalRecord.score} 分）；複核仍有 ${unresolved2.length} 個退修點。`);
+        toast(finalRecord.verdict === "pass" ? "陪審團 → 局部重寫 → 複核完成，複核通過！" : `流程完成（綜合 ${finalRecord.score} 分）；複核仍有 ${unresolved2.length} 個退修點。`);
       } catch (error) {
-        const kept = stage1 ? "\n\n（第一輪退修單已保存，原稿未受影響。）" : "";
+        const kept = stage1 ? "\n\n（第一輪陪審團紀錄已保存，原稿未受影響。）" : "";
         state.review = `${lines.length ? `${lines.join("\n\n")}\n\n` : ""}⚠ 流程中斷：${error.message || "發生錯誤"}${kept}`;
         render();
         toast(error.message || "工作流程中斷；原稿保持不變。", true);
@@ -3110,7 +3542,64 @@
       }
     }
 
+    async function refreshEngine(button) {
+      if (button) button.disabled = true;
+      try {
+        state.engine = await api("/api/engine");
+        render();
+        toast("已重新偵測 AI 生成引擎與硬體。");
+      } catch (error) {
+        toast(error.message || "引擎偵測失敗", true);
+        if (button) button.disabled = false;
+      }
+    }
+
+    async function optimizeEngine(button) {
+      if (state.busy || state.generating) return toast("本機模型忙碌中，請稍候。", true);
+      button.disabled = true;
+      try {
+        const engine = await api("/api/engine");
+        state.engine = engine;
+        const rec = engine.estimate?.recommended;
+        if (!rec || !rec.ctx_size) throw new Error("引擎尚未產生建議設定，請確認模型與 GPU 狀態。");
+        const result = await api("/api/settings/runtime", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec),
+        });
+        state.settings = { ...state.settings, ...(result.settings || {}) };
+        state.engine = await api("/api/engine").catch(() => state.engine);
+        render();
+        toast(`已套用引擎最佳化：ctx ${rec.ctx_size}、GPU 層 ${rec.gpu_layers}、KV cache ${rec.cache_type_k}、${rec.threads} 執行緒。`);
+      } catch (error) {
+        toast(error.message || "套用最佳化失敗", true);
+        if (button) button.disabled = false;
+      }
+    }
+
+    async function benchmarkEngine(button) {
+      if (state.busy || state.generating) return toast("本機模型忙碌中，請稍候。", true);
+      button.disabled = true;
+      button.textContent = "引擎測試中…";
+      state.busy = true;
+      try {
+        const result = await api("/api/engine/benchmark", { method: "POST" });
+        state.busy = false;
+        const stats = result.stats || {};
+        state.engine = await api("/api/engine").catch(() => state.engine);
+        render();
+        toast(`引擎測試完成：生成 ${Number(stats.eval_tokens_per_sec || 0).toFixed(1)} tok/s、提示詞 ${Number(stats.prompt_tokens_per_sec || 0).toFixed(1)} tok/s。`);
+      } catch (error) {
+        state.busy = false;
+        toast(error.message || "引擎基準測試失敗", true);
+        button.disabled = false;
+        button.textContent = "引擎基準測試";
+      }
+    }
+
     async function saveRuntimeSettings(button) {
+      const numOrZero = (id) => {
+        const raw = document.getElementById(id)?.value;
+        return raw === undefined || raw === "" ? 0 : (Number(raw) || 0);
+      };
       const payload = {
         llama_cli_path: document.getElementById("llama-cli-path")?.value.trim() || "",
         gpu_layers: Number(document.getElementById("gpu-layers")?.value ?? 999),
@@ -3119,6 +3608,13 @@
         repeat_penalty: Number(document.getElementById("repeat-penalty")?.value ?? 1.1),
         top_p: Number(document.getElementById("top-p")?.value ?? 0.92),
         context_previous_chapters: Math.max(1, Number(document.getElementById("context-previous-chapters")?.value ?? 3) || 3),
+        threads: numOrZero("engine-threads"),
+        threads_batch: numOrZero("engine-threads-batch"),
+        batch_size: numOrZero("engine-batch-size"),
+        ubatch_size: numOrZero("engine-ubatch-size"),
+        flash_attn: document.getElementById("engine-flash-attn")?.value || "auto",
+        cache_type_k: document.getElementById("engine-cache-type-k")?.value || "auto",
+        cache_type_v: document.getElementById("engine-cache-type-v")?.value || "auto",
       };
       button.disabled = true;
       try {
@@ -3126,10 +3622,11 @@
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
         });
         state.settings = { ...state.settings, ...(result.settings || {}) };
+        state.engine = await api("/api/engine").catch(() => state.engine);
+        render();
         toast("推論設定已儲存。");
       } catch (error) {
         toast(error.message || "儲存推論設定失敗", true);
-      } finally {
         button.disabled = false;
       }
     }

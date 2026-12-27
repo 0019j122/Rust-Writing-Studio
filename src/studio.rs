@@ -889,6 +889,9 @@ fn parse_review_record(
             quote: truncate_chars(quote.trim(), 120),
             issue: truncate_chars(issue.trim(), 300),
             instruction: truncate_chars(instruction.trim(), 300),
+            reviewer_id: String::new(),
+            reviewer_name: String::new(),
+            reviewer_lens: String::new(),
         });
     }
 
@@ -904,6 +907,10 @@ fn parse_review_record(
         tickets,
         resolved_ids: Vec::new(),
         raw: truncate_chars(raw.trim(), 3000),
+        mode: String::new(),
+        golden_three: false,
+        gate_note: String::new(),
+        panel: Vec::new(),
     })
 }
 
@@ -1046,6 +1053,542 @@ pub(crate) async fn review_tickets(
                 "毒舌責編沒有回傳可解析的退修單（JSON）。原始輸出節錄：{preview}"
             ))
         })?;
+    let mut reviews = read_reviews(&state.root).await;
+    reviews
+        .latest
+        .insert(request.chapter_id.clone(), record.clone());
+    reviews.history.push(record.clone());
+    if reviews.history.len() > 300 {
+        let overflow = reviews.history.len() - 300;
+        reviews.history.drain(0..overflow);
+    }
+    persist_reviews(&state.root, &reviews).await?;
+    Ok(Json(json!({
+        "ok": true,
+        "record": record,
+        "review_summary": review_summary(&reviews),
+    })))
+}
+
+// ---------------------------------------------------------------------------
+// 陪審團：4–5 組人格評審（毒舌責編＋個性讀者），各用自己的視角與聲線
+// ---------------------------------------------------------------------------
+
+struct ReviewLens {
+    label: &'static str,
+    types: &'static str,
+    mission: String,
+    steps: String,
+}
+
+fn review_lens_for(member: &TeamMember) -> ReviewLens {
+    let focus_note = if member.focus.trim().is_empty() {
+        String::new()
+    } else {
+        format!("\n你的職務焦點：{}", member.focus.trim())
+    };
+    match member.id.as_str() {
+        "harsh_editor" => ReviewLens {
+            label: "結構節奏",
+            types: "節奏／因果／鉤子／角色OOC／設定衝突／文筆／錯字／資訊量",
+            mission: format!(
+                "你是陪審團的毒舌責編，只管「商業結構」：開頭抓不抓人、中段目標→阻礙→轉折→代價是否成立、因果有沒有斷、節奏哪裡鬆、章尾鉤子夠不夠力、文筆是否囉嗦。{focus_note}"
+            ),
+            steps: "① 開頭 3 段內有沒有人物目標、異常或衝突？ ② 每一段是否推進衝突或揭露新資訊，哪一段可以整段砍掉？ ③ 哪個轉折缺少鋪墊或代價？ ④ 章尾最後一句會迫使讀者翻下一章嗎？".to_owned(),
+        },
+        "reader_sawako" => ReviewLens {
+            label: "情緒共鳴",
+            types: "情緒／畫面／節奏／理解／角色",
+            mission: format!(
+                "你是感性共鳴型讀者，只管「情緒與沉浸」：哪裡心動、哪裡出戲、哪裡想跳過、哪裡看不懂。用你真實的閱讀情緒說話，不要假裝是編輯。{focus_note}"
+            ),
+            steps: "① 主角的情緒是否連續、有沒有突然斷掉或替作者說教？ ② 哪個畫面或感官細節讓你真的沉浸？ ③ 哪個瞬間讓你心跳漏一拍或被戳中？ ④ 哪一段最想滑過去或回頭皺眉？".to_owned(),
+        },
+        "reader_yuna" => ReviewLens {
+            label: "對白聲線",
+            types: "對白／角色聲線／潛台詞／文筆",
+            mission: format!(
+                "你是對白控讀者，只管「對白與角色聲線」：哪句像說明書、哪兩個角色說話分不出來、哪裡少了潛台詞或停頓。用你挑耳朵的方式說話，不要假裝是編輯。{focus_note}"
+            ),
+            steps: "① 把對話遮住名字，還分得出誰在說話嗎？ ② 有沒有角色在向讀者解釋設定（說明書式台詞）？ ③ 哪句對話太書面、不像真人會說？ ④ 有沒有用動作、停頓或潛台詞代替直說？".to_owned(),
+        },
+        "reader_naoko" => ReviewLens {
+            label: "設定考據",
+            types: "設定衝突／世界規則／時間線／能力代價／邏輯",
+            mission: format!(
+                "你是考據派設定控讀者，只管「設定自洽與邏輯」：世界規則是否前後一致、新能力有沒有代價與限制、時間線與空間是否合理。用你的放大鏡說話，不要假裝是編輯。{focus_note}"
+            ),
+            steps: "① 本章出現的規則、道具、能力，和前面或故事聖經是否矛盾？ ② 有沒有憑空出現、沒有鋪墊的設定？ ③ 傷害、魔法或戰術有沒有付出代價？ ④ 時間、距離、人數是否說得通？".to_owned(),
+        },
+        "reader_rie" => ReviewLens {
+            label: "章首章尾鉤子",
+            types: "章首／章尾鉤子／追讀慾望／期待感／爽點",
+            mission: format!(
+                "你是追更型讀者，只管「追讀慾望」：章首第一段能不能馬上抓住你、章尾斷點是否讓你非點下一章不可、這章給了什麼值得等待的回報。用你直率的口吻說話，不要假裝是編輯。{focus_note}"
+            ),
+            steps: "① 開頭第一段有沒有一個讓你非讀下去不可的問題或畫面？ ② 本章中段有沒有至少一個爽點或情報增量？ ③ 章尾最後一句，你會立刻點下一章嗎？為什麼？ ④ 哪個懸念拖太久、太早揭曉或收得太隨便？".to_owned(),
+        },
+        _ => {
+            let focus = if member.focus.trim().is_empty() {
+                "一般讀者體驗（理解度、情緒、節奏）"
+            } else {
+                member.focus.trim()
+            };
+            ReviewLens {
+                label: "讀者體驗",
+                types: "理解／情緒／節奏／對白／設定／鉤子／文筆",
+                mission: format!(
+                    "你是{}本人，用你自己的個性與閱讀口味發聲。你的關注焦點是：{}。只從這個焦點發言，不要假裝是別人。",
+                    member.name, focus
+                ),
+                steps: "① 以你的關注焦點，本章哪裡讓你滿意、哪裡出戲或想跳過？ ② 有沒有具體段落讓你想重看或立刻翻下一章？ ③ 如果只能給作者一句修改建議，你會改哪一句？".to_owned(),
+            }
+        }
+    }
+}
+
+fn review_panel_roster(team: &[TeamMember]) -> Vec<TeamMember> {
+    let mut roster = vec![member_or_default(team, "harsh_editor")];
+    for member in team {
+        if member.id == "harsh_editor" {
+            continue;
+        }
+        let is_reader = member.id.starts_with("reader_")
+            || member.group.contains("閱讀")
+            || member.group.contains("阅读")
+            || member.department.contains("閱讀")
+            || member.department.contains("阅读")
+            || member.title.contains("讀者");
+        if is_reader {
+            roster.push(member.clone());
+        }
+    }
+    roster
+}
+
+fn review_persona_block(member: &TeamMember) -> String {
+    let mut lines = vec![format!(
+        "[成員身分] {}・{}（{}／{}）",
+        member.name, member.title, member.department, member.group
+    )];
+    for (label, value) in [
+        ("人格特質", &member.personality),
+        ("說話風格", &member.voice),
+        ("習慣／小動作", &member.quirks),
+        ("底線／雷點", &member.taboo),
+    ] {
+        if !value.trim().is_empty() {
+            lines.push(format!("- {label}：{}", value.trim()));
+        }
+    }
+    if !member.focus.trim().is_empty() {
+        lines.push(format!("- 職務焦點：{}", member.focus.trim()));
+    }
+    lines.join("\n")
+}
+
+fn whole_json_object(raw: &str) -> Option<Value> {
+    json_slice(raw, '{', '}')
+        .and_then(|slice| {
+            serde_json::from_str::<Value>(slice)
+                .ok()
+                .or_else(|| serde_json::from_str::<Value>(&repair_loose_json(slice)).ok())
+        })
+        .filter(|value| value.is_object())
+}
+
+fn previous_tickets_for<'a>(
+    previous: Option<&'a ReviewRecord>,
+    reviewer_id: &str,
+) -> Vec<(&'a Ticket, bool)> {
+    let Some(prev) = previous else {
+        return Vec::new();
+    };
+    let panel_mode = prev.mode == "panel";
+    prev.tickets
+        .iter()
+        .filter(|ticket| {
+            if panel_mode {
+                let owner = if ticket.reviewer_id.is_empty() {
+                    "harsh_editor"
+                } else {
+                    ticket.reviewer_id.as_str()
+                };
+                owner == reviewer_id
+            } else {
+                reviewer_id == "harsh_editor"
+            }
+        })
+        .map(|ticket| (ticket, prev.resolved_ids.contains(&ticket.id)))
+        .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_persona_review_prompt(
+    member: &TeamMember,
+    lens: &ReviewLens,
+    chapter_title: &str,
+    body: &str,
+    bible: &str,
+    outline_text: &str,
+    previous: Option<&ReviewRecord>,
+    round: u32,
+    golden_three: bool,
+    lang_label: &str,
+    lang_rule: &str,
+    ctx_size: u32,
+) -> String {
+    let (body_limit, bible_limit) = review_budget(ctx_size);
+    let body_block = if body.chars().count() > body_limit {
+        format!(
+            "{}\n…（後段省略，請只針對提供的內容審稿）",
+            truncate_chars(body.trim(), body_limit)
+        )
+    } else {
+        body.trim().to_owned()
+    };
+    let mut prompt = String::new();
+    prompt.push_str("你是紙鳶工作室的陪審團成員，只輸出規定的 JSON，不要 markdown 圍欄、不要解釋。\n");
+    prompt.push_str(&format!("{lang_rule}\n[輸出語言]{lang_label}\n"));
+    prompt.push_str(&review_persona_block(member));
+    prompt.push_str(&format!(
+        "\n[本輪評審視角：{}]\n{}\n{}\n",
+        lens.label, lens.mission, lens.steps
+    ));
+    if golden_three {
+        prompt.push_str(&format!(
+            "[黃金三章・定生死] 本章是《{chapter_title}》的前三章之一：讀者會在第三章前決定入坑或棄追。請在你的視角內特別嚴格、誠實，但不要越界或硬湊。\n"
+        ));
+    }
+    if round >= 2 {
+        let own = previous_tickets_for(previous, &member.id);
+        if own.is_empty() {
+            prompt.push_str("[任務] 修訂複核：這是修訂後的稿件（上一輪你沒有提出退修點）。用你的視角重新獨立審讀，只看修訂後是否成立；已解決或新出現的問題照實寫。\n");
+        } else {
+            let previous_text = own
+                .iter()
+                .map(|(ticket, resolved)| {
+                    format!(
+                        "- #{} {}[{}／{}] {}（段落：{}；修改指令：{}）",
+                        ticket.id,
+                        if *resolved { "［已局部重寫］" } else { "" },
+                        ticket.kind,
+                        ticket.severity,
+                        ticket.issue,
+                        ticket.location,
+                        ticket.instruction
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            prompt.push_str(&format!(
+                "[你上一輪的退修點]\n{}\n",
+                truncate_chars(&previous_text, 800)
+            ));
+            prompt.push_str("[任務] 修訂複核：這是依上一輪退修單修訂後的稿件。先逐一確認上一輪你自己的退修點是否真的解決；已解決就不要再列；未解決者保留並在 issue 開頭加「未解決：」；新出現的問題另列。\n");
+        }
+    } else {
+        prompt.push_str("[任務] 獨立初審：用你的視角讀完本章，先肯定一個具體亮點，再列出你真正在意的問題（最多 3 條；真的沒有問題就給 0 條）。\n");
+    }
+    prompt.push_str("[規則]\n");
+    prompt.push_str("1. 只寫你這個視角的觀察，不要跨組發言（例如情緒讀者不要談時間線，責編不要假裝是讀者）；用你的說話風格寫 summary 與 issue。\n");
+    prompt.push_str("2. highlight：一句話說出這章在你這個視角最成立的一個亮點，必須具體到段落或句子，不可籠統讚美。\n");
+    prompt.push_str("3. tickets：最多 3 條；0 條完全可以。禁止為了湊數硬找缺點，禁止重複上一輪已解決的退修點，禁止萬用評語（例如只寫「節奏拖沓」——要說出哪一句、為什麼、讀者感受是什麼）。\n");
+    prompt.push_str("4. 每條 ticket 的 location 用「第N段」（以空行分段，從 1 開始）或「開頭」「結尾」；quote 必須從正文複製 8–30 字真實原文（不可改寫）；issue 說明問題與讀者感受（80 字內）；instruction 給可直接執行的改法（80 字內）。\n");
+    prompt.push_str("5. severity：high＝會讓人棄讀、出戲或設定崩壞；medium＝明顯影響體驗；low＝可微調。\n");
+    prompt.push_str("6. verdict：score ≥ 78 且沒有 high 問題才可填 pass，否則 revise；score 範圍 0–100；drop_risk 範圍 0–100（讀者讀完本章後棄追的機率）。\n");
+    prompt.push_str(&format!(
+        "7. summary 30 字內，用你的口吻；type 用：{}。\n",
+        lens.types
+    ));
+    prompt.push_str("8. JSON 字串內禁止出現未轉義的半形雙引號（原文引號請用「」）；不要用 markdown 圍欄；務必把 JSON 完整閉合。\n");
+    prompt.push_str("[只輸出 JSON] 格式：{\"verdict\":\"revise\",\"score\":72,\"drop_risk\":35,\"summary\":\"30字內用你的口吻總評\",\"highlight\":\"一句話具體亮點\",\"tickets\":[{\"type\":\"情緒\",\"severity\":\"medium\",\"location\":\"第2段\",\"quote\":\"原文8到30字\",\"issue\":\"用你的說話風格說出問題\",\"instruction\":\"可直接執行的修改指令\"}]}\n");
+    prompt.push_str(&format!("[章節]{chapter_title}\n"));
+    prompt.push_str(&format!(
+        "[故事聖經節選]\n{}\n",
+        truncate_chars(bible.trim(), bible_limit)
+    ));
+    if !outline_text.trim().is_empty() {
+        prompt.push_str(&format!(
+            "[本章章綱]\n{}\n",
+            truncate_chars(outline_text.trim(), 500)
+        ));
+    }
+    prompt.push_str(&format!("[待審正文（以空行分段）]\n{body_block}\n"));
+    prompt.push_str("再次提醒：只輸出 JSON 物件，不要 markdown 圍欄或任何解釋。\n[輸出]\n");
+    prompt
+}
+
+fn parse_panel_report(
+    raw: &str,
+    member: &TeamMember,
+    lens: &ReviewLens,
+    round: u32,
+) -> Result<(PanelReport, Vec<Ticket>), String> {
+    let mut record = parse_review_record(raw, "", "", round)?;
+    let object = whole_json_object(raw);
+    let highlight = object
+        .as_ref()
+        .map(|value| value_to_string(value, &["highlight", "bright_spot", "strength", "best", "亮點"]))
+        .unwrap_or_default();
+    let drop_raw = object
+        .as_ref()
+        .and_then(|value| value.get("drop_risk").or_else(|| value.get("drop_risk_percent")))
+        .and_then(|item| {
+            item.as_i64().or_else(|| {
+                item.as_str()
+                    .and_then(|text| text.trim().trim_end_matches('%').parse::<i64>().ok())
+            })
+        })
+        .unwrap_or(-1);
+    let has_high = record.tickets.iter().any(|ticket| ticket.severity == "high");
+    let verdict = if has_high || record.score < 78 {
+        "revise".to_owned()
+    } else {
+        record.verdict.clone()
+    };
+    let drop_risk = if drop_raw < 0 {
+        (100 - record.score).clamp(5, 95)
+    } else {
+        drop_raw.clamp(0, 100) as i32
+    };
+    for ticket in &mut record.tickets {
+        ticket.reviewer_id = member.id.clone();
+        ticket.reviewer_name = member.name.clone();
+        ticket.reviewer_lens = lens.label.to_owned();
+    }
+    let report = PanelReport {
+        reviewer_id: member.id.clone(),
+        reviewer_name: member.name.clone(),
+        reviewer_title: member.title.clone(),
+        lens: lens.label.to_owned(),
+        verdict,
+        score: record.score,
+        drop_risk: drop_risk as u32,
+        summary: truncate_chars(record.summary.trim(), 200),
+        highlight: truncate_chars(highlight.trim(), 180),
+        ticket_count: record.tickets.len() as u32,
+        ok: true,
+        error: String::new(),
+    };
+    Ok((report, record.tickets))
+}
+
+async fn golden_three_flag(state: &AppState, chapter_id: &str) -> bool {
+    let meta = read_chapter_meta(&state.root).await;
+    let mut ids: Vec<(u64, String)> = Vec::new();
+    if let Ok(mut entries) = fs::read_dir(state.root.join("chapters")).await {
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            if entry.path().extension().is_some_and(|ext| ext == "md")
+                && let Some(stem) = entry.path().file_stem().and_then(|stem| stem.to_str())
+            {
+                let order = meta
+                    .get(stem)
+                    .and_then(|value| value.get("order"))
+                    .and_then(|value| value.as_u64())
+                    .unwrap_or(u64::MAX);
+                ids.push((order, stem.to_owned()));
+            }
+        }
+    }
+    ids.sort();
+    ids.iter().take(3).any(|(_, id)| id == chapter_id)
+}
+
+pub(crate) async fn review_panel(
+    State(state): State<AppState>,
+    Json(request): Json<ReviewPanelRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let (chapter_title, file_body) = load_chapter_file(&state, &request.chapter_id).await?;
+    let body = match request.content.as_deref() {
+        Some(content) if !content.trim().is_empty() => strip_heading(content),
+        _ => file_body,
+    };
+    if body.trim().is_empty() {
+        return Err(ApiError::bad_request(
+            "章節目前沒有正文，請先生成或寫下初稿。",
+        ));
+    }
+    let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    let ctx_size = settings.ctx_size.unwrap_or(8192).clamp(2048, 32768);
+    let team = read_team(&state.root).await;
+    let roster = review_panel_roster(&team);
+    let selected: Vec<TeamMember> = if request.reviewer_ids.is_empty() {
+        roster
+    } else {
+        let unknown: Vec<String> = request
+            .reviewer_ids
+            .iter()
+            .filter(|id| !roster.iter().any(|member| &member.id == *id))
+            .cloned()
+            .collect();
+        if !unknown.is_empty() {
+            return Err(ApiError::bad_request(format!(
+                "評審團沒有這些成員：{}",
+                unknown.join("、")
+            )));
+        }
+        let wanted: std::collections::BTreeSet<&str> =
+            request.reviewer_ids.iter().map(String::as_str).collect();
+        roster
+            .into_iter()
+            .filter(|member| wanted.contains(member.id.as_str()))
+            .collect()
+    };
+    if selected.len() < 2 {
+        return Err(ApiError::bad_request(format!(
+            "評審團至少需要 2 組（建議 4–5 組），目前只有 {} 組。",
+            selected.len()
+        )));
+    }
+    let round = request.round.clamp(1, 3);
+    let golden_three = golden_three_flag(&state, &request.chapter_id).await;
+    let previous = read_reviews(&state.root)
+        .await
+        .latest
+        .get(&request.chapter_id)
+        .cloned();
+    let outline = read_outline(&state.root).await;
+    let outline_text = outline
+        .chapters
+        .get(&request.chapter_id)
+        .map(outline_block)
+        .unwrap_or_default();
+    let bible = read_bible(&state.root).await;
+    let (lang_label, lang_rule) = language_spec(request.language.as_deref());
+
+    let mut reports: Vec<PanelReport> = Vec::new();
+    let mut tickets: Vec<Ticket> = Vec::new();
+    let mut raw_parts: Vec<String> = Vec::new();
+    for member in &selected {
+        let lens = review_lens_for(member);
+        let prompt = build_persona_review_prompt(
+            member,
+            &lens,
+            &chapter_title,
+            &body,
+            &bible,
+            &outline_text,
+            previous.as_ref(),
+            round,
+            golden_three,
+            &lang_label,
+            &lang_rule,
+            ctx_size,
+        );
+        let temperature = member.temperature.clamp(0.2, 0.9);
+        let mut raw = run_llama(&state, &settings, &prompt, 1300, temperature, ctx_size).await?;
+        let mut parsed = parse_panel_report(&raw, member, &lens, round);
+        if parsed.is_err() {
+            let retry_prompt = format!(
+                "{prompt}[重要修正] 你上一次的輸出不是完整可解析的 JSON（可能被截斷或含未轉義的雙引號）。請重新輸出完整 JSON，保持精簡：每條 ticket 的 quote 限 8–30 字原文、issue 與 instruction 各 60 字內、最多 2 條；不要 markdown 圍欄，字串內不要出現半形雙引號。\n"
+            );
+            if let Ok(retry_raw) = run_llama(&state, &settings, &retry_prompt, 1100, temperature, ctx_size).await {
+                if let Ok(retry_parsed) = parse_panel_report(&retry_raw, member, &lens, round) {
+                    raw = retry_raw;
+                    parsed = Ok(retry_parsed);
+                }
+            }
+        }
+        raw_parts.push(format!("【{}】\n{}", member.name, raw.trim()));
+        match parsed {
+            Ok((report, own_tickets)) => {
+                for mut ticket in own_tickets {
+                    ticket.id = tickets.len() as u32 + 1;
+                    tickets.push(ticket);
+                }
+                reports.push(report);
+            }
+            Err(preview) => {
+                reports.push(PanelReport {
+                    reviewer_id: member.id.clone(),
+                    reviewer_name: member.name.clone(),
+                    reviewer_title: member.title.clone(),
+                    lens: lens.label.to_owned(),
+                    verdict: "error".to_owned(),
+                    summary: truncate_chars(&preview, 160),
+                    error: format!("回傳格式無法解析（節錄：{}）", truncate_chars(&preview, 120)),
+                    ..Default::default()
+                });
+            }
+        }
+    }
+    let ok_reports: Vec<&PanelReport> = reports.iter().filter(|report| report.ok).collect();
+    if ok_reports.is_empty() {
+        let combined: String = raw_parts.join("\n").chars().take(240).collect();
+        return Err(ApiError::bad_request(format!(
+            "評審團沒有任何成員回傳可解析的檢討結果（JSON）。原始輸出節錄：{combined}"
+        )));
+    }
+    let ok_count = ok_reports.len() as i32;
+    let composite = (ok_reports.iter().map(|report| report.score).sum::<i32>() / ok_count).clamp(0, 100);
+    let pass_count = ok_reports.iter().filter(|report| report.verdict == "pass").count();
+    let high_count = tickets.iter().filter(|ticket| ticket.severity == "high").count();
+    let threshold = if golden_three { 80 } else { 75 };
+    let enough_pass = if golden_three {
+        pass_count == ok_reports.len()
+    } else {
+        pass_count as f64 >= ok_reports.len() as f64 * 0.6
+    };
+    let passed = high_count == 0 && composite >= threshold && enough_pass;
+    let gate_note = if golden_three {
+        format!(
+            "黃金三章・定生死門檻：全體 {ok_count} 組都通過、無嚴重退修點、綜合分 ≥80（目前 {pass_count} 組通過、{high_count} 個嚴重退修點、綜合 {composite} 分）"
+        )
+    } else {
+        format!(
+            "一般章節門檻：至少 60% 組別通過、無嚴重退修點、綜合分 ≥75（目前 {pass_count}/{ok_count} 組通過、{high_count} 個嚴重退修點、綜合 {composite} 分）"
+        )
+    };
+    let mut priority_tickets: Vec<&Ticket> = tickets.iter().collect();
+    priority_tickets.sort_by_key(|ticket| match ticket.severity.as_str() {
+        "high" => 0,
+        "medium" => 1,
+        _ => 2,
+    });
+    let priorities = priority_tickets
+        .iter()
+        .filter(|ticket| ticket.severity != "low")
+        .take(3)
+        .map(|ticket| {
+            format!(
+                "{}：{}",
+                ticket.reviewer_name,
+                truncate_chars(ticket.issue.trim(), 30)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("；");
+    let mut summary = format!(
+        "陪審團 {ok_count} 組：{pass_count} 組通過、{} 組退修。",
+        ok_reports.len() - pass_count
+    );
+    if passed {
+        summary.push_str("所有門檻達標，可進入定稿程序。");
+    } else if !priorities.is_empty() {
+        summary.push_str(&format!("優先處理：{priorities}"));
+    } else {
+        summary.push_str("綜合分未達門檻，建議微調後複核。");
+    }
+    let summary = truncate_chars(&summary, 300);
+    let combined_raw = raw_parts.join("\n\n");
+    let record = ReviewRecord {
+        id: format!("rev-{}", now_millis()),
+        chapter_id: request.chapter_id.clone(),
+        chapter_title,
+        created: now_seconds(),
+        round,
+        verdict: if passed { "pass" } else { "revise" }.to_owned(),
+        score: composite,
+        summary,
+        tickets,
+        resolved_ids: Vec::new(),
+        raw: truncate_chars(&combined_raw, 3000),
+        mode: "panel".to_owned(),
+        golden_three,
+        gate_note,
+        panel: reports,
+    };
     let mut reviews = read_reviews(&state.root).await;
     reviews
         .latest

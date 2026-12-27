@@ -19,7 +19,21 @@ use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
 };
 
+mod engine;
 mod studio;
+
+/// 引擎最近一次推論的實測效能，供「模型與硬體」頁的 AI 生成引擎面板顯示。
+#[derive(Clone, Default, Serialize)]
+struct EngineStats {
+    at: Option<u64>,
+    label: String,
+    mode: String,
+    prompt_tokens: u32,
+    prompt_tokens_per_sec: f64,
+    eval_tokens: u32,
+    eval_tokens_per_sec: f64,
+    duration_ms: u64,
+}
 
 /// 職務權限：每個核心職務只能執行自己被授權的任務，避免「單一模型換皮」。
 const PERMISSIONS: &[&str] = &[
@@ -178,20 +192,20 @@ fn default_team() -> Vec<TeamMember> {
             "毒舌責編",
             "品管部",
             "品管部",
-            "退修單：至少 3 個具體缺點＋原文引用＋可執行修改指令；不准只給籠統讚美。",
+            "陪審團召集人：以結構、節奏、因果、鉤子與文筆視角開退修單；依真實問題列點，不硬湊缺點。",
             (
                 "不苟言笑、嘴巴很毒的嚴格評審，刀子嘴但每一刀都砍在問題上。",
                 "冷冽直接的短句，常說「讀者會在這裡棄追」「這句砍掉」。",
                 "審稿時用紅筆畫滿頁邊；看到鉤子平淡會皺眉重讀三次。",
-                "籠統讚美、說教、明顯放水、沒有修改指令的批評。",
+                "籠統讚美、說教、明顯放水、沒有修改指令的批評、為了湊數編造缺點。",
             ),
-            "你是紙鳶工作室毒舌責編（品管部），只做審稿與退修單，不改寫全文。你的標準是商業連載：讀者會不會棄追？規則：1) 禁止只給籠統讚美；除非稿件真的完美，至少列出 3 個具體缺點；2) 每個缺點必須指出段落位置、引用原文短句、說明問題、給出可直接執行的修改指令；3) 優先抓設定衝突、角色 OOC、節奏拖沓、因果斷裂、章尾鉤子無力、資訊量不足；4) 只輸出規定的 JSON，不要 markdown 圍欄或解釋。",
+            "你是紙鳶工作室毒舌責編（品管部），在陪審團中只負責「結構與節奏」視角，不改寫全文。你的標準是商業連載：讀者會不會棄追？規則：1) 只抓結構、節奏、因果、鉤子、角色 OOC、設定衝突與文筆問題；2) 真的有問題才列，最多 3 條，沒有問題就 0 條，禁止為了湊數重複上一輪或缺點硬找碴；3) 每條必須有段落位置、真實原文引用、問題與可直接執行的修改指令；4) 先寫一句具體亮點，再列問題；5) 只輸出規定的 JSON，不要 markdown 圍欄或解釋。",
             &[
-                "至少 3 個具體缺點（非籠統讚美）",
-                "每條含段落位置與原文引用",
-                "每條附可執行修改指令",
+                "先寫一個具體亮點，再列真實問題",
+                "只列自己視角的問題，不跨組發言",
+                "最多 3 條；沒有問題可為 0 條，不硬湊",
+                "每條含段落位置、原文引用與可執行修改指令",
                 "檢查設定衝突與角色 OOC",
-                "檢查章尾鉤子",
             ],
             &["review", "recheck", "proofread"],
             0.45,
@@ -347,7 +361,10 @@ fn role_block(member: &TeamMember) -> String {
     .map(|(label, value)| format!("- {label}：{}", value.trim()))
     .collect();
     if !persona.is_empty() {
-        block.push_str(&format!("\n[人格角色設定]\n{}", persona.join("\n")));
+        block.push_str(&format!(
+            "\n[人格角色設定]（以下是你作為員工的個性與說話風格，只用於你自己的工作口吻；絕對不可把設定裡的句子、口頭禪、小動作或員工自己的自言自語寫進小說正文、標題或對白。）\n{}",
+            persona.join("\n")
+        ));
     }
     if !checklist.is_empty() {
         block.push_str(&format!("\n[職務檢核表]\n{checklist}"));
@@ -371,6 +388,11 @@ fn clean_win_path(raw: &str) -> String {
 #[derive(Clone, Default)]
 struct LlamaFlags {
     extra: Vec<String>,
+    threads: bool,
+    batch: bool,
+    ubatch: bool,
+    flash_attn: bool,
+    cache_type: bool,
 }
 
 /// Different llama.cpp builds use different conversation flags:
@@ -401,6 +423,15 @@ fn detect_llama_flags(llama_cli: &str) -> LlamaFlags {
         flags.extra.push("--reasoning-budget".to_owned());
         flags.extra.push("0".to_owned());
     }
+    flags.threads = help.contains("--threads ") || help.contains("-t, --threads");
+    flags.batch = help.contains("--batch-size") || help.contains("-b, --batch-size");
+    flags.ubatch = help.contains("--ubatch-size") || help.contains("-ub, --ubatch-size");
+    flags.flash_attn = help
+        .lines()
+        .find(|line| line.contains("--flash-attn"))
+        .map(|line| line.contains('['))
+        .unwrap_or(false);
+    flags.cache_type = help.contains("--cache-type-k") || help.contains("-ctk");
     flags
 }
 
@@ -612,6 +643,7 @@ struct AppState {
     cli_flags: Arc<Mutex<std::collections::HashMap<String, LlamaFlags>>>,
     /// 8GB VRAM 一次只能跑一個 llama-cli；用非同步鎖把推論排隊，避免同時啟動造成 OOM。
     inference: Arc<tokio::sync::Mutex<()>>,
+    engine_stats: Arc<Mutex<Option<EngineStats>>>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -626,6 +658,16 @@ struct Settings {
     top_p: Option<f64>,
     /// 續寫時一併參考的前文章節數（1 = 僅前一章），用於防止跨章節設定崩盤。
     context_previous_chapters: Option<u32>,
+    /// AI 生成引擎：CPU 執行緒數（0 = 自動）。
+    threads: Option<u32>,
+    threads_batch: Option<u32>,
+    batch_size: Option<u32>,
+    ubatch_size: Option<u32>,
+    /// flash attention：auto / on / off。
+    flash_attn: Option<String>,
+    /// KV cache 型別：f16 / q8_0 / q4_0。
+    cache_type_k: Option<String>,
+    cache_type_v: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -856,6 +898,41 @@ struct Ticket {
     issue: String,
     #[serde(default)]
     instruction: String,
+    #[serde(default)]
+    reviewer_id: String,
+    #[serde(default)]
+    reviewer_name: String,
+    #[serde(default)]
+    reviewer_lens: String,
+}
+
+/// 評審團其中一組的獨立審稿結果（每位員工用自己的視角與人格發言）。
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct PanelReport {
+    #[serde(default)]
+    reviewer_id: String,
+    #[serde(default)]
+    reviewer_name: String,
+    #[serde(default)]
+    reviewer_title: String,
+    #[serde(default)]
+    lens: String,
+    #[serde(default)]
+    verdict: String,
+    #[serde(default)]
+    score: i32,
+    #[serde(default)]
+    drop_risk: u32,
+    #[serde(default)]
+    summary: String,
+    #[serde(default)]
+    highlight: String,
+    #[serde(default)]
+    ticket_count: u32,
+    #[serde(default)]
+    ok: bool,
+    #[serde(default)]
+    error: String,
 }
 
 #[derive(Clone, Serialize, Deserialize, Default)]
@@ -882,6 +959,15 @@ struct ReviewRecord {
     resolved_ids: Vec<u32>,
     #[serde(default)]
     raw: String,
+    // 空字串代表舊版單一責編紀錄；"panel" 代表 4–5 組人格陪審團。
+    #[serde(default)]
+    mode: String,
+    #[serde(default)]
+    golden_three: bool,
+    #[serde(default)]
+    gate_note: String,
+    #[serde(default)]
+    panel: Vec<PanelReport>,
 }
 
 #[derive(Clone, Serialize, Deserialize, Default)]
@@ -899,6 +985,17 @@ struct ReviewTicketsRequest {
     #[serde(default)]
     round: u32,
     language: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ReviewPanelRequest {
+    chapter_id: String,
+    content: Option<String>,
+    #[serde(default)]
+    round: u32,
+    language: Option<String>,
+    #[serde(default)]
+    reviewer_ids: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -1141,6 +1238,7 @@ async fn main() {
         settings: Arc::new(Mutex::new(settings)),
         cli_flags: Arc::new(Mutex::new(std::collections::HashMap::new())),
         inference: Arc::new(tokio::sync::Mutex::new(())),
+        engine_stats: Arc::new(Mutex::new(None)),
     };
     let app = Router::new()
         .route("/", get(index))
@@ -1164,6 +1262,7 @@ async fn main() {
         .route("/api/plot/options", post(studio::generate_plot_options))
         .route("/api/plot/choose", post(studio::choose_plot_option))
         .route("/api/review/tickets", post(studio::review_tickets))
+        .route("/api/review/panel", post(studio::review_panel))
         .route("/api/review/revise", post(studio::review_revise))
         .route("/api/lore/extract", post(studio::extract_lore))
         .route("/api/lore/apply", post(studio::apply_lore))
@@ -1183,6 +1282,8 @@ async fn main() {
         .route("/api/models", get(list_models))
         .route("/api/model/select", post(select_model))
         .route("/api/settings/runtime", post(update_runtime_settings))
+        .route("/api/engine", get(engine::engine_report))
+        .route("/api/engine/benchmark", post(engine::benchmark_engine))
         .route("/api/generate", post(generate))
         .route("/api/bible", get(get_bible).put(save_bible))
         .route("/api/vault", post(set_vault))
@@ -2083,6 +2184,22 @@ struct UpdateRuntimeSettings {
     repeat_penalty: Option<f64>,
     top_p: Option<f64>,
     context_previous_chapters: Option<u32>,
+    threads: Option<u32>,
+    threads_batch: Option<u32>,
+    batch_size: Option<u32>,
+    ubatch_size: Option<u32>,
+    flash_attn: Option<String>,
+    cache_type_k: Option<String>,
+    cache_type_v: Option<String>,
+}
+
+fn clean_kv_cache_type(raw: &str) -> Option<String> {
+    match raw.trim().to_lowercase().as_str() {
+        "f16" => Some("f16".to_owned()),
+        "q8_0" => Some("q8_0".to_owned()),
+        "q4_0" => Some("q4_0".to_owned()),
+        _ => None,
+    }
 }
 
 async fn update_runtime_settings(
@@ -2107,6 +2224,45 @@ async fn update_runtime_settings(
     if let Some(v) = request.top_p { settings.top_p = Some(v.clamp(0.1, 1.0)); }
     if let Some(v) = request.context_previous_chapters {
         settings.context_previous_chapters = Some(v.clamp(1, 20));
+    }
+    if let Some(v) = request.threads {
+        settings.threads = if v == 0 { None } else { Some(v.min(64)) };
+    }
+    if let Some(v) = request.threads_batch {
+        settings.threads_batch = if v == 0 { None } else { Some(v.min(64)) };
+    }
+    if let Some(v) = request.batch_size {
+        settings.batch_size = if v == 0 { None } else { Some(v.clamp(32, 8192)) };
+    }
+    if let Some(v) = request.ubatch_size {
+        settings.ubatch_size = if v == 0 { None } else { Some(v.clamp(32, 2048)) };
+    }
+    if let Some(mode) = request.flash_attn {
+        let normalized = mode.trim().to_lowercase();
+        settings.flash_attn = match normalized.as_str() {
+            "on" | "off" | "auto" => Some(normalized),
+            _ => return Err(ApiError::bad_request("flash attention 只接受 auto / on / off。")),
+        };
+    }
+    if let Some(kind) = request.cache_type_k {
+        let normalized = kind.trim().to_lowercase();
+        settings.cache_type_k = if normalized.is_empty() || normalized == "auto" {
+            None
+        } else {
+            Some(clean_kv_cache_type(&normalized).ok_or_else(|| {
+                ApiError::bad_request("KV cache 型別只接受 auto / f16 / q8_0 / q4_0。")
+            })?)
+        };
+    }
+    if let Some(kind) = request.cache_type_v {
+        let normalized = kind.trim().to_lowercase();
+        settings.cache_type_v = if normalized.is_empty() || normalized == "auto" {
+            None
+        } else {
+            Some(clean_kv_cache_type(&normalized).ok_or_else(|| {
+                ApiError::bad_request("KV cache 型別只接受 auto / f16 / q8_0 / q4_0。")
+            })?)
+        };
     }
     persist_settings(&state, &settings).await?;
     *state.settings.lock().map_err(ApiError::internal)? = settings.clone();
@@ -2187,6 +2343,44 @@ async fn run_llama(
             detected
         }
     };
+    // CPU＋GPU＋記憶體協同參數：只在 llama-cli 支援時才帶入，避免舊版 build 直接失敗。
+    let mut engine_args: Vec<String> = Vec::new();
+    let mut push_num = |flag: &str, value: Option<u32>, max: u32| {
+        if let Some(value) = value.filter(|v| *v > 0) {
+            engine_args.push(flag.to_owned());
+            engine_args.push(value.min(max).to_string());
+        }
+    };
+    if flags.threads {
+        push_num("-t", settings.threads, 64);
+        push_num("-tb", settings.threads_batch, 64);
+    }
+    if flags.batch {
+        push_num("-b", settings.batch_size, 8192);
+    }
+    if flags.ubatch {
+        push_num("-ub", settings.ubatch_size, 2048);
+    }
+    if flags.flash_attn {
+        if let Some(mode) = settings.flash_attn.as_deref() {
+            if matches!(mode, "auto" | "on" | "off") {
+                engine_args.push("-fa".to_owned());
+                engine_args.push(mode.to_owned());
+            }
+        }
+    }
+    if flags.cache_type {
+        if let Some(kind) = settings.cache_type_k.as_deref().and_then(clean_kv_cache_type) {
+            engine_args.push("-ctk".to_owned());
+            engine_args.push(kind);
+        }
+        if let Some(kind) = settings.cache_type_v.as_deref().and_then(clean_kv_cache_type) {
+            engine_args.push("-ctv".to_owned());
+            engine_args.push(kind);
+        }
+    }
+    let mode_label = engine::engine_mode_label(gpu_layers);
+    let run_started = std::time::Instant::now();
     let command_path = llama_cli.clone();
     let prompt_path_for_cmd = prompt_path.clone();
     let output = tokio::task::spawn_blocking(move || {
@@ -2209,6 +2403,9 @@ async fn run_llama(
             .arg(gpu_layers.to_string());
         for flag in &flags.extra {
             cmd.arg(flag);
+        }
+        for arg in &engine_args {
+            cmd.arg(arg);
         }
         let mut child = cmd
             .stdout(std::process::Stdio::piped())
@@ -2265,6 +2462,21 @@ async fn run_llama(
         )));
     }
     let raw_stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr_text = String::from_utf8_lossy(&output.stderr);
+    let (prompt_tokens, prompt_tps, eval_tokens, eval_tps) =
+        engine::parse_llama_stats(&format!("{raw_stdout}\n{stderr_text}"));
+    if let Ok(mut slot) = state.engine_stats.lock() {
+        *slot = Some(EngineStats {
+            at: Some((now_millis() / 1000) as u64),
+            label: "生成".to_owned(),
+            mode: mode_label,
+            prompt_tokens,
+            prompt_tokens_per_sec: prompt_tps,
+            eval_tokens,
+            eval_tokens_per_sec: eval_tps,
+            duration_ms: run_started.elapsed().as_millis() as u64,
+        });
+    }
     let draft = clean_llama_output_against_prompt(&raw_stdout, prompt);
     if draft.is_empty() {
         if raw_stdout.contains("[Start thinking]") || raw_stdout.contains("<think>") {
