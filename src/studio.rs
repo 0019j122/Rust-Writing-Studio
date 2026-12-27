@@ -631,7 +631,7 @@ fn build_review_prompt(
             ));
         }
     } else {
-        prompt.push_str("[任務] 退修單：以毒舌責編標準審查以下章節。至少列出 3 個具體缺點（除非真的完美）；每個缺點都要有類型、嚴重度、段落位置、原文引用、問題、可執行修改指令。禁止只給籠統讚美。\n");
+        prompt.push_str("[任務] 退修單：以毒舌責編標準審查以下章節。至少列出 3 個具體缺點（除非真的完美）；每個缺點都要有類型、嚴重度、段落位置、原文引用、問題、可執行修改指令。禁止只給籠統讚美。若章節開頭或結尾出現「等等…」等不承上啟下的佔位說詞，一律列為「文筆」問題，並以「刪除該段佔位說詞」為修改指令。\n");
     }
     prompt.push_str("[只輸出 JSON] 格式：{\"verdict\":\"revise\",\"score\":58,\"summary\":\"30字內總評\",\"tickets\":[{\"type\":\"節奏\",\"severity\":\"high\",\"location\":\"第2段\",\"quote\":\"原文10到30字\",\"issue\":\"具體問題\",\"instruction\":\"可直接執行的修改指令\"}]}\n");
     prompt.push_str("verdict 只填 revise 或 pass（可出貨才填 pass，pass 時 tickets 可為空陣列）；type 用：節奏／設定衝突／角色OOC／因果／鉤子／文筆／錯字／資訊量；severity 用 high／medium／low。\n");
@@ -1105,7 +1105,7 @@ pub(crate) async fn review_revise(
         return Err(ApiError::bad_request(format!("局部重寫全部失敗：{reason}")));
     }
 
-    let revision = paragraphs.join("\n\n");
+    let revision = strip_placeholder_dialogue(&paragraphs.join("\n\n"));
     let mut updated_record = latest.clone();
     for id in &applied_ids {
         if !updated_record.resolved_ids.contains(id) {

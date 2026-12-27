@@ -445,6 +445,8 @@ struct Settings {
     temperature: Option<f64>,
     repeat_penalty: Option<f64>,
     top_p: Option<f64>,
+    /// 續寫時一併參考的前文章節數（1 = 僅前一章），用於防止跨章節設定崩盤。
+    context_previous_chapters: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -1081,6 +1083,39 @@ fn strip_heading(content: &str) -> String {
 
 fn count_non_ws(text: &str) -> usize {
     text.chars().filter(|ch| !ch.is_whitespace()).count()
+}
+
+/// 移除正文開頭與結尾純粹的「等等…」等佔位說詞段落。
+/// 防止模型把上一章尾段的佔位對白帶進下一章，造成「每章前後都重複等等」的汙染；
+/// 只有整段為佔位說詞才移除，章中正常對白不動。
+fn strip_placeholder_dialogue(text: &str) -> String {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let is_placeholder = |p: &str| -> bool {
+        let s = p.trim();
+        if s.is_empty() || s.chars().count() > 60 {
+            return false;
+        }
+        let core: String = s.chars().filter(|ch| {
+            !matches!(
+                ch,
+                '「' | '」' | '『' | '』' | '《' | '》' | '“' | '”' | '‘' | '’'
+                | '(' | ')' | '[' | ']' | '，' | '。' | '！' | '？' | '…' | '、'
+                | ':' | '；' | '—' | '-' | '–' | ',' | '.'
+            )
+        }).collect();
+        let core = core.trim();
+        core.chars().count() >= 2 && core.chars().all(|ch| ch == '等' || ch == '待')
+    };
+    let mut first = 0;
+    while first < lines.len() && (lines[first].trim().is_empty() || is_placeholder(lines[first])) {
+        first += 1;
+    }
+    let mut last = lines.len();
+    while last > first && (lines[last - 1].trim().is_empty() || is_placeholder(lines[last - 1])) {
+        last -= 1;
+    }
+    lines[first..last].join("
+")
 }
 
 fn truncate_chars(text: &str, limit: usize) -> String {
@@ -1758,6 +1793,7 @@ struct UpdateRuntimeSettings {
     temperature: Option<f64>,
     repeat_penalty: Option<f64>,
     top_p: Option<f64>,
+    context_previous_chapters: Option<u32>,
 }
 
 async fn update_runtime_settings(
@@ -1780,6 +1816,9 @@ async fn update_runtime_settings(
     if let Some(v) = request.temperature { settings.temperature = Some(v.clamp(0.1, 1.5)); }
     if let Some(v) = request.repeat_penalty { settings.repeat_penalty = Some(v.clamp(0.8, 2.0)); }
     if let Some(v) = request.top_p { settings.top_p = Some(v.clamp(0.1, 1.0)); }
+    if let Some(v) = request.context_previous_chapters {
+        settings.context_previous_chapters = Some(v.clamp(1, 20));
+    }
     persist_settings(&state, &settings).await?;
     *state.settings.lock().map_err(ApiError::internal)? = settings.clone();
     Ok(Json(json!({
@@ -2039,7 +2078,7 @@ async fn generate(
     };
     // Keep prompt compact for 8GB VRAM local models and strip any historical CLI noise.
     let cleaned_context = clean_llama_output(&safe_context);
-    let context_trimmed = char_slice_tail(cleaned_context.trim(), context_limit);
+    let context_trimmed = strip_placeholder_dialogue(&char_slice_tail(cleaned_context.trim(), context_limit));
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
 
     // 若帶了 chapter_id，自動注入「章綱＋場景細綱」，主筆就不必靠猜。
@@ -2092,7 +2131,8 @@ async fn generate(
         "再次提醒：只輸出「{lang_label}」的成果，不要輸出任何思考過程、英文分析或對指令的解說。\n[輸出]\n"
     ));
 
-    let draft = run_llama(&state, &settings, &prompt, n_predict, temperature, ctx_size).await?;
+    let mut draft = run_llama(&state, &settings, &prompt, n_predict, temperature, ctx_size).await?;
+    draft = strip_placeholder_dialogue(&draft);
     Ok(Json(json!({
         "draft": draft,
         "meta": {

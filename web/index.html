@@ -1490,6 +1490,7 @@
             <label class="field">Temperature<input id="temp" class="text-input" type="number" step="0.05" min="0.1" max="1.5" value="${esc(String(temp))}"></label>
             <label class="field">Repeat Penalty<input id="repeat-penalty" class="text-input" type="number" step="0.05" min="0.8" max="2.0" value="${esc(String(rp))}"></label>
             <label class="field">Top-p<input id="top-p" class="text-input" type="number" step="0.01" min="0.1" max="1.0" value="${esc(String(topP))}"></label>
+          <label class="field">參考前文章節數（防止崩盤）<input id="context-previous-chapters" class="text-input" type="number" min="1" max="20" value="${esc(String(state.settings.context_previous_chapters ?? 3))}"></label>
           </div>
           <div style="display:flex;gap:8px;margin-top:12px"><button class="button small" data-action="save-runtime">儲存推論設定</button></div>
         </section>
@@ -1777,6 +1778,36 @@
       return lines.slice(start, end).join("\n").trim();
     }
 
+    function isPlaceholderParagraph(p) {
+      const s = p.trim();
+      if (!s || s.length > 60) return false;
+      let core = s
+        .replace(/[「」『』《》“”‘’\(\)\[\]]/g, '')
+        .replace(/[\uff0c。\uff01\uff1f…\uff01\uff1a\uff1b—-\u2013.,]+$/g, '')
+        .replace(/^[\uff0c。\uff01\uff1f…\uff01\uff1a\uff1b—-\u2013.,]+/g, '')
+        .trim();
+      return core.length >= 2 && /^等[待]*$/.test(core);
+    }
+
+    function stripPlaceholderDialogue(text) {
+      const lines = (text || '').split('\n');
+      let first = 0;
+      while (
+        first < lines.length &&
+        (lines[first].trim() === '' || isPlaceholderParagraph(lines[first]))
+      ) {
+        first += 1;
+      }
+      let last = lines.length;
+      while (
+        last > first &&
+        (lines[last - 1].trim() === '' || isPlaceholderParagraph(lines[last - 1]))
+      ) {
+        last -= 1;
+      }
+      return lines.slice(first, last).join('\n');
+    }
+
     function resolvePreviousChapter(current) {
       if (!current) return null;
       if (state.prevChapterId === "none") return null;
@@ -1825,18 +1856,54 @@
       const current = chapter || selectedChapter();
       if (!current) return cleanCliNoise(stripChapterHeading(currentContent || ""));
       const parts = [];
+      const ctxLimit = (() => {
+        const c = Number(state.settings.ctx_size) || 8192;
+        return c <= 4096 ? 2200 : c <= 8192 ? 3000 : 4200;
+      })();
       if (includePrevious) {
-        const previous = resolvePreviousChapter(current);
-        if (previous) {
-          const previousText = cleanCliNoise(stripChapterHeading(previous.content)).slice(-1500);
-          if (previousText) {
-            parts.push(`【上一章：${previous.title || "未命名章節"}】尾段（必須無縫銜接）：\n${previousText}`);
-          }
+        const pinned =
+          state.prevChapterId && state.prevChapterId !== "auto" && state.prevChapterId !== "none"
+            ? state.chapters.find((ch) => ch.id === state.prevChapterId)
+            : null;
+        const ordered = sortedChapters().map((ch) => ({
+          chapter: ch,
+          draft: state.drafts[ch.id] || ch,
+        }));
+        const position = ordered.findIndex((item) => item.chapter.id === current.id);
+        let previous = [];
+        if (pinned) {
+          previous = [pinned];
+        } else if (position > 0) {
+          const n = Math.max(1, Number(state.settings.context_previous_chapters) || 3);
+          previous = ordered.slice(Math.max(0, position - n), position);
         }
-      }
-      const currentText = cleanCliNoise(stripChapterHeading(currentContent || ""));
-      if (currentText) {
-        parts.push(`【本章目前已寫草稿】：\n${currentText.slice(-2400)}`);
+        let used = 0;
+        const budgetPrev = Math.floor(ctxLimit * 0.4);
+        previous.forEach((item, index) => {
+          const perPrev = Math.max(150, Math.floor(budgetPrev / Math.max(1, previous.length)));
+          const text = cleanCliNoise(stripChapterHeading(item.draft.content));
+          const tail = stripPlaceholderDialogue(text).slice(-perPrev);
+          if (tail) {
+            const label =
+              previous.length > 1
+                ? `【參考前文（${index + 1}/${previous.length}）${item.chapter.title}】尾段（必須無縫銜接）`
+                : `【上一章：${item.chapter.title}】尾段（必須無縫銜接）`;
+            parts.push(`${label}\n${tail}`);
+            used += tail.length;
+          }
+        });
+        const currentTailLimit = Math.max(300, ctxLimit - used);
+        const currentText = stripPlaceholderDialogue(
+          cleanCliNoise(stripChapterHeading(currentContent || "")),
+        ).slice(-currentTailLimit);
+        if (currentText) {
+          parts.push(`【本章目前已寫草稿】：\n${currentText}`);
+        }
+      } else {
+        const currentText = cleanCliNoise(stripChapterHeading(currentContent || ""));
+        if (currentText) {
+          parts.push(`【本章目前已寫草稿】：\n${currentText.slice(-2400)}`);
+        }
       }
       return parts.join("\n\n");
     }
@@ -1854,7 +1921,7 @@
           const ch = selectedChapter();
           if (!ch) return;
           const prevBody = document.getElementById("chapter-content")?.value || "";
-          const cleaned = cleanCliNoise(prevBody);
+          const cleaned = stripPlaceholderDialogue(cleanCliNoise(prevBody));
           if (!cleaned) return toast("清理後沒有剩餘正文（可能全部是英文 Thinking Process 截斷）。", true);
           state.undo[ch.id] = { title: ch.title, body: prevBody };
           state.drafts[ch.id] = {
@@ -2776,6 +2843,7 @@
         temperature: Number(document.getElementById("temp")?.value ?? 0.8),
         repeat_penalty: Number(document.getElementById("repeat-penalty")?.value ?? 1.1),
         top_p: Number(document.getElementById("top-p")?.value ?? 0.92),
+        context_previous_chapters: Math.max(1, Number(document.getElementById("context-previous-chapters")?.value ?? 3) || 3),
       };
       button.disabled = true;
       try {
