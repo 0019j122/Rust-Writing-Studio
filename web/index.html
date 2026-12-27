@@ -216,7 +216,7 @@
     .check-item:last-child { border-bottom: 0; }
     .check-item input { margin-top: 3px; accent-color: var(--plum); }
 
-    /* 陪審團：人格員工各自用視角審稿 */
+    /* 陪審團：五組專業視角獨立審稿（受控員工角色扮演） */
     .jury-panel { padding: 16px 18px; margin-bottom: 15px; }
     .jury-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 11px; }
     .jury-title { font-family: "Noto Serif TC", Georgia, serif; font-size: 14.5px; font-weight: 700; }
@@ -440,6 +440,22 @@
     .outline-mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 16px; margin-top: 8px; font-size: 11.5px; color: var(--ink-soft); line-height: 1.65; }
     .outline-mini-grid b { color: var(--plum-dark); font-weight: 650; }
     .hook-review { margin-top: 10px; padding: 10px 12px; border-radius: 9px; background: #f6f2ea; color: var(--ink-soft); font-size: 11.5px; line-height: 1.75; white-space: pre-wrap; }
+    .volume-card .meta { color: var(--muted); font-size: 11px; }
+    .volume-card .meta b { color: var(--ink-soft); font-weight: 650; }
+    .chain-card { padding: 14px 18px; }
+    .chain-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .chain-step { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; color: var(--ink-soft); text-align: left; transition: border-color .15s ease, background .15s ease; }
+    .chain-step:hover { border-color: #c9a9be; background: #fff; }
+    .chain-step .chain-k { display: flex; align-items: center; gap: 6px; width: 100%; color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
+    .chain-step .chain-mark { margin-left: auto; font-size: 10.5px; font-weight: 700; }
+    .chain-step .chain-state { font-family: "Noto Serif TC", Georgia, serif; font-size: 13px; font-weight: 650; color: var(--ink); line-height: 1.45; }
+    .chain-step .chain-detail { font-size: 11px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
+    .chain-step.done { border-color: #c9d9cd; background: #f3f7f2; }
+    .chain-step.done .chain-state, .chain-step.done .chain-mark { color: #3f6150; }
+    .chain-step.todo .chain-state, .chain-step.todo .chain-mark { color: #8a5a3f; }
+    .outline-volume-line { margin-top: 8px; color: var(--ink-soft); font-size: 11.5px; line-height: 1.65; }
+    .outline-volume-line b { color: var(--plum-dark); font-weight: 650; }
+    .outline-volume-line.muted { color: var(--muted); }
 
     /* Tickets */
     .ticket { padding: 12px 14px; margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; }
@@ -489,6 +505,59 @@
     .affection .progress-bar { flex: 1; height: 6px; }
     .affection-num { min-width: 38px; color: var(--ink-soft); font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
 
+    /* Bible quick builder */
+    .chip.active { border-color: var(--plum); background: var(--plum-soft); color: var(--plum-dark); font-weight: 600; }
+    .bible-builder { padding: 18px; margin-bottom: 16px; }
+    .builder-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .builder-block { margin-top: 16px; }
+    .builder-label { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; margin-bottom: 8px; color: var(--ink); font-size: 12px; font-weight: 700; }
+    .builder-label small { color: var(--muted); font-size: 10.5px; font-weight: 500; }
+    .preset-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .preset-btn { padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; color: var(--ink-soft); text-align: left; transition: .14s ease; }
+    .preset-btn:hover { border-color: #c9a9be; background: #fcf7fa; }
+    .preset-btn.active { border-color: var(--plum); background: var(--plum-soft); color: var(--plum-dark); box-shadow: inset 0 0 0 1px rgba(114, 75, 102, .16); }
+    .preset-btn b { display: block; color: inherit; font-size: 12px; font-weight: 650; line-height: 1.4; }
+    .preset-btn span { display: block; margin-top: 2px; overflow: hidden; color: var(--muted); font-size: 10.5px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+    .preset-btn.active span { color: #6d5362; }
+    .builder-hero-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-top: 12px; }
+    .builder-hero-row .field { gap: 5px; font-size: 11px; }
+    .builder-hero-name { flex: 0 1 190px; }
+    .builder-archetypes { flex: 1 1 420px; min-width: 0; }
+    .prog-lib { display: grid; grid-template-columns: 218px minmax(0, 1fr); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fcfaf6; }
+    .prog-nav { padding: 11px 9px; border-right: 1px solid var(--line); background: #faf7f1; max-height: 460px; overflow-y: auto; }
+    .prog-cat + .prog-cat { margin-top: 11px; padding-top: 10px; border-top: 1px solid #ece5da; }
+    .prog-cat-head { display: flex; align-items: center; justify-content: space-between; padding: 0 7px 4px; color: var(--ink); font-size: 11.5px; font-weight: 700; }
+    .prog-cat-head em { display: grid; width: 18px; height: 18px; place-items: center; border-radius: 6px; background: #efe9df; color: var(--muted); font-size: 10px; font-style: normal; font-weight: 600; }
+    .prog-item { position: relative; display: flex; width: 100%; align-items: center; padding: 6px 8px 6px 16px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-soft); font-size: 11.5px; text-align: left; }
+    .prog-item::before { position: absolute; left: 7px; width: 4px; height: 4px; border-radius: 50%; background: #c7bbae; content: ""; }
+    .prog-item:hover { background: #f1ebe2; color: var(--ink); }
+    .prog-item.active { background: var(--plum-soft); color: var(--plum-dark); font-weight: 650; }
+    .prog-item.active::before { background: var(--plum); }
+    .prog-detail { padding: 16px 18px 18px; min-width: 0; }
+    .prog-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .prog-sub { color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: .04em; }
+    .prog-title { margin-top: 3px; font-family: "Noto Serif TC", Georgia, serif; font-size: 19px; font-weight: 650; color: var(--ink); }
+    .prog-desc { margin: 5px 0 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.65; }
+    .prog-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 13px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+    .prog-facts > div { padding: 10px 12px; }
+    .prog-facts > div:nth-child(even) { border-left: 1px solid var(--line); }
+    .prog-facts > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .prog-facts span, .prog-mini-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+    .prog-facts p { margin: 0; color: var(--ink); font-size: 11.5px; line-height: 1.65; }
+    .prog-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin-top: 13px; }
+    .prog-tag { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 7px; background: #f2ede5; color: var(--ink-soft); font-size: 10.5px; line-height: 1.5; }
+    .prog-tag.must { background: var(--sage-soft); color: #3f6150; }
+    .prog-tag.avoid { background: var(--danger-soft); color: #8e3a33; }
+    .prog-notes { display: grid; gap: 8px; margin-top: 13px; }
+    .prog-note { padding: 9px 11px; border-left: 2px solid #d8c6d3; border-radius: 0 8px 8px 0; background: #faf6f2; }
+    .prog-note b { display: block; color: var(--plum-dark); font-size: 11px; font-weight: 650; }
+    .prog-note p { margin: 3px 0 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.65; }
+    .prog-note small { display: block; margin-top: 4px; color: var(--muted); font-size: 10.5px; line-height: 1.6; }
+    .prog-note.ai { border-left-color: #c9b58f; background: #fbf7ee; }
+    .prog-note.ai b { color: #74531e; }
+    .builder-output { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+    .builder-preview { min-height: 230px; background: #faf7f1; font-family: "Noto Sans TC", monospace; font-size: 11.5px; line-height: 1.75; resize: vertical; }
+
     /* Bible lore & team editor & skills */
     .lore-card { padding: 15px 16px; margin-bottom: 12px; }
     .lore-entry { display: flex; align-items: flex-start; gap: 8px; padding: 9px 0; border-bottom: 1px solid #f0ede7; font-size: 12px; line-height: 1.7; }
@@ -529,6 +598,7 @@
       .review-layout { grid-template-columns: 1fr; }
       .option-grid { grid-template-columns: 1fr; }
       .jury-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .prog-lib { grid-template-columns: 190px minmax(0, 1fr); }
     }
     @media (max-width: 980px) {
       .app { grid-template-columns: 208px minmax(0, 1fr); }
@@ -537,6 +607,13 @@
       .roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kanban { grid-template-columns: 1fr; }
       .two-col { grid-template-columns: 1fr; }
+      .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .chain-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .prog-lib { grid-template-columns: 1fr; }
+      .prog-nav { max-height: 200px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .prog-facts, .prog-groups { grid-template-columns: 1fr; }
+      .prog-facts > div:nth-child(even) { border-left: 0; }
+      .prog-facts > div:nth-child(n+2) { border-top: 1px solid var(--line); }
     }
     @media (max-width: 760px) {
       .app { display: block; }
@@ -560,7 +637,7 @@
       .recent-row .badge { display: none; }
     }
     @media (max-width: 480px) {
-      .roster-grid, .gen-grid, .jury-grid { grid-template-columns: 1fr; }
+      .roster-grid, .gen-grid, .jury-grid, .chain-steps { grid-template-columns: 1fr; }
       .page-heading { align-items: flex-start; }
     }
 
@@ -720,6 +797,382 @@
       "結尾有章尾鉤子，留住讀者",
     ];
 
+    // ------------------------------------------------------------------
+    // 故事聖經快速設定：世界觀、基調、主角屬性人格、推進模式庫
+    // ------------------------------------------------------------------
+    const WORLD_PRESETS = [
+      {
+        id: "isekai", label: "異世界", tagline: "劍與魔法、公會與迷宮",
+        rules: ["魔法有等價代價，不能無詠唱量產", "冒險者公會以等級與委託維生", "迷宮深處藏著未被記錄的規則"],
+        scenes: ["冒險者公會大廳", "城牆外的森林", "地下城入口"],
+        conflicts: ["人類與亞人的隔閡", "王國緊急徵召", "迷宮突然異變"],
+        taboo: "不要突然出現現代科技解圍",
+      },
+      {
+        id: "xianxia", label: "修仙世界", tagline: "靈氣、境界、宗門與因果",
+        rules: ["境界分明，越階挑戰必須付出代價", "靈根與功法各有上限，不能樣樣精通", "心魔與因果會在突破時反噬"],
+        scenes: ["外門藥圃", "藏經閣", "試煉秘境"],
+        conflicts: ["宗門資源鬥爭", "道侶或同門背叛", "天劫將至"],
+        taboo: "不要無代價突破境界",
+      },
+      {
+        id: "campus", label: "校園故事", tagline: "社團、考試與青春煩惱",
+        rules: ["以現實校園為底，除非特別設定否則沒有超自然", "時間跟著學期、考試與社團活動走", "人際距離受教室座位與社團影響"],
+        scenes: ["教室", "天台", "社團辦公室", "放學後的商店街"],
+        conflicts: ["社團存廢危機", "暗戀與誤會", "家庭期待與自我選擇"],
+        taboo: "不要突然超展開成戰鬥或陰謀劇",
+      },
+      {
+        id: "urban-power", label: "都市異能", tagline: "城市裡的隱藏能力者",
+        rules: ["異能必須對社會隱藏，暴露會引來追捕", "每次使用能力都有代價或副作用", "存在管理與監視異能者的組織"],
+        scenes: ["深夜便利店", "捷運末班車", "公寓天臺"],
+        conflicts: ["組織追捕", "能力失控傷及無辜", "日常身分與秘密身分衝突"],
+        taboo: "不要讓異能變成沒有上限的萬能解方",
+      },
+      {
+        id: "scifi-wasteland", label: "科幻末世", tagline: "廢土、資源與生存抉擇",
+        rules: ["資源有限且可計算，補給需要理由", "科技有故障率與權限限制", "輻射與環境會實際致命"],
+        scenes: ["地下避難所", "廢棄商場", "出軌列車殘骸"],
+        conflicts: ["物資爭奪", "AI 協議與人類命令衝突", "變異生物接近"],
+        taboo: "不要憑空出現充足物資或完美設備",
+      },
+      {
+        id: "western-fantasy", label: "西幻魔法", tagline: "王國、教會、學院與貴族",
+        rules: ["魔法受學院與教會規範，禁術會被追查", "貴族血統與契約具有法律效力", "詛咒與奇蹟都需要等價交換"],
+        scenes: ["魔法學院圖書館", "王都議會廳", "邊境小鎮"],
+        conflicts: ["王位繼承鬥爭", "教會異端審判", "契約反噬"],
+        taboo: "不要用現代價值觀直接說教",
+      },
+      {
+        id: "wuxia", label: "武俠江湖", tagline: "門派、恩怨、俠義與內功",
+        rules: ["內力需師承與苦練，沒有無上限的仙術", "受傷與疲勞會影響下一場交手", "江湖名聲與人情規矩有實際後果"],
+        scenes: ["客棧大堂", "山門石階", "渡口茶棚"],
+        conflicts: ["門派仇殺", "鏢銀失竊", "官府通緝"],
+        taboo: "不要飛天遁地超過世界觀設定",
+      },
+      {
+        id: "modern-daily", label: "現代日常", tagline: "小鎮、職場與家庭生活",
+        rules: ["貼近現實生活，問題靠溝通與行動解決", "時間感舒緩但仍有期限與責任", "沒有超自然力量介入"],
+        scenes: ["街角咖啡店", "老宅客廳", "通勤電車"],
+        conflicts: ["工作瓶頸", "家人誤解", "小店倒閉危機"],
+        taboo: "不要突然出現陰謀或超能力",
+      },
+    ];
+
+    const TONE_PRESETS = [
+      { id: "comedy", label: "搞笑", tagline: "反差、吐槽與回馬槍", feel: "輕鬆愉快，會忍不住笑出聲", pacing: "明快，每 2–3 段安排一個笑點或誤會", style: "冷面吐槽、誇張反應、前後呼應的梗", taboo: "不要靠全員降智推動笑點" },
+      { id: "war", label: "戰爭", tagline: "殘酷現實與同袍羈絆", feel: "緊繃、沉重但不失溫度", pacing: "緊湊，每個決策都有傷亡或資源代價", style: "具體戰術、物資清單、傷勢與倫理抉擇", taboo: "不要歌頌無意義殺戮或兒戲化傷亡" },
+      { id: "romance", label: "戀愛", tagline: "心動、拉扯與未說出口", feel: "臉紅心跳、捨不得錯過下一句", pacing: "細膩，每章讓關係前進半步", style: "眼神、距離、停頓與潛台詞", taboo: "不要沒有鋪墊就突然告白" },
+      { id: "mystery", label: "懸疑", tagline: "線索、誤導與不安", feel: "好奇又緊張，想立刻知道真相", pacing: "每章給一條可驗證線索與一個新疑點", style: "公平的誤導、可回溯的細節", taboo: "不要靠巧合解謎或隱藏必要資訊" },
+      { id: "hotblood", label: "熱血", tagline: "燃、友情與突破極限", feel: "想替角色大喊加油", pacing: "每章一場小勝負或關鍵抉擇", style: "具體行動、信念對撞、代價與成長", taboo: "不要只喊口號而沒有實際行動" },
+      { id: "healing", label: "療癒", tagline: "溫柔、留白與被理解", feel: "安心放鬆，像曬過太陽的棉被", pacing: "緩慢，留有生活細節與呼吸空間", style: "食物、季節、光線與小動作", taboo: "不要硬塞狗血衝突或說教" },
+      { id: "dark", label: "黑暗", tagline: "壓迫、灰色道德與代價", feel: "不安、凝重，卻忍不住想看下去", pacing: "沉重，每個選擇都留下傷痕", style: "冷靜敘述、殘酷但不獵奇", taboo: "不要為黑而黑或無意義虐待角色" },
+      { id: "daily", label: "日常", tagline: "生活感、幽默與小確幸", feel: "親切、放鬆，像認識這群人很久", pacing: "平穩，每章完成一件小事或解開一個小誤會", style: "生活對白、季節感、細節幽默", taboo: "不要突然跳到毀天滅地的大陰謀" },
+    ];
+
+    const HERO_ARCHETYPES = [
+      { id: "underdog", label: "廢柴逆襲", outer: "從被看不起到證明自己", inner: "不相信自己值得被託付", arc: "學會借力、承擔責任並接受夥伴" },
+      { id: "hidden-genius", label: "天才藏拙", outer: "避開關注、安穩度日", inner: "害怕被真正看見與期待", arc: "在關鍵時刻出手，找到想守護的人" },
+      { id: "hotblood", label: "熱血直球", outer: "保護重要的人與夥伴", inner: "衝動行事、常忽略他人感受", arc: "學會停下來傾聽與計算代價" },
+      { id: "sharp-tongue", label: "冷面毒舌", outer: "乾淨俐落完成任務", inner: "用刻薄掩飾在乎與不安", arc: "願意說出真心話並接受幫助" },
+      { id: "caregiver", label: "溫柔照顧者", outer: "守住大家的日常與笑容", inner: "不敢麻煩別人、習慣獨自硬撐", arc: "學會被照顧，也允許自己軟弱" },
+      { id: "schemer", label: "腹黑軍師", outer: "用計策掌控局面與資源", inner: "不信任他人、凡事留後手", arc: "找到值得託付的同伴並放下部分控制" },
+    ];
+
+    const HERO_TRAITS = [
+      { id: "stubborn-soft", label: "嘴硬心軟" },
+      { id: "optimistic", label: "樂觀衝動" },
+      { id: "cautious", label: "謹慎多疑" },
+      { id: "loyal", label: "忠誠護短" },
+      { id: "curious", label: "好奇求知" },
+      { id: "lazy", label: "慵懶怕麻煩" },
+      { id: "perfectionist", label: "完美主義" },
+      { id: "empathetic", label: "溫柔共感" },
+    ];
+
+    const PROGRESSION_CATEGORIES = [
+      { id: "growth", label: "成長冒險", modes: ["dungeon", "levelup", "explore"] },
+      { id: "relationship", label: "關係情感", modes: ["romance-pull", "ensemble", "chase-wife"] },
+      { id: "business", label: "建設經營", modes: ["family-business", "operation", "territory", "farming"] },
+      { id: "healing", label: "日常治癒", modes: ["slow-life", "companion", "small-shop", "healing-daily"] },
+      { id: "satisfaction", label: "爽感推進", modes: ["face-slap", "hidden-strength", "kicked-party", "invincible"] },
+    ];
+
+    const PROGRESSION_MODES = {
+      dungeon: {
+        label: "副本闖關", subtitle: "以一個個可通關的副本累積戰果與線索。",
+        drive: "眼前有明確的入口、規則與通關條件，破關才能拿到獎勵或救人。",
+        payoff: "通關的掌控感、成長證明與下一層副本的期待。",
+        chapterUnit: "每章一個小關卡：進場 → 摸清規則 → 踩坑 → 破解 → 帶走獎勵或新伏筆。",
+        stagePayoff: "卷末打通核心副本，揭開主線真相或打開新區域。",
+        units: ["探索房間", "破解機關", "首領戰", "取得關鍵道具"],
+        conflicts: ["規則限制", "隊友分歧", "時間壓力", "隱藏首領"],
+        must: ["明確目標", "通關代價", "新線索"],
+        avoid: ["無規則硬闖", "主角光環秒殺", "獎勵憑空出現"],
+        solution: "讓主角靠觀察與嘗試找出規則漏洞，付出資源或傷勢代價後破關。",
+        notSuitable: "長期沒有關卡目標、只靠日常對話推進的故事。",
+        aiNote: "每章至少給讀者一個「學到新規則」或「拿到新道具」的進度感，不要只打完架就結束。",
+      },
+      levelup: {
+        label: "升級成長", subtitle: "以看得見的變強與突破瓶頸推動讀者追更。",
+        drive: "主角的數值、技能或心智每章都比上一章更強，弱點逐步被補上。",
+        payoff: "看見努力變成實力的累積感，以及突破瓶頸的爽快。",
+        chapterUnit: "每章安排一次練習或實戰 → 暴露不足 → 調整方法 → 小幅突破。",
+        stagePayoff: "卷末完成一次大境界或關鍵能力突破，足以挑戰更高層級敵人。",
+        units: ["修練", "實戰驗證", "瓶頸", "突破"],
+        conflicts: ["資源不足", "天賦上限", "急於求成", "師父隱瞞"],
+        must: ["可量化成長", "失敗代價", "新能力限制"],
+        avoid: ["無理由跳級", "升級只靠口頭宣布", "舊問題消失太快"],
+        solution: "用具體訓練與失敗換取成長，突破後立刻給出新限制或更強敵人。",
+        notSuitable: "角色從第一章就無敵、不需要成長弧線的故事。",
+        aiNote: "寫清楚「學到什麼、付出什麼、下次能用在哪」，不要只寫「他變強了」。",
+      },
+      explore: {
+        label: "探索冒險", subtitle: "用未知地圖、遺跡與新規則餵養讀者的好奇心。",
+        drive: "未知地圖、遺跡與新種族持續拋出「前面有什麼」的懸念。",
+        payoff: "發現新地點、新規則與世界真相的驚奇感。",
+        chapterUnit: "每章離開熟悉區域，發現一處新場景、一個異常與一條待解線索。",
+        stagePayoff: "卷末拼出區域全貌，找到通往下一張地圖的入口。",
+        units: ["新地圖", "遺跡線索", "遭遇", "地圖全貌"],
+        conflicts: ["補給斷絕", "地形陷阱", "原住民敵意"],
+        must: ["新場景細節", "可驗證線索", "返程風險"],
+        avoid: ["走馬看花", "一次倒完所有設定", "沒有收穫的迷路"],
+        solution: "讓探索本身帶來實際收穫與損失，並把發現連回主線目標。",
+        notSuitable: "場景固定、以人際對話為主的室內劇。",
+        aiNote: "每個新場景至少給一個感官細節與一個能推動主線的物件，不要只寫風景。",
+      },
+      "romance-pull": {
+        label: "戀愛拉扯", subtitle: "兩人明明在意，卻因身分、誤會或時機無法坦白。",
+        drive: "兩人互相在意，卻被身分、誤會或時機卡住，想靠近又不敢跨出那一步。",
+        payoff: "曖昧升溫、試探與關係往前半步的心動。",
+        chapterUnit: "每章一次靠近 → 被打斷或退縮 → 留下下一次見面的理由。",
+        stagePayoff: "卷末關係確認或重大誤會解開，但拋出新的阻礙。",
+        units: ["試探", "誤會", "共同事件", "心意確認"],
+        conflicts: ["身分差距", "舊情糾葛", "家族反對", "口是心非"],
+        must: ["距離變化", "未說出口的台詞", "關係進展半步"],
+        avoid: ["無理由冷戰", "突然告白", "第三者硬降智"],
+        solution: "用事件逼迫兩人合作，在具體行動中看見對方的真心。",
+        notSuitable: "完全沒有感情線或關係一直停滯不前的故事。",
+        aiNote: "用動作、停頓與環境細節寫心動，不要用旁白直接宣布「他愛上她了」。",
+      },
+      ensemble: {
+        label: "群像羈絆", subtitle: "一群各有缺點的夥伴，從磨合到互相信任。",
+        drive: "各有目標與心結的夥伴被迫同行，從摩擦走向並肩。",
+        payoff: "角色群的化學反應、彼此救援與並肩作戰的感動。",
+        chapterUnit: "每章聚焦一位成員的專長與心結，讓團隊因他往前一步。",
+        stagePayoff: "卷末全員合力渡過危機，彼此關係重新定位。",
+        units: ["分工合作", "衝突磨合", "個人回", "並肩作戰"],
+        conflicts: ["理念分歧", "過去陰影", "資源分配"],
+        must: ["每人獨特功能", "關係變化", "團隊代價"],
+        avoid: ["工具人化", "只靠主角一人解決", "台詞全員同一種口氣"],
+        solution: "讓最不被看好的成員用自己在意的事補上關鍵缺口。",
+        notSuitable: "單人舞台、其他人只當背景的故事。",
+        aiNote: "對白要讓人一聽就知道是誰在說話，每位成員在章節中的功能不可重複。",
+      },
+      "chase-wife": {
+        label: "追妻火葬場", subtitle: "曾經傷害或錯過的一方，付出代價追回對方。",
+        drive: "追方終於明白自己失去了什麼，想挽回卻必須先承受被拒絕。",
+        payoff: "悔悟、吃醋與遲來的珍惜帶來的補償快感。",
+        chapterUnit: "每章讓追方看見受方的新生活 → 嘗試挽回 → 被拒絕或付出更大代價。",
+        stagePayoff: "卷末追方真正理解傷口來源，關係出現轉機或徹底放下。",
+        units: ["失去", "挽回", "拒絕", "真正理解"],
+        conflicts: ["舊傷未癒", "新對象出現", "自尊拉扯"],
+        must: ["追方具體改變", "受方自主選擇", "代價累積"],
+        avoid: ["道德綁架", "受害者原諒太快", "只虐不給理由"],
+        solution: "讓追方用長期行動證明改變，並尊重受方說不的權利。",
+        notSuitable: "沒有前史傷口、雙方一直甜寵無衝突的故事。",
+        aiNote: "虐點要落在具體事件，不要用誤會拖整卷；受方要有自己的事業或目標。",
+      },
+      "family-business": {
+        label: "家族經營", subtitle: "家族事業或老店在危機中求生存，家人各有盤算與牽掛。",
+        drive: "家業遇危機，家人各有立場，必須一邊算帳一邊處理親情。",
+        payoff: "家人從互相埋怨到分工合作，把家業慢慢撐起來。",
+        chapterUnit: "每章處理一筆生意、一場家庭會議或一次外部打壓。",
+        stagePayoff: "卷末家族事業站穩腳步，或完成關鍵轉型。",
+        units: ["帳本危機", "家族會議", "客戶談判", "轉型"],
+        conflicts: ["繼承權", "債務", "親情與利益"],
+        must: ["具體數字或成果", "家人立場差異", "小勝利"],
+        avoid: ["金手指瞬間致富", "長輩集體降智", "只吵架不成事"],
+        solution: "讓主角用可行的經營判斷與溝通，一次解決一個小問題。",
+        notSuitable: "完全沒有家族或組織關係的獨行故事。",
+        aiNote: "經營成果要具體（營收、客源、庫存），不要只說「生意變好了」。",
+      },
+      operation: {
+        label: "經營流", subtitle: "從一間小店或小隊開始，靠策略與服務把事業做大。",
+        drive: "主角想讓自己的店、品牌或團隊活下來，並且一步步壯大。",
+        payoff: "看數字成長、口碑擴散與競爭對手吃癟的成就感。",
+        chapterUnit: "每章設定一個經營目標 → 遇到變數 → 調整策略 → 得到可量化成果。",
+        stagePayoff: "卷末開分店、拓展新市場或打敗關鍵對手。",
+        units: ["拉客", "成本控制", "服務升級", "擴張"],
+        conflicts: ["同業打壓", "資金斷鏈", "員工流失"],
+        must: ["目標客群", "成本或營收變化", "顧客回饋"],
+        avoid: ["無腦漲價", "客人自動上門", "忽略失敗紀錄"],
+        solution: "用一次小失敗測出問題，再用創意與服務補救。",
+        notSuitable: "主角沒有事業目標、世界也沒有交易體系的故事。",
+        aiNote: "每章給一個能被讀者記住的經營妙招，不要只列流水帳。",
+      },
+      territory: {
+        label: "領地建設", subtitle: "荒地或邊境在主角手中一步步變成家園。",
+        drive: "荒地需要人口、資源與制度，主角得在有限條件下做出取捨。",
+        payoff: "領地從一無所有到繁榮的建設感與歸屬感。",
+        chapterUnit: "每章解決一項民生或防務問題，帶來新居民、新建築或新制度。",
+        stagePayoff: "卷末領地挺過一次大考驗，能與周圍勢力平起平坐。",
+        units: ["開墾", "招人", "貿易", "防衛"],
+        conflicts: ["外敵威脅", "天災", "內部派系"],
+        must: ["資源分配", "建設成果", "人民反饋"],
+        avoid: ["一切都自動完成", "只蓋房子不寫人", "沒有代價的擴張"],
+        solution: "讓主角在有限資源下做取捨，並讓居民參與解決問題。",
+        notSuitable: "舞台一直是單一房間、沒有集體生活可寫的故事。",
+        aiNote: "把鏡頭放在具體居民與具體建設上，避免只寫領地數據。",
+      },
+      farming: {
+        label: "種田流", subtitle: "以土地、季節與收成累積穩穩的幸福。",
+        drive: "播種、照顧、收成，靠雙手把日子過好。",
+        payoff: "踏實的累積感，以及鄰里之間的小溫暖。",
+        chapterUnit: "每章完成一件農事或手作，遇到一個小麻煩並解決。",
+        stagePayoff: "卷末收成季或新居落成，生活品質明顯升級。",
+        units: ["播種", "照料", "收成", "加工"],
+        conflicts: ["天候", "蟲害", "土地糾紛"],
+        must: ["具體工序", "季節感", "一點小確幸"],
+        avoid: ["突然變宮鬥", "數值暴衝", "忽略勞動細節"],
+        solution: "用生活智慧與鄰里互助度過危機，不急著引入巨大陰謀。",
+        notSuitable: "需要高度緊湊衝突與政治鬥爭的故事。",
+        aiNote: "寫出植物、食物與天氣的感官細節，讓每一步勞動有重量。",
+      },
+      "slow-life": {
+        label: "慢生活", subtitle: "離開高壓生活，在鄉間或小城重新找到呼吸的節奏。",
+        drive: "好好吃飯、睡覺、打掃，重新感覺自己活著。",
+        payoff: "放慢步調的療癒感與「這樣也不錯」的安心。",
+        chapterUnit: "每章一件日常小事：煮飯、打掃、散步、和鄰居閒聊。",
+        stagePayoff: "卷末主角卸下過去的心結，開始真正把這裡當家。",
+        units: ["做飯", "散步", "大掃除", "寫信"],
+        conflicts: ["舊工作陰影", "身體疲勞", "新環境不適應"],
+        must: ["寧靜細節", "生活選擇", "心境微變化"],
+        avoid: ["強行狗血", "反派突然上門", "毫無變化的流水帳"],
+        solution: "用習慣養成與小互動化解心結，不用大事件硬推。",
+        notSuitable: "需要快速升級或高密度戰鬥的故事。",
+        aiNote: "日常細節要有溫度與氣味，但每章仍需一個微小變化。",
+      },
+      companion: {
+        label: "陪伴療癒", subtitle: "孤單的人或生物在相處中慢慢修復彼此。",
+        drive: "有人需要被照顧，也有人想學會怎麼陪在旁邊。",
+        payoff: "被理解、被需要與有人陪伴的安心感。",
+        chapterUnit: "每章一次照顧或傾聽，讓關係更靠近一點。",
+        stagePayoff: "卷末原本封閉的角色願意說出真心話或接受幫助。",
+        units: ["傾聽", "照顧", "小約定", "坦白"],
+        conflicts: ["過去創傷", "不敢依賴", "分離焦慮"],
+        must: ["感官安撫", "關係距離變化", "尊重界線"],
+        avoid: ["聖母式拯救", "說教式療癒", "逼對方立刻好起來"],
+        solution: "讓陪伴體現在具體行動與等待，不急著把傷口治好。",
+        notSuitable: "以競技、權謀或快節奏冒險為主的故事。",
+        aiNote: "少用心理術語，透過煮一杯熱茶、留一盞燈這類動作寫療癒。",
+      },
+      "small-shop": {
+        label: "小店日常", subtitle: "一間小店、攤位或工作室迎接形形色色的客人。",
+        drive: "客人帶著煩惱上門，主角用手藝或觀察替他們解決小問題。",
+        payoff: "單元劇式的滿足感：煩惱來、小禮物或好心情走。",
+        chapterUnit: "每章一位客人與一個小委託，主角用自己的專長幫忙。",
+        stagePayoff: "卷末小店打出名聲，主角也找到自己的歸屬。",
+        units: ["接待", "客人的煩惱", "手藝解方", "客人回饋"],
+        conflicts: ["奧客", "同業競爭", "原料短缺"],
+        must: ["店內氛圍", "客人的具體改變", "主角手藝"],
+        avoid: ["客人個個壞人", "主角突然無所不能", "店面像背景板"],
+        solution: "靠真誠聆聽與扎實手藝解決問題，偶爾也接受客人的幫助。",
+        notSuitable: "沒有固定場所與人際流動的冒險故事。",
+        aiNote: "給小店一個記憶點（招牌商品、貓、老鐘），每章讓它自然出現。",
+      },
+      "healing-daily": {
+        label: "治癒日常", subtitle: "在輕鬆幽默的日常裡修補疲憊的心情。",
+        drive: "一群有點笨拙的人，每天用善意把小麻煩變成笑聲。",
+        payoff: "會心一笑與被溫柔接住的輕鬆感。",
+        chapterUnit: "每章一個小誤會或小難題，以溫柔而不是說教收尾。",
+        stagePayoff: "卷末大家形成像家一樣的默契，準備迎接下一季日常。",
+        units: ["小誤會", "幫忙", "分享食物", "一起回家"],
+        conflicts: ["面子問題", "小嫉妒", "天氣搗蛋"],
+        must: ["輕鬆對白", "善意行動", "結尾暖意"],
+        avoid: ["刻意煽情", "說教", "突然黑化"],
+        solution: "讓角色用笨拙但真誠的方式和好，保留不完美的餘味。",
+        notSuitable: "需要殘酷現實或高壓陰謀的故事。",
+        aiNote: "每章至少一個讓人嘴角上揚的細節，不要硬用網路流行梗搞笑。",
+      },
+      "face-slap": {
+        label: "打臉流", subtitle: "輕視主角的人一次又一次被現實打臉。",
+        drive: "有人看不起主角，主角用結果證明對方錯了。",
+        payoff: "被低估後翻盤的痛快感與圍觀者的震驚。",
+        chapterUnit: "每章一次質疑 → 主角低調準備 → 公開亮出實力 → 對方付出代價。",
+        stagePayoff: "卷末關鍵勢力全面改觀，主角站上更大舞台。",
+        units: ["質疑", "準備", "公開亮劍", "反轉"],
+        conflicts: ["勢利親戚", "職場打壓", "公開比試"],
+        must: ["先抑後揚", "可驗證實力", "圍觀者反應"],
+        avoid: ["反派無腦送頭", "打臉太頻繁麻痺", "主角先開口嘲諷"],
+        solution: "讓證據與結果自己說話，主角保持克制或專注目標。",
+        notSuitable: "低調寫實、沒有人際衝突的日常故事。",
+        aiNote: "打臉前要先讓讀者真的替主角憋屈，打臉後給對方一個合理反應。",
+      },
+      "hidden-strength": {
+        label: "扮豬吃虎", subtitle: "刻意隱藏實力或身分，在關鍵時刻露出真本事。",
+        drive: "主角不想被看見，卻總被推到不得不出手的位置。",
+        payoff: "身分揭露與眾人震驚的反差快感。",
+        chapterUnit: "每章鋪一個「他好像不簡單」的細節 → 被看輕 → 關鍵時刻小露一手。",
+        stagePayoff: "卷末身分在重要場合半公開，引來新盟友與新敵人。",
+        units: ["隱藏", "被看輕", "關鍵出手", "身分線索"],
+        conflicts: ["試探", "誤會", "舊識認出"],
+        must: ["可重讀的伏筆", "合理隱瞞動機", "克制的反差"],
+        avoid: ["降智圍觀", "無限制裝弱", "隱瞞理由薄弱"],
+        solution: "讓隱瞞有清楚原因（避禍、保護他人、任務），出手也要付代價。",
+        notSuitable: "主角已經公開最強且不需要隱藏身分的故事。",
+        aiNote: "每次裝弱都要留下一個可驗證的小細節，讓重看時成立。",
+      },
+      "kicked-party": {
+        label: "退隊流", subtitle: "被隊伍以荒謬理由排除，離開後證明自己的真正價值。",
+        drive: "主角被趕走，必須在新的地方證明自己不是沒用。",
+        payoff: "被錯待後的獨立、被新夥伴珍惜，以及原隊伍後悔的複雜爽感。",
+        chapterUnit: "每章展現主角在新環境的不可替代 → 原隊伍因失去他出問題 → 對比拉大。",
+        stagePayoff: "卷末主角建立自己的歸屬，原隊伍高層付出關鍵代價。",
+        units: ["被逐", "自立", "新夥伴", "原隊崩潰"],
+        conflicts: ["原隊求復合", "新舊隊友張力", "資源不足"],
+        must: ["不可替代的具體能力", "新關係升溫", "原隊問題可見"],
+        avoid: ["原隊全員降智", "主角立刻無敵", "一直回頭吵架"],
+        solution: "把重心放在主角重建生活的具體成果，讓後悔自然發生而非刻意羞辱。",
+        notSuitable: "沒有團隊關係或主角一開始就獨立的故事。",
+        aiNote: "原隊伍不要寫成純粹壞人，讓誤判有現實理由，主角也要有成長空間。",
+      },
+      invincible: {
+        label: "無敵流", subtitle: "主角實力遠超環境，重點轉為怎麼面對生活與責任。",
+        drive: "主角很強，但真正要解決的是「保護誰、隱藏什麼、要不要出手」。",
+        payoff: "絕對壓制的爽感、反差日常與他人反應的趣味。",
+        chapterUnit: "每章一個日常小麻煩 → 眾人束手無策 → 主角從容解決 → 露出新世界線索。",
+        stagePayoff: "卷末主角面對唯一能威脅自己的存在，或做出重大責任選擇。",
+        units: ["日常委託", "反差處理", "旁人震驚", "更大舞台"],
+        conflicts: ["無聊與孤獨", "規則限制", "親友安危"],
+        must: ["限制或責任", "旁人真實反應", "新的未知"],
+        avoid: ["無代價碾壓", "角色全員降智", "完全沒有緊張感"],
+        solution: "把張力放在情感目標與世界觀新資訊，而不是硬拉低主角實力。",
+        notSuitable: "需要扎實練級與成長曲線的故事。",
+        aiNote: "即使主角無敵，也要讓每一章有情感目標或世界觀新資訊，不能只剩數值展示。",
+      },
+    };
+
+    const bibleBuilder = (() => {
+      const defaults = { world: "isekai", tone: "comedy", archetype: "underdog", traits: ["stubborn-soft"], mode: "dungeon", hero: "" };
+      try {
+        const raw = JSON.parse(localStorage.getItem("bible-builder") || "null");
+        if (raw && typeof raw === "object") {
+          if (WORLD_PRESETS.some(item => item.id === raw.world)) defaults.world = raw.world;
+          if (TONE_PRESETS.some(item => item.id === raw.tone)) defaults.tone = raw.tone;
+          if (HERO_ARCHETYPES.some(item => item.id === raw.archetype)) defaults.archetype = raw.archetype;
+          if (Object.prototype.hasOwnProperty.call(PROGRESSION_MODES, raw.mode)) defaults.mode = raw.mode;
+          if (Array.isArray(raw.traits)) defaults.traits = raw.traits.filter(id => HERO_TRAITS.some(item => item.id === id)).slice(0, 3);
+          if (typeof raw.hero === "string") defaults.hero = raw.hero.slice(0, 24);
+        }
+      } catch (error) {}
+      return defaults;
+    })();
+
+    function persistBibleBuilder() {
+      try { localStorage.setItem("bible-builder", JSON.stringify(bibleBuilder)); } catch (error) {}
+    }
+
     const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
     const stamp = seconds => seconds ? new Date(seconds * 1000).toLocaleDateString("zh-TW", { month: "short", day: "numeric" }) : "剛剛";
     const statusLabel = s => ({ draft: "草稿", review: "待檢討", final: "定稿" }[s] || "草稿");
@@ -739,6 +1192,35 @@
     const roleForSkill = skillId => SKILL_ROLES[skillId] || { role: "lead_writer", task: "write_scene" };
     const chapterById = id => state.chapters.find(ch => ch.id === id) || null;
     const chapterOutline = id => (state.outline.chapters || {})[id] || null;
+    const chapterVolume = id => {
+      const outline = chapterOutline(id);
+      if (!outline || !outline.volume_id) return null;
+      return (state.outline.volumes || []).find(volume => volume.id === outline.volume_id) || null;
+    };
+    // 故事構想留空時的自動草稿：已拍板走向優先，其次由章綱與場景細綱組出。
+    // 後端也會注入同一份大綱，所以重新整理頁面或換裝置都不會斷線。
+    function outlineAutoBrief(chapterId) {
+      const outline = chapterOutline(chapterId);
+      if (!outline) return "";
+      if (outline.chosen_option) return outlineOptionBrief(outline.chosen_option);
+      const parts = [];
+      const push = (label, value) => {
+        const text = String(value || "").trim();
+        if (text) parts.push(`${label}：${text}`);
+      };
+      push("章節目標", outline.goal);
+      push("阻礙", outline.obstacle);
+      push("轉折", outline.turn);
+      push("代價", outline.cost);
+      push("章尾鉤子", outline.hook);
+      const beats = (outline.beats || []).filter(beat => String(beat.text || "").trim());
+      if (beats.length) {
+        parts.push(`場景細綱：${beats.map(beat => `${beat.done ? "[x] " : "[ ] "}${String(beat.text).trim()}`).join("；")}`);
+      }
+      if (!parts.length) return "";
+      parts.push("請依本章三級大綱（所屬卷綱、章綱、場景細綱）撰寫本節場景，保留角色聲線並與前文無縫銜接。");
+      return parts.join("\n");
+    }
     const latestReview = id => (state.reviewsLatest || {})[id] || null;
     const todayWords = () => Number(state.tracker.daily?.[twDateKey()]?.words || 0);
     const signed = n => `${n > 0 ? "+" : ""}${n}`;
@@ -1017,7 +1499,7 @@
       const steps = [
         ["企劃與聖經", `總編 ${chief?.name || "霧島蒼"} · 設定師 ${keeper?.name || "劉川莉央"}`, bibleReady ? "聖經已備" : "待補聖經", bibleReady],
         ["分段初稿", `主筆 ${writer?.name || "總撰寫"}`, `${drafts} 章草稿中`, drafts > 0],
-        ["陪審團與局部重寫", `5 組人格評審（${editor?.name || "月縞澪"}＋閱讀檢討組）→ 主筆`, `${state.reviewSummary.total || 0} 次初審 · 退修率 ${state.reviewSummary.rejection_rate || 0}%`, (state.reviewSummary.total || 0) > 0],
+        ["陪審團與局部重寫", `5 組專業視角評審（${editor?.name || "月縞澪"}＋閱讀檢討組）→ 主筆`, `${state.reviewSummary.total || 0} 次初審 · 退修率 ${state.reviewSummary.rejection_rate || 0}%`, (state.reviewSummary.total || 0) > 0],
         ["設定回寫與定稿", `設定師 ${keeper?.name || "劉川莉央"} → 老闆拍板`, `${finals} 章已定稿`, finals > 0],
       ];
 
@@ -1085,6 +1567,11 @@
       const editing = state.volumeEditing ? volumes.find(volume => volume.id === state.volumeEditing) : null;
       const optionRecord = chapter ? state.outline.options?.[chapter.id] : null;
       const options = optionRecord?.options || [];
+      const volumeCounts = {};
+      Object.entries(state.outline.chapters || {}).forEach(([cid, item]) => {
+        if (!item?.volume_id || !chapterById(cid)) return;
+        volumeCounts[item.volume_id] = (volumeCounts[item.volume_id] || 0) + 1;
+      });
       const volumeChoices = `<option value="">（未歸卷）</option>${volumes.map(volume => `<option value="${esc(volume.id)}" ${outline.volume_id === volume.id ? "selected" : ""}>${esc(volume.title)}</option>`).join("")}`;
 
       const volumeCards = volumes.length
@@ -1095,6 +1582,7 @@
             ${volume.mid ? `<p><b>中段轉折：</b>${esc(volume.mid)}</p>` : ""}
             ${volume.climax ? `<p><b>高潮：</b>${esc(volume.climax)}</p>` : ""}
             ${volume.hook ? `<p><b>卷尾鉤子：</b>${esc(volume.hook)}</p>` : ""}
+            <div class="meta">${volumeCounts[volume.id] ? `<b>已歸卷章節：</b>${volumeCounts[volume.id]} 章（生成時會注入本卷卷綱）` : "尚未有章節歸入此卷"}</div>
             <div class="volume-actions"><button class="button secondary xs" data-action="edit-volume" data-id="${esc(volume.id)}">編輯</button><button class="button ghost xs" data-action="delete-volume" data-id="${esc(volume.id)}">刪除</button></div>
           </article>`).join("")}</div>`
         : `<div class="empty">還沒有卷綱。先新增第一卷：寫清楚這一卷的目標、中段轉折、高潮與卷尾鉤子。</div>`;
@@ -1111,7 +1599,7 @@
         </div>
         <div class="gen-actions">
           <span class="hint">${editing ? "修改後儲存，章綱的歸卷會自動沿用。" : "可先新增多卷，再到下方把章節歸進對應的卷。"}</span>
-          <div class="toolbar-actions">${editing ? `<button class="button secondary small" data-action="cancel-volume">取消編輯</button>` : ""}<button class="button small" data-action="save-volume">${editing ? "更新卷綱" : "＋ 新增卷綱"}</button></div>
+          <div class="toolbar-actions"><button class="button ghost small" data-page="bible">① 第一級總綱：開啟故事聖經 →</button>${editing ? `<button class="button secondary small" data-action="cancel-volume">取消編輯</button>` : ""}<button class="button small" data-action="save-volume">${editing ? "更新卷綱" : "＋ 新增卷綱"}</button></div>
         </div>
       </section>`;
 
@@ -1133,7 +1621,7 @@
               </div>
               ${outline.hook_review ? `<div class="hook-review"><b>總編鉤子審核：</b>\n${esc(outline.hook_review)}</div>` : ""}
               <div class="gen-actions">
-                <span class="hint">儲存後，主筆生成時會自動注入這份章綱。</span>
+                <span class="hint">儲存後，生成時會自動注入：所屬卷綱＋章綱＋已拍板走向＋場景細綱（故事構想留空也能生成）。</span>
                 <div class="toolbar-actions">
                   <button class="button secondary small" data-action="review-hook">⌕ 總編審核章尾鉤子</button>
                   <button class="button small" data-action="save-outline">儲存章綱</button>
@@ -1141,9 +1629,9 @@
               </div>
             </section>
             <section class="card integration-card">
-              <div class="integration-heading"><div class="integration-mark">✧</div><div><h2>劇情推演：三個走向，老闆拍板</h2><p>總編 ${esc(teamMember("chief_editor")?.name || "霧島蒼")} 依章綱、聖經與前文尾段推演；只企劃，不寫正文。</p></div></div>
+              <div class="integration-heading"><div class="integration-mark">✧</div><div><h2>劇情推演：三個走向，老闆拍板</h2><p>總編 ${esc(teamMember("chief_editor")?.name || "霧島蒼")} 依卷綱、章綱、聖經與前文尾段推演；只企劃，不寫正文。</p></div></div>
               <div class="row-between" style="margin-bottom:10px">
-                <span class="hint">每個選項都有衝突點與章尾鉤子；拍板後自動把走向帶入寫作台的「故事構想」。</span>
+                <span class="hint">推演前會先自動存下畫面上的章綱；每個選項都有衝突點與章尾鉤子，拍板後自動帶入故事構想（保留你原本手寫的構想）。</span>
                 <button class="button small" data-action="plot-options">✧ 推演 3 個走向</button>
               </div>
               ${chosen ? `<div class="chosen-banner"><div><strong>已拍板：${esc(chosen.title)}</strong><span>${esc(chosen.direction)}${chosen.conflict ? `　·　衝突：${esc(chosen.conflict)}` : ""}${chosen.hook ? `　·　鉤子：${esc(chosen.hook)}` : ""}</span></div><button class="button small" data-action="use-option">帶入構想並去寫作台 →</button></div>` : ""}
@@ -1161,13 +1649,39 @@
             </section>
           </div>`;
 
+      const selectedVolume = chapter ? chapterVolume(chapter.id) : null;
+      const bibleText = state.bible || "";
+      const coreReady = /##\s*一句話賣點/.test(bibleText);
+      const worldReady = /##\s*(世界觀|世界規則)/.test(bibleText);
+      const bibleReady = coreReady || worldReady;
+      const coreFields = ["goal", "obstacle", "turn", "cost", "hook"].filter(key => String(outline[key] || "").trim()).length;
+      const todoBeats = beats.filter(beat => !beat.done).length;
+      const outlineReady = Boolean(String(outline.goal || "").trim() && String(outline.hook || "").trim());
+      const autoBrief = chapter ? outlineAutoBrief(chapter.id) : "";
+      const chainSteps = [
+        { key: "bible", page: "bible", k: "① 總綱", name: "故事聖經", done: bibleReady, mark: bibleReady ? "已設定" : "待設定",
+          detail: bibleReady ? `${coreReady ? "一句話賣點 ✓" : "一句話賣點 —"}・${worldReady ? "世界觀 ✓" : "世界觀 —"}` : "一句話賣點與世界觀尚未填寫，主筆會少了最高指導原則。" },
+        { key: "volume", page: "outline", k: "② 卷綱", name: selectedVolume ? selectedVolume.title : "尚未歸卷", done: Boolean(selectedVolume), mark: selectedVolume ? "已歸卷" : "待指定",
+          detail: selectedVolume ? `${selectedVolume.goal ? `開卷目標：${selectedVolume.goal}` : "未填開卷目標"}${selectedVolume.hook ? `・卷尾鉤子：${selectedVolume.hook}` : ""}` : "在下方「所屬卷」指定本章屬於哪一卷，卷綱才會一起注入生成。" },
+        { key: "outline", page: "outline", k: "③ 章綱", name: outlineReady ? "章綱與細綱已成形" : "章綱尚未成形", done: outlineReady, mark: `${coreFields}/5 欄`,
+          detail: `核心欄位 ${coreFields}/5・場景細綱 ${beats.length} 拍${beats.length ? `（待寫 ${todoBeats} 拍）` : ""}` },
+        { key: "generate", page: "write", k: "④ 生成", name: bibleReady && outlineReady ? "可一鍵生成" : "先補齊前三級", done: bibleReady && outlineReady, mark: bibleReady && outlineReady ? "READY" : "NOT YET",
+          detail: chosen ? `已拍板走向：${chosen.title}` : (autoBrief ? "故事構想留空時，會自動套用大綱。" : "需要故事構想或章綱才能生成。") },
+      ];
+      const readyCount = chainSteps.filter(step => step.done).length;
+      const chainCard = chapter ? `<section class="card chain-card section-gap" id="outline-chain">
+        <div class="row-between"><div><div class="card-title">三級串接檢查</div><div class="card-sub">${esc(chapter.title)}：① 總綱 → ② 卷綱 → ③ 章綱與細綱 → ④ 生成，四步都到位才不容易寫偏</div></div><span class="eyebrow" id="chain-ready">${readyCount} / 4 就緒</span></div>
+        <div class="chain-steps">${chainSteps.map(step => `<button type="button" class="chain-step ${step.done ? "done" : "todo"}" data-page="${step.page}" data-chain-key="${step.key}"><span class="chain-k">${esc(step.k)}<span class="chain-mark">${esc(step.mark)}</span></span><span class="chain-state">${step.done ? "✓" : "○"} ${esc(step.name)}</span><span class="chain-detail">${esc(step.detail)}</span></button>`).join("")}</div>
+      </section>` : "";
+
       return heading(
         "企劃桌 · Outline",
         "先把骨架搭好，再讓主筆動筆。",
-        "三級大綱：總綱（故事聖經）→ 卷綱 → 章綱（目標／阻礙／轉折／代價／鉤子＋場景細綱）。卡關時讓總編推演三個走向，由老闆拍板。",
+        "三級大綱：總綱（故事聖經）→ 卷綱 → 章綱（目標／阻礙／轉折／代價／鉤子＋場景細綱）。三級會一起注入生成、審稿與修訂；卡關時讓總編推演三個走向，由老闆拍板。",
         `<button class="button secondary" data-page="write">前往寫作台 →</button>${chapter ? `<button class="button" data-open="${esc(chapter.id)}">繼續寫本章 →</button>` : ""}`
       ) +
-      `<section class="card"><div class="card-head"><div><div class="card-title">卷綱（第一級＋第二級）</div><div class="card-sub">總綱寫在故事聖經的「一句話賣點」；卷綱管理一整卷的起承轉合</div></div><span class="eyebrow">${volumes.length} VOLUMES</span></div><div class="card-body">${volumeCards}</div></section>` +
+      chainCard +
+      `<section class="card"><div class="card-head"><div><div class="card-title">卷綱（第二級）</div><div class="card-sub">第一級總綱（一句話賣點、世界觀、角色）寫在故事聖經；卷綱承接總綱，管理一整卷的起承轉合</div></div><span class="eyebrow">${volumes.length} VOLUMES</span></div><div class="card-body">${volumeCards}</div></section>` +
       volumeForm +
       `<div class="card section-gap" style="padding:14px 18px"><div class="row-between">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><strong style="font-size:12.5px;white-space:nowrap">企劃章節：</strong><select id="outline-chapter-select" class="select-input" style="max-width:360px">${chapterList.length ? chapterList.map(ch => `<option value="${esc(ch.id)}" ${chapter && ch.id === chapter.id ? "selected" : ""}>${esc(ch.title)}（${ch.words.toLocaleString()} 字 · ${statusLabel(ch.status)}）</option>`).join("") : `<option value="">尚未建立章節</option>`}</select>${chapter ? statusBadge(chapter.status) : ""}</div>
@@ -1190,11 +1704,14 @@
       const outline = chapter ? chapterOutline(chapter.id) : null;
       const chosen = outline?.chosen_option || null;
       const beats = outline?.beats || [];
-      const outlineHasContent = Boolean(outline && (chosen || outline.goal || outline.obstacle || outline.turn || outline.cost || outline.hook || beats.length));
-      const briefValue = chapter ? (state.briefs[chapter.id] || "") : "";
+      const volume = chapter ? chapterVolume(chapter.id) : null;
+      const autoBrief = chapter ? outlineAutoBrief(chapter.id) : "";
+      const outlineHasContent = Boolean(outline && (chosen || volume || outline.volume_id || outline.goal || outline.obstacle || outline.turn || outline.cost || outline.hook || beats.length));
+      const briefValue = chapter ? (state.briefs[chapter.id] || autoBrief) : "";
       const outlineSummary = outlineHasContent
         ? `<section class="card outline-summary">
-            <div class="row-between"><div><div class="card-title">本章三級大綱</div><div class="card-sub">總編企劃 → 主筆撰寫；生成時會自動注入，不必再貼一次</div></div><button class="button secondary xs" data-page="outline">✎ 編輯章綱／推演劇情</button></div>
+            <div class="row-between"><div><div class="card-title">本章三級大綱</div><div class="card-sub">總編企劃 → 主筆撰寫；生成時會自動注入卷綱、章綱、已拍板走向與場景細綱</div></div><button class="button secondary xs" data-page="outline">✎ 編輯章綱／推演劇情</button></div>
+            ${volume ? `<div class="outline-volume-line"><b>所屬卷：</b>${esc(volume.title)}${volume.goal ? `　·　開卷目標：${esc(volume.goal)}` : ""}${volume.hook ? `　·　卷尾鉤子：${esc(volume.hook)}` : ""}</div>` : `<div class="outline-volume-line muted">本章尚未指定所屬卷；到「三級大綱」選好卷別，生成時會一起注入卷綱。</div>`}
             ${chosen ? `<div class="chosen-banner" style="margin-top:10px;margin-bottom:0"><div><strong>已拍板走向：${esc(chosen.title)}</strong><span>${esc(chosen.direction)}${chosen.conflict ? `　·　衝突：${esc(chosen.conflict)}` : ""}${chosen.hook ? `　·　鉤子：${esc(chosen.hook)}` : ""}</span></div></div>` : ""}
             <div class="outline-mini-grid">
               ${outline.goal ? `<div><b>目標：</b>${esc(outline.goal)}</div>` : ""}
@@ -1202,7 +1719,7 @@
               ${outline.turn ? `<div><b>轉折：</b>${esc(outline.turn)}</div>` : ""}
               ${outline.cost ? `<div><b>代價：</b>${esc(outline.cost)}</div>` : ""}
               ${outline.hook ? `<div><b>章尾鉤子：</b>${esc(outline.hook)}</div>` : ""}
-              ${beats.length ? `<div><b>場景細綱：</b>${beats.length} 拍（完成 ${beats.filter(b => b.done).length}）</div>` : ""}
+              ${beats.length ? `<div><b>場景細綱：</b>${beats.length} 拍（完成 ${beats.filter(b => b.done).length}・待寫 ${beats.filter(b => !b.done).length}）</div>` : ""}
             </div>
           </section>`
         : `<section class="card outline-summary"><div class="row-between"><div><div class="card-title">本章還沒有大綱</div><div class="card-sub">先讓總編開章綱、推演 3 個走向，能大幅降低 8GB 模型寫偏的機率。</div></div><button class="button secondary small" data-page="outline">❖ 前往三級大綱</button></div></section>`;
@@ -1275,6 +1792,7 @@
             <div class="chip-row" style="margin-bottom:11px">
               <span class="hint">快速指令：</span>
               ${BRIEF_TEMPLATES.map((tpl, i) => `<button type="button" class="chip" data-brief-tpl="${i}">${esc(tpl.label)}</button>`).join("")}
+              ${autoBrief ? `<button type="button" class="chip" data-brief-auto>↺ 由大綱帶入構想</button>` : ""}
             </div>
             <div class="gen-grid">
               <label class="field">本章節奏<select id="stage-select" class="select-input">${stages.map(stage => `<option>${stage}</option>`).join("")}</select></label>
@@ -1284,10 +1802,10 @@
               <label class="field">寫入方式<select id="gen-mode" class="select-input"><option value="append" ${state.genMode === "append" ? "selected" : ""}>接到文末</option><option value="replace" ${state.genMode === "replace" ? "selected" : ""}>取代目前正文</option></select></label>
               <label class="field" style="grid-column:span 3">銜接上一章<select id="prev-chapter-select" class="select-input">${prevChapterOptions(chapter)}</select></label>
               <label class="field" style="grid-column:span 2">內容分級<select id="rating-select" class="select-input"><option value="general" selected>一般</option><option value="r18">R18</option></select></label>
-              <label class="field full">故事構想（Ctrl+Enter 直接生成）<textarea id="story-brief" class="text-area" placeholder="這一節要發生什麼？主角想要什麼、遇上什麼阻礙，又會付出什麼代價？">${esc(briefValue)}</textarea></label>
+              <label class="field full">故事構想（留空時自動套用大綱；Ctrl+Enter 直接生成）<textarea id="story-brief" class="text-area" placeholder="這一節要發生什麼？主角想要什麼、遇上什麼阻礙，又會付出什麼代價？">${esc(briefValue)}</textarea></label>
             </div>
             <div class="gen-actions">
-              <span class="hint">8GB 建議：一次 600–1,200 字分段續寫；後端會依職務權限檢查、注入章綱，並自動移除英文 Thinking Process 與 CLI 橫幅。</span>
+              <span class="hint">8GB 建議：一次 600–1,200 字分段續寫；後端會依職務權限檢查、注入故事聖經與三級大綱，故事構想留空時自動採用已拍板走向或章綱。</span>
               <button class="button" data-action="generate">✧ 生成初稿</button>
             </div>
           </section>
@@ -1399,11 +1917,11 @@
           ${tickets.length ? `<div class="row-between" style="margin-top:10px"><span class="hint">勾選要交給主筆局部重寫的退修點（跨組合併處理；已重寫的自動鎖定）</span><span class="toolbar-actions"><button class="button ghost xs" data-ticket-toggle="all" ${unresolved.length ? "" : "disabled"}>全選</button><button class="button ghost xs" data-ticket-toggle="none" ${unresolved.length ? "" : "disabled"}>全不選</button></span></div>` : ""}
           ${panelReports.length ? panelHtml : legacyTicketsHtml}
           ${record.raw ? `<details style="margin-top:12px"><summary class="hint" style="cursor:pointer">查看模型原始輸出</summary><div class="review-output" style="min-height:0;padding:12px 0 0;font-size:12px">${esc(record.raw)}</div></details>` : ""}`
-        : `<div class="empty">這章還沒有評審團紀錄。<br>先按「召開評審團」，${jurors.length} 組成員會各自用自己的視角與人格審稿：先說一個亮點，再列出真正在意的問題（不硬湊缺點）。</div>`;
+        : `<div class="empty">這章還沒有評審團紀錄。<br>先按「召開評審團」，${jurors.length} 組成員會各自用專業視角與檢討焦點審稿：先說一個亮點，再列出真正在意的問題（不硬湊缺點）。</div>`;
       const revisionHtml = revision
         ? `<div class="diff-box">
             <div class="row-between"><strong style="font-size:12.5px">本次局部重寫（${revision.changes.length} 段）</strong><span class="hint">修訂稿已放入寫作台草稿，原稿尚未覆寫；確認後再到寫作台儲存</span></div>
-            ${revision.changes.map(change => `<div class="diff-row"><b>第 ${change.paragraph_index + 1} 段</b> <span class="hint">（退修點 ${change.ticket_ids.map(id => `#${id}`).join("、")}）</span><div class="before">${esc(change.before)}</div><div class="after">${esc(change.after)}</div></div>`).join("")}
+            ${revision.changes.map(change => `<div class="diff-row"><b>第 ${change.paragraph_index + 1} 段</b> <span class="hint">（${change.ticket_ids?.length ? `退修點 ${change.ticket_ids.map(id => `#${id}`).join("、")}` : "員工口頭禪外洩自動清除"}）</span><div class="before">${esc(change.before)}</div><div class="after">${esc(change.after)}</div></div>`).join("")}
             ${revision.skipped.length ? `<div class="hint" style="margin-top:6px">略過 ${revision.skipped.length} 項：${esc(revision.skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；"))}</div>` : ""}
           </div>`
         : "";
@@ -1417,7 +1935,7 @@
       return heading(
         "讀稿室 · Editorial",
         "好故事，值得被認真讀兩遍。",
-        "4–5 組人格陪審團各自獨立審稿 → 主筆只重寫被退修的段落 → 原班人馬複核。前三章採「黃金三章・定生死」嚴格門檻；寧可慢工出細活，不為了量產放水。"
+        "4–5 組專業視角陪審團各自獨立審稿 → 主筆只重寫被退修的段落 → 原班人馬複核。前三章採「黃金三章・定生死」嚴格門檻；寧可慢工出細活，不為了量產放水。"
       ) +
       `<div class="card review-top">
         <div class="review-selector">
@@ -1436,8 +1954,8 @@
       <div class="card jury-panel">
         <div class="jury-head">
           <div>
-            <div class="jury-title">陪審團席（人格員工各自發聲）</div>
-            <div class="jury-sub">每位成員都是獨立個體：用自己的關注焦點、說話風格與溫度審稿，不跨組、不硬湊。建議選 <b>4–5 組</b>；選取後按下方按鈕開庭。</div>
+            <div class="jury-title">陪審團席（五組專業視角獨立審稿）</div>
+            <div class="jury-sub">每組以各自的關注焦點與檢討標準獨立審稿，不跨組、不硬湊；人格設定以「受控內在角色扮演」參與判斷與口吻，口頭禪會先遮蔽、禁止外洩。建議選 <b>4–5 組</b>；選取後按下方按鈕開庭。</div>
           </div>
           <span class="jury-status"><span class="jury-live">像素員工審稿中…</span><span class="jury-count">目前 <span id="panel-count">${selectedIds.length}</span> 組 / 共 ${jurors.length} 位</span></span>
         </div>
@@ -1653,7 +2171,7 @@
               ["定章綱與走向", `總編 ${teamMember("chief_editor")?.name || "霧島蒼"}`, "到「三級大綱」填卷綱與章綱；卡關就推演 3 個走向，由老闆拍板。"],
               ["分段生成初稿", `主筆 ${teamMember("lead_writer")?.name || "總撰寫"}`, "每次 600–1,200 字分段續寫，分 2–3 次拼出完整一章；章綱自動注入。"],
               ["人工修第一遍", "老闆＋主筆", "補感官、角色個性與刪重複句。這一步最決定商業品質。"],
-              ["陪審團 → 局部重寫 → 複核", `5 組人格評審（${teamMember("harsh_editor")?.name || "月縞澪"}＋閱讀檢討組）→ 主筆`, "在讀稿室選 4–5 組陪審員各自用視角與人格審稿；勾選退修點局部重寫；前三章採「黃金三章・定生死」門檻。"],
+              ["陪審團 → 局部重寫 → 複核", `5 組專業視角評審（${teamMember("harsh_editor")?.name || "月縞澪"}＋閱讀檢討組）→ 主筆`, "在讀稿室選 4–5 組陪審員各自用專業視角與檢討焦點審稿；勾選退修點局部重寫；前三章採「黃金三章・定生死」門檻。"],
               ["設定提取與回寫", `設定師 ${teamMember("lore_keeper")?.name || "劉川莉央"}`, "從章節提取新設定，到故事聖經審核提案，勾選後才寫入。"],
               ["定稿入庫與備份", "老闆拍板", "卡片移至「定稿」，下載合稿或匯出至 Obsidian 備份。"],
             ].map((s, i) => `<div class="pipeline-step"><span class="step-number ${i < 2 ? "current" : ""}">${i + 1}</span><div><div class="step-name">${s[0]}</div><div class="step-owner">${s[1]} · ${s[2]}</div></div><span class="step-status">${i < 2 ? "先做" : "流程"}</span></div>`).join("")}
@@ -1689,6 +2207,275 @@
       </article>`;
     }
 
+    function progressionCategoryOf(modeId) {
+      return PROGRESSION_CATEGORIES.find(cat => cat.modes.includes(modeId)) || PROGRESSION_CATEGORIES[0];
+    }
+
+    function builderSummary() {
+      const world = WORLD_PRESETS.find(item => item.id === bibleBuilder.world) || WORLD_PRESETS[0];
+      const tone = TONE_PRESETS.find(item => item.id === bibleBuilder.tone) || TONE_PRESETS[0];
+      const arch = HERO_ARCHETYPES.find(item => item.id === bibleBuilder.archetype) || HERO_ARCHETYPES[0];
+      const mode = PROGRESSION_MODES[bibleBuilder.mode] || PROGRESSION_MODES.dungeon;
+      return `${world.label} × ${tone.label} × ${arch.label} × ${mode.label}`;
+    }
+
+    function composeBibleMarkdown() {
+      const world = WORLD_PRESETS.find(item => item.id === bibleBuilder.world) || WORLD_PRESETS[0];
+      const tone = TONE_PRESETS.find(item => item.id === bibleBuilder.tone) || TONE_PRESETS[0];
+      const arch = HERO_ARCHETYPES.find(item => item.id === bibleBuilder.archetype) || HERO_ARCHETYPES[0];
+      const mode = PROGRESSION_MODES[bibleBuilder.mode] || PROGRESSION_MODES.dungeon;
+      const cat = progressionCategoryOf(bibleBuilder.mode);
+      const heroName = (bibleBuilder.hero || "").trim();
+      const traits = bibleBuilder.traits.map(id => (HERO_TRAITS.find(item => item.id === id) || {}).label).filter(Boolean);
+      const traitText = traits.length ? traits.join("、") : "（尚未選擇，建議選 1–3 個）";
+      const bullets = list => list.map(item => `  - ${item}`).join("\n");
+      return [
+        "# 故事聖經",
+        "",
+        "## 一句話賣點",
+        `- ${heroName || "主角"}在${world.label}裡，${arch.outer}；故事以「${mode.label}」推進，每一步都要付代價。`,
+        "",
+        `## 世界觀｜${world.label}`,
+        `- 世界規則（不可違背）：`,
+        bullets(world.rules),
+        `- 常見場景：${world.scenes.join("、")}`,
+        `- 主要衝突：${world.conflicts.join("、")}`,
+        `- 世界禁忌：${world.taboo}`,
+        "",
+        `## 故事基調｜${tone.label}`,
+        `- 讀者感受：${tone.feel}`,
+        `- 節奏：${tone.pacing}`,
+        `- 文風：${tone.style}`,
+        `- 基調禁忌：${tone.taboo}`,
+        "",
+        `## 主角卡｜${heroName || "（替主角取個名字）"}`,
+        `- 原型：${arch.label}`,
+        `- 外在目標：${arch.outer}`,
+        `- 內在缺口：${arch.inner}`,
+        `- 成長弧線：${arch.arc}`,
+        `- 人格特質：${traitText}`,
+        "- 說話習慣 / 口頭禪：（依人格特質補一句，讓對話一聽就知道是他）",
+        "- 絕對不會做的事：（補一項角色底線，防止 OOC）",
+        "",
+        `## 推進模式｜${mode.label}（${cat.label}）`,
+        `- 核心驅動：${mode.drive}`,
+        `- 讀者回報：${mode.payoff}`,
+        `- 章節推進單位：${mode.chapterUnit}`,
+        `- 階段回報（卷末）：${mode.stagePayoff}`,
+        `- 推進單元：${mode.units.join("、")}`,
+        `- 適合衝突：${mode.conflicts.join("、")}`,
+        `- 必須信號：${mode.must.join("、")}`,
+        `- 避免信號：${mode.avoid.join("、")}`,
+        `- 解決方式：${mode.solution}`,
+        `- 不適合：${mode.notSuitable}`,
+        `- AI 使用補充：${mode.aiNote}`,
+        "",
+        "## 商業章節規格",
+        "- 每章 1,500–2,500 字",
+        "- 開頭：承接上一章懸念，200 字內出現畫面、衝突或懸念",
+        "- 中段：目標 → 阻礙 → 轉折 → 代價",
+        "- 結尾：必留鉤子或新危機",
+        "- 每章至少推進一項：主線線索／角色關係／主角成長／伏筆回收",
+        "",
+        "## 文風與禁忌",
+        "- 視角：第三人稱有限視角，固定在主角",
+        `- 文風：${tone.style}`,
+        `- 禁忌：不要 OOC、不要說教、不要突然現代梗；${world.taboo}；${tone.taboo}`,
+      ].join("\n");
+    }
+
+    function progDetailHtml() {
+      const mode = PROGRESSION_MODES[bibleBuilder.mode] || PROGRESSION_MODES.dungeon;
+      const cat = progressionCategoryOf(bibleBuilder.mode);
+      const tags = (list, cls = "") => list.map(item => `<span class="prog-tag ${cls}">${esc(item)}</span>`).join("");
+      return `
+        <div class="prog-detail-head">
+          <div>
+            <div class="prog-sub">${esc(cat.label)} / 推進模式庫</div>
+            <div class="prog-title">${esc(mode.label)}</div>
+            <p class="prog-desc">${esc(mode.subtitle)}</p>
+          </div>
+          <span class="badge plum">已選用</span>
+        </div>
+        <div class="prog-facts">
+          <div><span>核心驅動</span><p>${esc(mode.drive)}</p></div>
+          <div><span>讀者回報</span><p>${esc(mode.payoff)}</p></div>
+          <div><span>章節推進單位</span><p>${esc(mode.chapterUnit)}</p></div>
+          <div><span>階段回報（卷末）</span><p>${esc(mode.stagePayoff)}</p></div>
+        </div>
+        <div class="prog-groups">
+          <div><div class="prog-mini-label">推進單元</div><div class="chip-row">${tags(mode.units)}</div></div>
+          <div><div class="prog-mini-label">適合衝突</div><div class="chip-row">${tags(mode.conflicts)}</div></div>
+          <div><div class="prog-mini-label">必須信號</div><div class="chip-row">${tags(mode.must, "must")}</div></div>
+          <div><div class="prog-mini-label">避免信號</div><div class="chip-row">${tags(mode.avoid, "avoid")}</div></div>
+        </div>
+        <div class="prog-notes">
+          <div class="prog-note"><b>解決方式</b><p>${esc(mode.solution)}</p></div>
+          <div class="prog-note"><b>不適合</b><p>${esc(mode.notSuitable)}</p></div>
+          <div class="prog-note ai"><b>AI 使用補充</b><p>${esc(mode.aiNote)}</p></div>
+        </div>`;
+    }
+
+    function bibleBuilderHtml() {
+      const worldBtns = WORLD_PRESETS.map(item => `<button type="button" class="preset-btn ${bibleBuilder.world === item.id ? "active" : ""}" data-builder-world="${item.id}" title="${esc(item.tagline)}"><b>${esc(item.label)}</b><span>${esc(item.tagline)}</span></button>`).join("");
+      const toneBtns = TONE_PRESETS.map(item => `<button type="button" class="preset-btn ${bibleBuilder.tone === item.id ? "active" : ""}" data-builder-tone="${item.id}" title="${esc(item.tagline)}"><b>${esc(item.label)}</b><span>${esc(item.tagline)}</span></button>`).join("");
+      const archBtns = HERO_ARCHETYPES.map(item => `<button type="button" class="preset-btn ${bibleBuilder.archetype === item.id ? "active" : ""}" data-builder-arch="${item.id}" title="${esc(item.outer)}"><b>${esc(item.label)}</b><span>${esc(item.outer)}</span></button>`).join("");
+      const traitBtns = HERO_TRAITS.map(item => `<button type="button" class="chip ${bibleBuilder.traits.includes(item.id) ? "active" : ""}" data-builder-trait="${item.id}" aria-pressed="${bibleBuilder.traits.includes(item.id)}">${esc(item.label)}</button>`).join("");
+      const nav = PROGRESSION_CATEGORIES.map(cat => `<div class="prog-cat">
+          <div class="prog-cat-head"><span>${esc(cat.label)}</span><em>${cat.modes.length}</em></div>
+          ${cat.modes.map(id => `<button type="button" class="prog-item ${bibleBuilder.mode === id ? "active" : ""}" data-builder-mode="${id}">${esc(PROGRESSION_MODES[id].label)}</button>`).join("")}
+        </div>`).join("");
+      return `
+        <div class="builder-head">
+          <div>
+            <div class="eyebrow">Quick Setup · 點選生成</div>
+            <div class="card-title" style="font-size:17px;margin-top:2px">故事聖經快速設定</div>
+            <div class="card-sub">不用從空白開始：依序點世界觀、基調、主角屬性人格與推進模式，下方會即時組出一份可編輯的 Markdown 草稿，再一鍵套用或儲存。</div>
+          </div>
+          <span class="badge low">5 類 · ${Object.keys(PROGRESSION_MODES).length} 種推進模式</span>
+        </div>
+        <div class="builder-block">
+          <div class="builder-label">① 世界觀類型 <small>決定世界規則、常見場景、衝突與禁忌</small></div>
+          <div class="preset-grid">${worldBtns}</div>
+        </div>
+        <div class="builder-block">
+          <div class="builder-label">② 故事基調 <small>決定讀者感受、節奏、文風與基調禁忌</small></div>
+          <div class="preset-grid">${toneBtns}</div>
+        </div>
+        <div class="builder-block">
+          <div class="builder-label">③ 主角屬性與人格 <small>角色不是工具：名字、原型、人格特質都會寫進角色卡</small></div>
+          <div class="builder-hero-row">
+            <label class="field builder-hero-name">主角名字（可留空）<input class="text-input" id="bible-hero-name" maxlength="24" placeholder="例：林知夏" value="${esc(bibleBuilder.hero || "")}"></label>
+            <div class="builder-archetypes">
+              <div class="prog-mini-label" style="margin-bottom:5px">主角原型</div>
+              <div class="preset-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${archBtns}</div>
+            </div>
+          </div>
+          <div style="margin-top:12px">
+            <div class="prog-mini-label" style="margin-bottom:6px">人格特質（最多選 3 個）</div>
+            <div class="chip-row">${traitBtns}</div>
+          </div>
+        </div>
+        <div class="builder-block">
+          <div class="builder-label">④ 推進模式庫 <small>選一種追更引擎；右側完整列出核心驅動、章節推進單位、必須／避免信號與 AI 使用補充</small></div>
+          <div class="prog-lib">
+            <div class="prog-nav">${nav}</div>
+            <div class="prog-detail" id="prog-detail">${progDetailHtml()}</div>
+          </div>
+        </div>
+        <div class="builder-output">
+          <div class="builder-label">⑤ 即時草稿預覽 <small>可先檢視，再套用；套用後仍可在下方編輯器手動調整</small></div>
+          <textarea id="builder-preview" class="text-area builder-preview" readonly spellcheck="false">${esc(composeBibleMarkdown())}</textarea>
+          <div class="gen-actions">
+            <span class="hint" id="builder-hint">目前組合：${esc(builderSummary())}</span>
+            <div class="toolbar-actions">
+              <button type="button" class="button secondary small" data-builder-copy>複製草稿</button>
+              <button type="button" class="button secondary small" data-builder-append>附加到末尾</button>
+              <button type="button" class="button secondary small" data-builder-apply>只套用到編輯器</button>
+              <button type="button" class="button small" data-builder-save>套用並儲存</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function refreshBibleBuilder() {
+      const root = document.getElementById("bible-builder");
+      if (!root) return;
+      root.querySelectorAll("[data-builder-world]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderWorld === bibleBuilder.world));
+      root.querySelectorAll("[data-builder-tone]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderTone === bibleBuilder.tone));
+      root.querySelectorAll("[data-builder-arch]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderArch === bibleBuilder.archetype));
+      root.querySelectorAll("[data-builder-mode]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderMode === bibleBuilder.mode));
+      root.querySelectorAll("[data-builder-trait]").forEach(btn => {
+        const on = bibleBuilder.traits.includes(btn.dataset.builderTrait);
+        btn.classList.toggle("active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      const detail = document.getElementById("prog-detail");
+      if (detail) detail.innerHTML = progDetailHtml();
+      const preview = document.getElementById("builder-preview");
+      if (preview) preview.value = composeBibleMarkdown();
+      const hint = document.getElementById("builder-hint");
+      if (hint) hint.textContent = `目前組合：${builderSummary()}`;
+      persistBibleBuilder();
+    }
+
+    function builderDraftText() {
+      return composeBibleMarkdown().trim() + "\n";
+    }
+
+    function placeBuilderDraft(append) {
+      const box = document.getElementById("bible-text");
+      if (!box) return null;
+      const draft = builderDraftText();
+      const cur = box.value.trim();
+      if (append) {
+        if (cur.includes(draft.trim())) {
+          toast("這份草稿已經在故事聖經裡了，沒有重複附加。");
+          return null;
+        }
+        box.value = (cur ? cur + "\n\n---\n\n" : "") + draft;
+        return box.value;
+      }
+      // 編輯器已含這份草稿（可能還手動補充過內容）時直接沿用，不覆蓋手動修改。
+      if (cur.includes(draft.trim())) return box.value;
+      if (cur && !confirm("編輯器裡已有故事聖經內容，套用草稿會取代目前編輯器內容（尚未儲存）。要繼續嗎？")) return null;
+      box.value = draft;
+      return box.value;
+    }
+
+    function applyBuilderDraft(append) {
+      const box = document.getElementById("bible-text");
+      if (!box) return null;
+      const before = box.value;
+      const next = placeBuilderDraft(append);
+      if (next === null) return null;
+      if (next !== before) {
+        box.scrollIntoView({ behavior: "smooth", block: "center" });
+        box.focus({ preventScroll: true });
+      }
+      return next;
+    }
+
+    async function handleBuilderClick(event) {
+      const worldBtn = event.target.closest("[data-builder-world]");
+      if (worldBtn) { bibleBuilder.world = worldBtn.dataset.builderWorld; refreshBibleBuilder(); return; }
+      const toneBtn = event.target.closest("[data-builder-tone]");
+      if (toneBtn) { bibleBuilder.tone = toneBtn.dataset.builderTone; refreshBibleBuilder(); return; }
+      const archBtn = event.target.closest("[data-builder-arch]");
+      if (archBtn) { bibleBuilder.archetype = archBtn.dataset.builderArch; refreshBibleBuilder(); return; }
+      const traitBtn = event.target.closest("[data-builder-trait]");
+      if (traitBtn) {
+        const id = traitBtn.dataset.builderTrait;
+        const idx = bibleBuilder.traits.indexOf(id);
+        if (idx >= 0) bibleBuilder.traits.splice(idx, 1);
+        else if (bibleBuilder.traits.length >= 3) return toast("人格特質最多選 3 個，先取消一個再選。", true);
+        else bibleBuilder.traits.push(id);
+        refreshBibleBuilder();
+        return;
+      }
+      const modeBtn = event.target.closest("[data-builder-mode]");
+      if (modeBtn) { bibleBuilder.mode = modeBtn.dataset.builderMode; refreshBibleBuilder(); return; }
+      if (event.target.closest("[data-builder-copy]")) {
+        const text = builderDraftText();
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch (error) {
+          const preview = document.getElementById("builder-preview");
+          if (preview) { preview.focus(); preview.select(); document.execCommand("copy"); }
+        }
+        return toast("已複製快速設定草稿，可貼到任何地方。");
+      }
+      if (event.target.closest("[data-builder-append]")) {
+        if (applyBuilderDraft(true) === null) return;
+        return toast("已把草稿附加到故事聖經編輯器末尾，記得儲存。");
+      }
+      if (event.target.closest("[data-builder-apply]")) {
+        if (applyBuilderDraft(false) === null) return;
+        return toast("已把草稿套用到下方編輯器；確認後按「儲存故事聖經」或直接按「套用並儲存」。");
+      }
+      if (event.target.closest("[data-builder-save]")) return await saveBuilderDraft();
+    }
+
     function biblePage() {
       const len = countWords(state.bible);
       const ctx = state.settings.ctx_size || 8192;
@@ -1715,6 +2502,7 @@
         <div class="card stat"><div class="stat-top"><span>章節數</span></div><div class="stat-number">${state.chapters.length}</div><div class="stat-note">全書共用這份設定</div></div>
         <div class="card stat"><div class="stat-top"><span>定稿章節</span></div><div class="stat-number">${state.chapters.filter(c => c.status === "final").length}</div><div class="stat-note">寫作與檢討共同基準</div></div>
       </div>
+      <section class="card bible-builder" id="bible-builder">${bibleBuilderHtml()}</section>
       ${loreHtml}
       <section class="card integration-card">
         <div class="integration-heading"><div class="integration-mark">⌖</div><div><h2>故事聖經（Markdown）</h2><p>建議精簡扼要：角色 / 世界規則 / 禁忌 / 商業章節規格</p></div></div>
@@ -1775,7 +2563,7 @@
           </div>
         </div>
         <div class="team-edit-foot">
-          <span class="hint">人格角色、提示詞與檢核表會注入該職務的每次生成／審稿；未授權的任務後端一律拒絕。</span>
+          <span class="hint">職務規範（系統提示詞）、檢核表與受控的內在工作人格會注入模型；人格中的口頭禪先以「口頭禪略」遮蔽，生成與局部重寫的交付內容另有防外洩攔截，定稿前再檢查，避免員工台詞混進正文。未授權的任務後端一律拒絕。</span>
           <div class="team-foot-actions">
             <button class="button secondary small" data-action="cancel-team-edit">關閉履歷表</button>
             ${member.core ? "" : `<button class="button secondary small" data-action="delete-team" data-id="${esc(member.id)}">裁員</button>`}
@@ -1807,7 +2595,7 @@
           <div class="member-avatar">＋</div>
           <div style="flex:1;min-width:0">
             <div class="member-name">招聘新進人員 <span class="badge open">NEW HIRE</span></div>
-            <div class="member-role">填寫人格角色與職務設定，送出後即正式加入工作室編制。</div>
+            <div class="member-role">填寫成員資料與職務設定，送出後即正式加入工作室編制；人格欄位作為受控的內在工作風格參與生成與審稿，口頭禪會先遮蔽且禁止外洩到交付內容。</div>
           </div>
         </div>
         <div class="team-section">
@@ -1826,7 +2614,7 @@
         </div>
         <div class="team-auto">
           <div class="team-section-title">自動化與權限<span class="eyebrow">AUTOMATION</span></div>
-          <div class="team-section-note">新進人員預設不參與自動生成／審稿；需要時再勾選授權。職務規矩（系統提示詞）留空時會依職稱與人格特質自動產生。</div>
+          <div class="team-section-note">新進人員預設不參與自動生成／審稿；需要時再勾選授權。職務規矩（系統提示詞）留空時會依職稱與部門自動產生，不包含人格台詞。</div>
           <div class="field">可執行任務<div class="perm-grid">${perms}</div></div>
           <label class="field" style="margin-top:10px">Temperature（0.05–1.5）<input id="hire-temperature" class="text-input" type="number" step="0.05" min="0.05" max="1.5" value="0.8"></label>
         </div>
@@ -1846,7 +2634,7 @@
       return heading(
         "People · 工作室編制",
         "不是一個人，撐起整間工作室。",
-        "每位成員——包含閱讀檢討組的讀者——都是有人格角色設定的正式員工。點擊下方的方形名片，即可開啟那張履歷表來修改或裁員；一次只顯示一張履歷表，沒在改的成員都收在名片裡。"
+        "每位成員——包含閱讀檢討組的讀者——都有自己的名片與履歷。人格與說話風格會以受控的內在工作風格參與生成與審稿：模型可以用員工的個性思考，但口頭禪會先遮蔽，且不可自稱員工或把員工台詞寫進正文。點擊下方的方形名片，即可開啟履歷表來修改或裁員；一次只顯示一張履歷表，沒在改的成員都收在名片裡。"
       ) +
       (editing ? `<section class="card team-edit team-hire" id="team-editor" data-team-card="${esc(editing.id)}" style="margin-bottom:16px">
         <div class="team-edit-head">
@@ -1860,19 +2648,19 @@
       </section>` : "") +
       `<div class="card" style="margin-bottom:16px">
         <div class="card-head">
-          <div><div class="card-title">核心職務（企劃部／創作部／資料部／品管部）</div><div class="card-sub">點擊名片開啟履歷表，修改人格角色、提示詞與自動化權限；核心職務屬必要產線角色，不可裁員</div></div>
+          <div><div class="card-title">核心職務（企劃部／創作部／資料部／品管部）</div><div class="card-sub">點擊名片開啟履歷表，修改名冊資料、職務規範與自動化權限；核心職務屬必要產線角色，不可裁員</div></div>
           <span class="eyebrow">${core.length} CORE ROLES</span>
         </div>
         <div class="card-body"><div class="name-grid">${core.map(member => teamNameCard(member, state.teamEditing === member.id)).join("") || `<div class="empty">尚未載入職務編制</div>`}</div></div>
       </div>` +
       `<div class="card" style="margin-bottom:16px">
         <div class="card-head">
-          <div><div class="card-title">閱讀檢討組・讀者休息室</div><div class="card-sub">讀者是正式編制的一員：點擊名片開啟履歷表修改人格角色，或裁員、招聘新進人員</div></div>
+          <div><div class="card-title">閱讀檢討組・讀者休息室</div><div class="card-sub">讀者是正式編制的一員：點擊名片開啟履歷表修改名冊資料，或裁員、招聘新進人員</div></div>
           <div class="team-head-actions"><span class="eyebrow">${staff.length} STAFF</span>${state.teamHiring ? "" : `<button class="button small" data-action="new-team">＋ 招聘新進人員</button>`}</div>
         </div>
         <div class="card-body">${teamHireForm()}<div class="name-grid">${staff.map(member => teamNameCard(member, state.teamEditing === member.id)).join("") || `<div class="empty">目前沒有非核心成員，可點「＋ 招聘新進人員」補人。</div>`}</div></div>
       </div>` +
-      `<div class="integration-note"><b>職務權限矩陣：</b>總編（企劃部）只能建章綱、推演走向、審核鉤子，不寫正文；主筆（創作部）只寫場景與局部修訂，不審稿；設定師（資料部）只從章節提取設定提案；毒舌責編（品管部）只開退修單、複核與校對，不改稿。非核心成員預設沒有自動化權限，可由老闆逐項授權。<br><br>工作室協作約定：工作分工服務於故事品質。涉及戀愛或親密情節時，角色須明確成年並且彼此合意。</div>`;
+      `<div class="integration-note"><b>職務權限矩陣：</b>總編（企劃部）只能建章綱、推演走向、審核鉤子，不寫正文；主筆（創作部）只寫場景與局部修訂，不審稿；設定師（資料部）只從章節提取設定提案；毒舌責編（品管部）只開退修單、複核與校對，不改稿。非核心成員預設沒有自動化權限，可由老闆逐項授權。<br><br><b>受控角色扮演與防外洩：</b>模型會用員工的內在工作人格與職務規範思考，讓每位員工保有工作風格；但人格欄位的口頭禪會先遮蔽，生成與局部重寫會攔截員工口癖外洩（例如「讓我再寫一句就好」），局部重寫結束會全章再掃一次，含外洩口癖的稿件也不能設為定稿。<br><br>工作室協作約定：工作分工服務於故事品質。涉及戀愛或親密情節時，角色須明確成年並且彼此合意。</div>`;
     }
 
     function enginePanel() {
@@ -2230,6 +3018,15 @@
         if (hint) hint.innerHTML = roleHintHtml(tpl.skill);
         toast(`已套用範本「${tpl.label}」。`);
       }));
+      document.querySelectorAll("[data-brief-auto]").forEach(el => el.addEventListener("click", () => {
+        if (!state.selected) return;
+        const text = outlineAutoBrief(state.selected);
+        if (!text) return toast("這章還沒有可套用的大綱；請先到「三級大綱」填寫。", true);
+        const briefEl = document.getElementById("story-brief");
+        if (briefEl) briefEl.value = text;
+        state.briefs[state.selected] = text;
+        toast("已由三級大綱帶入故事構想。");
+      }));
       document.querySelectorAll("[data-bible-tpl]").forEach(el => el.addEventListener("click", () => {
         const box = document.getElementById("bible-text");
         if (!box) return;
@@ -2242,6 +3039,16 @@
         box.value += snippets[el.dataset.bibleTpl] || "";
         box.focus();
       }));
+      const bibleBuilderEl = document.getElementById("bible-builder");
+      if (bibleBuilderEl) {
+        bibleBuilderEl.addEventListener("click", (event) => { handleBuilderClick(event).catch(error => toast(error.message || "草稿操作失敗", true)); });
+        document.getElementById("bible-hero-name")?.addEventListener("input", (event) => {
+          bibleBuilder.hero = event.target.value;
+          persistBibleBuilder();
+          const preview = document.getElementById("builder-preview");
+          if (preview) preview.value = composeBibleMarkdown();
+        });
+      }
       document.querySelectorAll("[data-select-model]").forEach(el => el.addEventListener("click", () => quickSelectModel(el.dataset.selectModel, el)));
       document.querySelectorAll("[data-preset]").forEach(el => el.addEventListener("click", () => applyPreset(el.dataset.preset)));
       document.querySelectorAll("[data-action]").forEach(el => el.addEventListener("click", () => runAction(el.dataset.action, el)));
@@ -2724,7 +3531,7 @@
         state.outline.chapters = state.outline.chapters || {};
         state.outline.chapters[chapterId] = result.outline;
         render();
-        toast("章綱已儲存，主筆生成時會自動引用。");
+        toast("章綱已儲存；生成時會自動引用卷綱、章綱、拍板走向與場景細綱。");
       } finally {
         if (button.isConnected) button.disabled = false;
       }
@@ -2738,6 +3545,14 @@
       if (!payload.goal && !payload.turn && !payload.obstacle) return toast("請至少先填寫章節目標、阻礙或轉折，總編才有依據審核鉤子。", true);
       if (!beginBusy(button, "總編審核鉤子中")) return;
       try {
+        // 先存檔，讓後端注入的卷綱與章綱和畫面上一致。
+        const draftSaved = await api(`/api/outline/chapter/${encodeURIComponent(chapterId)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        state.outline.chapters = state.outline.chapters || {};
+        state.outline.chapters[chapterId] = draftSaved.outline;
         const beatText = payload.beats.map(beat => `${beat.done ? "（已完成）" : ""}${beat.text}`).join("；") || "（未填）";
         const result = await api("/api/generate", {
           method: "POST",
@@ -2774,19 +3589,20 @@
       const chapter = chapterById(chapterId);
       if (!chapter) return toast("請先建立章節。", true);
       const payload = outlineFormPayload(chapterId);
-      const parts = [];
-      if (payload.goal) parts.push(`章節目標：${payload.goal}`);
-      if (payload.obstacle) parts.push(`阻礙：${payload.obstacle}`);
-      if (payload.turn) parts.push(`轉折：${payload.turn}`);
-      if (payload.cost) parts.push(`代價：${payload.cost}`);
-      if (payload.hook) parts.push(`章尾鉤子：${payload.hook}`);
-      if (payload.beats.length) parts.push(`場景細綱：${payload.beats.map(beat => beat.text).join("；")}`);
       if (!beginBusy(button, "總編推演劇情中")) return;
       try {
+        // 先把畫面上的章綱（含所屬卷）存檔，讓總編用同一份最新大綱推演，避免讀到舊資料。
+        const saved = await api(`/api/outline/chapter/${encodeURIComponent(chapterId)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        state.outline.chapters = state.outline.chapters || {};
+        state.outline.chapters[chapterId] = saved.outline;
         const result = await api("/api/plot/options", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chapter_id: chapterId, brief: parts.join("\n"), context: outlineContextFor(chapterId), language: state.language }),
+          body: JSON.stringify({ chapter_id: chapterId, brief: "", context: outlineContextFor(chapterId), language: state.language }),
         });
         const options = result.options || [];
         if (!options.length) throw new Error("總編沒有回傳可用的劇情走向，請再試一次。");
@@ -2806,9 +3622,14 @@
         const result = await api("/api/plot/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chapter_id: chapterId, option_id: optionId }) });
         state.outline.chapters = state.outline.chapters || {};
         state.outline.chapters[chapterId] = result.outline;
-        state.briefs[chapterId] = outlineOptionBrief(result.chosen_option);
+        // 已拍板走向由後端注入生成；故事構想只在空的或先前也是拍板草稿時才覆寫，保留老闆手寫的指示。
+        const currentBrief = String(state.briefs[chapterId] || "").trim();
+        const keptManual = Boolean(currentBrief) && !currentBrief.startsWith("【已拍板劇情走向】");
+        if (!keptManual) state.briefs[chapterId] = outlineOptionBrief(result.chosen_option);
         render();
-        toast(`已拍板「${result.chosen_option.title}」，走向已帶入寫作台的故事構想。`);
+        toast(keptManual
+          ? `已拍板「${result.chosen_option.title}」，生成時會自動採用；你原本的故事構想已保留。`
+          : `已拍板「${result.chosen_option.title}」，走向已帶入寫作台的故事構想。`);
       } finally {
         endBusy(button);
       }
@@ -2827,7 +3648,7 @@
     }
 
     // ---------------------------------------------------------------------
-    // 讀稿室：4–5 組人格陪審團 → 主筆局部重寫 → 陪審團複核
+    // 讀稿室：4–5 組專業視角陪審團 → 主筆局部重寫 → 陪審團複核
     // ---------------------------------------------------------------------
     function reviewTarget() {
       const targetId = state.reviewChapterId || state.selected;
@@ -2910,7 +3731,7 @@
       if (!ids) return;
       const golden = goldenChapterIds().includes(target.id);
       if (!beginBusy(button, `陪審團 ${ids.length} 組審稿中`)) return;
-      setReviewProgress(`【陪審團 ${ids.length} 組${golden ? "・黃金三章" : ""}初審中】${panelNames(ids)}\n各組用自己的視角、說話風格與溫度依序獨立審稿，約需 2–4 分鐘，請稍候…`);
+      setReviewProgress(`【陪審團 ${ids.length} 組${golden ? "・黃金三章" : ""}初審中】${panelNames(ids)}\n各組用自己的專業視角與溫度依序獨立審稿，約需 2–4 分鐘，請稍候…`);
       try {
         const record = await requestPanel(target, 1, ids);
         state.review = reviewRecordText(record);
@@ -2946,9 +3767,9 @@
         applyRevisionFromResponse(target, result);
         const changes = result.changes || [];
         const skipped = result.skipped || [];
-        const changeText = changes.map(change => `第 ${change.paragraph_index + 1} 段（退修點 ${change.ticket_ids.map(id => `#${id}`).join("、")}）：\n${change.before}\n→ ${change.after}`).join("\n\n");
+        const changeText = changes.map(change => `第 ${change.paragraph_index + 1} 段（${change.ticket_ids?.length ? `退修點 ${change.ticket_ids.map(id => `#${id}`).join("、")}` : "員工口頭禪外洩自動清除"}）：\n${change.before}\n→ ${change.after}`).join("\n\n");
         const skippedText = skipped.length ? `\n\n略過 ${skipped.length} 項：${skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；")}` : "";
-        state.review = `【局部重寫完成】修改 ${changes.length} 段（退修點 ${(result.applied_ticket_ids || []).map(id => `#${id}`).join("、")}）${skippedText}\n\n${changeText}\n\n修訂稿已放入寫作台草稿，原稿尚未覆寫；可接著按「複核修訂稿」，或到寫作台確認後按「儲存稿件」。`;
+        state.review = `【局部重寫完成】修改 ${changes.length} 段${(result.applied_ticket_ids || []).length ? `（退修點 ${(result.applied_ticket_ids || []).map(id => `#${id}`).join("、")}）` : "（含員工口頭禪外洩自動清除）"}${skippedText}\n\n${changeText}\n\n修訂稿已放入寫作台草稿，原稿尚未覆寫；可接著按「複核修訂稿」，或到寫作台確認後按「儲存稿件」。`;
         render();
         toast(`局部重寫完成（修改 ${changes.length} 段${skipped.length ? `，略過 ${skipped.length} 項` : ""}）；修訂稿已進草稿。`);
       } finally {
@@ -2991,7 +3812,7 @@
       let stage1 = null;
       try {
         startGenTimer(button, `① 陪審團 ${ids.length} 組初審`);
-        lines.push(`① 陪審團 ${ids.length} 組獨立審稿中…\n${panelNames(ids)}\n各組用自己的視角與人格依序審稿，約需 2–4 分鐘。`);
+        lines.push(`① 陪審團 ${ids.length} 組獨立審稿中…\n${panelNames(ids)}\n各組用自己的專業視角依序審稿，約需 2–4 分鐘。`);
         progress();
         stage1 = await requestPanel(target, 1, ids);
         lines[0] = reviewRecordText(stage1);
@@ -3015,7 +3836,7 @@
         applyRevisionFromResponse(target, revise);
         const changed = revise.changes || [];
         const skipped = revise.skipped || [];
-        lines.push(`✓ 局部重寫：修改 ${changed.length} 段（退修點 ${(revise.applied_ticket_ids || []).map(id => `#${id}`).join("、")}）${skipped.length ? `，略過 ${skipped.length} 項：${skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；")}` : ""}`);
+        lines.push(`✓ 局部重寫：修改 ${changed.length} 段${(revise.applied_ticket_ids || []).length ? `（退修點 ${(revise.applied_ticket_ids || []).map(id => `#${id}`).join("、")}）` : "（含員工口頭禪外洩自動清除）"}${skipped.length ? `，略過 ${skipped.length} 項：${skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；")}` : ""}`);
         changed.forEach(change => lines.push(`・第 ${change.paragraph_index + 1} 段\n${change.before}\n→ ${change.after}`));
         progress();
 
@@ -3398,14 +4219,28 @@
       }
     }
 
+    async function persistBible(bible, message = "故事聖經已儲存，後續生成會自動引用。") {
+      await api("/api/bible", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bible }) });
+      state.bible = bible;
+      render();
+      toast(message);
+    }
+
     async function saveBible(event) {
       event.preventDefault();
       const bible = document.getElementById("bible-text")?.value || "";
       try {
-        await api("/api/bible", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bible }) });
-        state.bible = bible;
-        render();
-        toast("故事聖經已儲存，後續生成會自動引用。");
+        await persistBible(bible);
+      } catch (error) {
+        toast(error.message || "儲存失敗", true);
+      }
+    }
+
+    async function saveBuilderDraft() {
+      const next = applyBuilderDraft(false);
+      if (next === null) return;
+      try {
+        await persistBible(next, "已套用快速設定並儲存故事聖經，後續生成會自動引用。");
       } catch (error) {
         toast(error.message || "儲存失敗", true);
       }
@@ -3457,10 +4292,16 @@
       captureEditor();
       const chapterId = state.selected;
       const title = document.getElementById("chapter-title")?.value.trim();
-      const brief = document.getElementById("story-brief")?.value.trim();
+      const briefEl = document.getElementById("story-brief");
+      let brief = briefEl?.value.trim() || "";
       const prevBody = document.getElementById("chapter-content")?.value || "";
       if (!chapterId || !title) return toast("請先建立章節並填入標題。", true);
-      if (!brief) return toast("請先輸入故事構想或點上方快速指令。", true);
+      // 故事構想留空時，直接沿用三級大綱（已拍板走向優先；後端也會注入同一份大綱）。
+      if (!brief) {
+        brief = outlineAutoBrief(chapterId);
+        if (brief && briefEl) briefEl.value = brief;
+      }
+      if (!brief) return toast("請先輸入故事構想、點快速指令，或先到「三級大綱」填好本章章綱。", true);
       const mode = document.getElementById("gen-mode")?.value || state.genMode;
       const context = buildGenerationContext(prevBody, true);
       const skillId = document.getElementById("skill-select").value;

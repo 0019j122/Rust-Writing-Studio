@@ -163,7 +163,7 @@ pub(crate) async fn create_team_member(
     let mut system_prompt = request.system_prompt.trim().to_owned();
     if system_prompt.is_empty() {
         system_prompt = format!(
-            "你是紙鳶工作室的{title}（{department}）。人格特質：{personality}。只依職務範圍提供協助，不超出授權。"
+            "本職務為紙鳶工作室{title}（{department}）。只依職務範圍提供協助，不超出授權；內在工作人格僅供思考，不得把員工台詞或口頭禪輸出到交付內容。"
         );
     }
     if system_prompt.chars().count() > 4000 {
@@ -318,6 +318,12 @@ pub(crate) async fn save_chapter_outline(
 ) -> Result<Json<Value>, ApiError> {
     require_chapter(&state, &id).await?;
     let mut outline = read_outline(&state.root).await;
+    let volume_id = request.volume_id.trim().to_owned();
+    if !volume_id.is_empty() && !outline.volumes.iter().any(|volume| volume.id == volume_id) {
+        return Err(ApiError::bad_request(
+            "找不到指定的所屬卷，請重新選擇要歸入的卷綱。",
+        ));
+    }
     let existing = outline.chapters.get(&id).cloned().unwrap_or_default();
     let beats: Vec<Beat> = request
         .beats
@@ -345,7 +351,7 @@ pub(crate) async fn save_chapter_outline(
         })
         .collect();
     let entry = ChapterOutline {
-        volume_id: request.volume_id.trim().to_owned(),
+        volume_id,
         goal: truncate_chars(request.goal.trim(), 500),
         obstacle: truncate_chars(request.obstacle.trim(), 500),
         turn: truncate_chars(request.turn.trim(), 500),
@@ -498,12 +504,7 @@ pub(crate) async fn generate_plot_options(
     let team = read_team(&state.root).await;
     let chief = member_or_default(&team, "chief_editor");
     let outline = read_outline(&state.root).await;
-    let chapter_outline = outline
-        .chapters
-        .get(&request.chapter_id)
-        .cloned()
-        .unwrap_or_default();
-    let outline_text = outline_block(&chapter_outline);
+    let outline_text = outline_block(&outline, &request.chapter_id);
     let bible = read_bible(&state.root).await;
     let (bible_limit, context_limit, _) = prompt_budget(ctx_size);
     let raw_context = if request.context.trim().is_empty() {
@@ -516,7 +517,7 @@ pub(crate) async fn generate_plot_options(
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
 
     let mut prompt = String::new();
-    prompt.push_str("你是紙鳶工作室的專業創作團隊成員。直接輸出結果，不要解釋、不要 Markdown 圍欄。\n");
+    prompt.push_str("請依下列規格產出結果；你可以用員工的內在工作人格思考，但只輸出交付內容：不要自稱員工、不要扮演員工對讀者說話，也不要輸出問候、口頭禪或與交付內容無關的旁白。直接輸出結果，不要解釋、不要 Markdown 圍欄。\n");
     prompt.push_str(&format!(
         "{lang_rule}\n[輸出語言]{lang_label}\n{}\n",
         role_block(&chief)
@@ -937,7 +938,7 @@ fn build_review_prompt(
         body.trim().to_owned()
     };
     let mut prompt = String::new();
-    prompt.push_str("你是紙鳶工作室的專業審稿團隊成員。只輸出規定的 JSON，不要 markdown 圍欄、不要解釋。\n");
+    prompt.push_str("請依下列規格審稿並只輸出規定的 JSON；你可以用員工的內在工作人格思考，但不可自稱員工、不可用員工身分對讀者說話，也不要輸出寒暄或無關口頭禪。不要 markdown 圍欄、不要解釋。\n");
     prompt.push_str(&format!(
         "{lang_rule}\n[輸出語言]{lang_label}\n{}\n",
         role_block(editor)
@@ -1019,11 +1020,7 @@ pub(crate) async fn review_tickets(
         .get(&request.chapter_id)
         .cloned();
     let outline = read_outline(&state.root).await;
-    let outline_text = outline
-        .chapters
-        .get(&request.chapter_id)
-        .map(outline_block)
-        .unwrap_or_default();
+    let outline_text = outline_block(&outline, &request.chapter_id);
     let bible = read_bible(&state.root).await;
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
     let prompt = build_review_prompt(
@@ -1085,14 +1082,14 @@ fn review_lens_for(member: &TeamMember) -> ReviewLens {
     let focus_note = if member.focus.trim().is_empty() {
         String::new()
     } else {
-        format!("\n你的職務焦點：{}", member.focus.trim())
+        format!("\n檢討焦點：{}", member.focus.trim())
     };
     match member.id.as_str() {
         "harsh_editor" => ReviewLens {
             label: "結構節奏",
             types: "節奏／因果／鉤子／角色OOC／設定衝突／文筆／錯字／資訊量",
             mission: format!(
-                "你是陪審團的毒舌責編，只管「商業結構」：開頭抓不抓人、中段目標→阻礙→轉折→代價是否成立、因果有沒有斷、節奏哪裡鬆、章尾鉤子夠不夠力、文筆是否囉嗦。{focus_note}"
+                "以商業連載結構責編的標準，只審「商業結構」：開頭抓不抓人、中段目標→阻礙→轉折→代價是否成立、因果有沒有斷、節奏哪裡鬆、章尾鉤子夠不夠力、文筆是否囉嗦。{focus_note}"
             ),
             steps: "① 開頭 3 段內有沒有人物目標、異常或衝突？ ② 每一段是否推進衝突或揭露新資訊，哪一段可以整段砍掉？ ③ 哪個轉折缺少鋪墊或代價？ ④ 章尾最後一句會迫使讀者翻下一章嗎？".to_owned(),
         },
@@ -1100,15 +1097,15 @@ fn review_lens_for(member: &TeamMember) -> ReviewLens {
             label: "情緒共鳴",
             types: "情緒／畫面／節奏／理解／角色",
             mission: format!(
-                "你是感性共鳴型讀者，只管「情緒與沉浸」：哪裡心動、哪裡出戲、哪裡想跳過、哪裡看不懂。用你真實的閱讀情緒說話，不要假裝是編輯。{focus_note}"
+                "以感性共鳴型讀者的角度，只審「情緒與沉浸」：哪裡心動、哪裡出戲、哪裡想跳過、哪裡看不懂。回報真實閱讀情緒，不要假裝是編輯。{focus_note}"
             ),
-            steps: "① 主角的情緒是否連續、有沒有突然斷掉或替作者說教？ ② 哪個畫面或感官細節讓你真的沉浸？ ③ 哪個瞬間讓你心跳漏一拍或被戳中？ ④ 哪一段最想滑過去或回頭皺眉？".to_owned(),
+            steps: "① 主角的情緒是否連續、有沒有突然斷掉或替作者說教？ ② 哪個畫面或感官細節讓人真的沉浸？ ③ 哪個瞬間會心跳漏一拍或被戳中？ ④ 哪一段最想滑過去或回頭皺眉？".to_owned(),
         },
         "reader_yuna" => ReviewLens {
             label: "對白聲線",
             types: "對白／角色聲線／潛台詞／文筆",
             mission: format!(
-                "你是對白控讀者，只管「對白與角色聲線」：哪句像說明書、哪兩個角色說話分不出來、哪裡少了潛台詞或停頓。用你挑耳朵的方式說話，不要假裝是編輯。{focus_note}"
+                "以對白聲線讀者的角度，只審「對白與角色聲線」：哪句像說明書、哪兩個角色說話分不出來、哪裡少了潛台詞或停頓。不要假裝是編輯。{focus_note}"
             ),
             steps: "① 把對話遮住名字，還分得出誰在說話嗎？ ② 有沒有角色在向讀者解釋設定（說明書式台詞）？ ③ 哪句對話太書面、不像真人會說？ ④ 有沒有用動作、停頓或潛台詞代替直說？".to_owned(),
         },
@@ -1116,7 +1113,7 @@ fn review_lens_for(member: &TeamMember) -> ReviewLens {
             label: "設定考據",
             types: "設定衝突／世界規則／時間線／能力代價／邏輯",
             mission: format!(
-                "你是考據派設定控讀者，只管「設定自洽與邏輯」：世界規則是否前後一致、新能力有沒有代價與限制、時間線與空間是否合理。用你的放大鏡說話，不要假裝是編輯。{focus_note}"
+                "以設定考據讀者的角度，只審「設定自洽與邏輯」：世界規則是否前後一致、新能力有沒有代價與限制、時間線與空間是否合理。不要假裝是編輯。{focus_note}"
             ),
             steps: "① 本章出現的規則、道具、能力，和前面或故事聖經是否矛盾？ ② 有沒有憑空出現、沒有鋪墊的設定？ ③ 傷害、魔法或戰術有沒有付出代價？ ④ 時間、距離、人數是否說得通？".to_owned(),
         },
@@ -1124,9 +1121,9 @@ fn review_lens_for(member: &TeamMember) -> ReviewLens {
             label: "章首章尾鉤子",
             types: "章首／章尾鉤子／追讀慾望／期待感／爽點",
             mission: format!(
-                "你是追更型讀者，只管「追讀慾望」：章首第一段能不能馬上抓住你、章尾斷點是否讓你非點下一章不可、這章給了什麼值得等待的回報。用你直率的口吻說話，不要假裝是編輯。{focus_note}"
+                "以追更型讀者的角度，只審「追讀慾望」：章首第一段能不能馬上抓住注意力、章尾斷點是否讓人非點下一章不可、這章給了什麼值得等待的回報。不要假裝是編輯。{focus_note}"
             ),
-            steps: "① 開頭第一段有沒有一個讓你非讀下去不可的問題或畫面？ ② 本章中段有沒有至少一個爽點或情報增量？ ③ 章尾最後一句，你會立刻點下一章嗎？為什麼？ ④ 哪個懸念拖太久、太早揭曉或收得太隨便？".to_owned(),
+            steps: "① 開頭第一段有沒有一個讓人非讀下去不可的問題或畫面？ ② 本章中段有沒有至少一個爽點或情報增量？ ③ 章尾最後一句，讀者會立刻點下一章嗎？為什麼？ ④ 哪個懸念拖太久、太早揭曉或收得太隨便？".to_owned(),
         },
         _ => {
             let focus = if member.focus.trim().is_empty() {
@@ -1138,10 +1135,10 @@ fn review_lens_for(member: &TeamMember) -> ReviewLens {
                 label: "讀者體驗",
                 types: "理解／情緒／節奏／對白／設定／鉤子／文筆",
                 mission: format!(
-                    "你是{}本人，用你自己的個性與閱讀口味發聲。你的關注焦點是：{}。只從這個焦點發言，不要假裝是別人。",
-                    member.name, focus
+                    "以「讀者體驗」視角審稿，關注焦點：{}。只從這個焦點發言，不要假裝是編輯。{focus_note}",
+                    focus
                 ),
-                steps: "① 以你的關注焦點，本章哪裡讓你滿意、哪裡出戲或想跳過？ ② 有沒有具體段落讓你想重看或立刻翻下一章？ ③ 如果只能給作者一句修改建議，你會改哪一句？".to_owned(),
+                steps: "① 以這個關注焦點，本章哪裡讓人滿意、哪裡出戲或想跳過？ ② 有沒有具體段落讓人想重看或立刻翻下一章？ ③ 如果只能給作者一句修改建議，會改哪一句？".to_owned(),
             }
         }
     }
@@ -1166,11 +1163,14 @@ fn review_panel_roster(team: &[TeamMember]) -> Vec<TeamMember> {
     roster
 }
 
-fn review_persona_block(member: &TeamMember) -> String {
+/// 陪審團採受控的員工角色扮演：注入「評審視角」、職務規範與內在工作人格，
+/// 但人格欄位裡的口頭禪先遮蔽，且明文禁止把員工台詞寫進 JSON 摘要或正文。
+fn reviewer_block(member: &TeamMember) -> String {
     let mut lines = vec![format!(
-        "[成員身分] {}・{}（{}／{}）",
-        member.name, member.title, member.department, member.group
+        "[評審視角／受控員工角色扮演] {}（{}／{}）",
+        member.title, member.department, member.group
     )];
+    lines.push("以下人格只影響這位評審的內部判斷與口吻；輸出只能是規定 JSON，不可自稱員工、扮演任何人，也不可輸出員工口頭禪、小動作或無關旁白。".to_owned());
     for (label, value) in [
         ("人格特質", &member.personality),
         ("說話風格", &member.voice),
@@ -1178,11 +1178,20 @@ fn review_persona_block(member: &TeamMember) -> String {
         ("底線／雷點", &member.taboo),
     ] {
         if !value.trim().is_empty() {
-            lines.push(format!("- {label}：{}", value.trim()));
+            lines.push(format!(
+                "- {label}：{}",
+                mask_catchphrases(value.trim())
+            ));
         }
     }
     if !member.focus.trim().is_empty() {
-        lines.push(format!("- 職務焦點：{}", member.focus.trim()));
+        lines.push(format!("- 檢討焦點：{}", member.focus.trim()));
+    }
+    if !member.system_prompt.trim().is_empty() {
+        lines.push(format!(
+            "- 評審規範：{}",
+            neutralize_duty_prompt(&member.system_prompt)
+        ));
     }
     lines.join("\n")
 }
@@ -1248,9 +1257,12 @@ fn build_persona_review_prompt(
         body.trim().to_owned()
     };
     let mut prompt = String::new();
-    prompt.push_str("你是紙鳶工作室的陪審團成員，只輸出規定的 JSON，不要 markdown 圍欄、不要解釋。\n");
+    prompt.push_str("請依下列評審視角審稿，只輸出規定的 JSON；你可以用員工的內在工作人格思考，但不可自稱員工、不可用員工身分對讀者說話，也不要輸出寒暄、口頭禪或無關旁白。不要 markdown 圍欄、不要解釋。\n");
     prompt.push_str(&format!("{lang_rule}\n[輸出語言]{lang_label}\n"));
-    prompt.push_str(&review_persona_block(member));
+    prompt.push_str(&reviewer_block(member));
+    prompt.push_str(&format!(
+        "\n[本輪工作方式]\n判斷標準與檢討步驟如下，只針對本章正文提出具體、可執行的意見。\n"
+    ));
     prompt.push_str(&format!(
         "\n[本輪評審視角：{}]\n{}\n{}\n",
         lens.label, lens.mission, lens.steps
@@ -1291,18 +1303,18 @@ fn build_persona_review_prompt(
         prompt.push_str("[任務] 獨立初審：用你的視角讀完本章，先肯定一個具體亮點，再列出你真正在意的問題（最多 3 條；真的沒有問題就給 0 條）。\n");
     }
     prompt.push_str("[規則]\n");
-    prompt.push_str("1. 只寫你這個視角的觀察，不要跨組發言（例如情緒讀者不要談時間線，責編不要假裝是讀者）；用你的說話風格寫 summary 與 issue。\n");
+    prompt.push_str("1. 只寫此視角的觀察，不要跨組發言（例如情緒組不要談時間線，結構組不要假裝是讀者）；用這位評審的個性口吻撰寫 summary 與 issue，但不得輸出員工口頭禪、寒暄或無關旁白。\n");
     prompt.push_str("2. highlight：一句話說出這章在你這個視角最成立的一個亮點，必須具體到段落或句子，不可籠統讚美。\n");
     prompt.push_str("3. tickets：最多 3 條；0 條完全可以。禁止為了湊數硬找缺點，禁止重複上一輪已解決的退修點，禁止萬用評語（例如只寫「節奏拖沓」——要說出哪一句、為什麼、讀者感受是什麼）。\n");
     prompt.push_str("4. 每條 ticket 的 location 用「第N段」（以空行分段，從 1 開始）或「開頭」「結尾」；quote 必須從正文複製 8–30 字真實原文（不可改寫）；issue 說明問題與讀者感受（80 字內）；instruction 給可直接執行的改法（80 字內）。\n");
     prompt.push_str("5. severity：high＝會讓人棄讀、出戲或設定崩壞；medium＝明顯影響體驗；low＝可微調。\n");
     prompt.push_str("6. verdict：score ≥ 78 且沒有 high 問題才可填 pass，否則 revise；score 範圍 0–100；drop_risk 範圍 0–100（讀者讀完本章後棄追的機率）。\n");
     prompt.push_str(&format!(
-        "7. summary 30 字內，用你的口吻；type 用：{}。\n",
+        "7. summary 30 字內，用這位評審的個性口吻精準總評；type 用：{}。\n",
         lens.types
     ));
     prompt.push_str("8. JSON 字串內禁止出現未轉義的半形雙引號（原文引號請用「」）；不要用 markdown 圍欄；務必把 JSON 完整閉合。\n");
-    prompt.push_str("[只輸出 JSON] 格式：{\"verdict\":\"revise\",\"score\":72,\"drop_risk\":35,\"summary\":\"30字內用你的口吻總評\",\"highlight\":\"一句話具體亮點\",\"tickets\":[{\"type\":\"情緒\",\"severity\":\"medium\",\"location\":\"第2段\",\"quote\":\"原文8到30字\",\"issue\":\"用你的說話風格說出問題\",\"instruction\":\"可直接執行的修改指令\"}]}\n");
+    prompt.push_str("[只輸出 JSON] 格式：{\"verdict\":\"revise\",\"score\":72,\"drop_risk\":35,\"summary\":\"30字內總評\",\"highlight\":\"一句話具體亮點\",\"tickets\":[{\"type\":\"情緒\",\"severity\":\"medium\",\"location\":\"第2段\",\"quote\":\"原文8到30字\",\"issue\":\"具體問題與讀者感受\",\"instruction\":\"可直接執行的修改指令\"}]}\n");
     prompt.push_str(&format!("[章節]{chapter_title}\n"));
     prompt.push_str(&format!(
         "[故事聖經節選]\n{}\n",
@@ -1449,11 +1461,7 @@ pub(crate) async fn review_panel(
         .get(&request.chapter_id)
         .cloned();
     let outline = read_outline(&state.root).await;
-    let outline_text = outline
-        .chapters
-        .get(&request.chapter_id)
-        .map(outline_block)
-        .unwrap_or_default();
+    let outline_text = outline_block(&outline, &request.chapter_id);
     let bible = read_bible(&state.root).await;
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
 
@@ -1945,14 +1953,11 @@ pub(crate) async fn review_revise(
     let writer = member_or_default(&team, "lead_writer");
     let bible = read_bible(&state.root).await;
     let outline = read_outline(&state.root).await;
-    let outline_text = outline
-        .chapters
-        .get(&request.chapter_id)
-        .map(outline_block)
-        .unwrap_or_default();
+    let outline_text = outline_block(&outline, &request.chapter_id);
     let (bible_limit, context_limit, _) = prompt_budget(ctx_size);
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
 
+    let leak_phrases = persona_leak_phrases(Some(&writer));
     let mut changes: Vec<Value> = Vec::new();
     let mut failures: Vec<Value> = Vec::new();
     let mut applied_ids: Vec<u32> = Vec::new();
@@ -1991,7 +1996,7 @@ pub(crate) async fn review_revise(
             .collect::<Vec<_>>()
             .join("\n");
         let mut prompt = String::new();
-        prompt.push_str("你是紙鳶工作室的專業創作團隊成員。直接輸出重寫後的段落，不要解釋、不要 Markdown 圍欄。\n");
+        prompt.push_str("請依下列規格直接輸出重寫後的段落；你可以用員工的內在工作人格思考，但只輸出重寫後的正文：不要自稱員工、不要扮演員工對讀者說話，也不要輸出問候、口頭禪、內心話或與重寫段落無關的旁白。不要解釋、不要 Markdown 圍欄。\n");
         prompt.push_str(&format!(
             "{lang_rule}\n[輸出語言]{lang_label}\n{}\n",
             role_block(&writer)
@@ -2016,7 +2021,7 @@ pub(crate) async fn review_revise(
             ticket_lines,
             original
         ));
-        prompt.push_str("再次提醒：只輸出重寫後的這一段正文（單一段落、不要空行），不要標題、不要解釋、不要引號、不要重寫前後段落。\n[輸出]\n");
+        prompt.push_str("再次提醒：只輸出重寫後的這一段正文（單一段落、不要空行），不要標題、不要解釋、不要引號、不要自稱員工或輸出員工口頭禪、不要重寫前後段落。\n[輸出]\n");
 
         let n_predict = ((count_non_ws(&original) as f32) * 1.9 + 140.0)
             .round()
@@ -2030,16 +2035,28 @@ pub(crate) async fn review_revise(
         let next_text = paragraphs.get(index + 1).cloned();
         match run_llama(&state, &settings, &prompt, n_predict, temperature, ctx_size).await {
             Ok(raw) => {
-                let Some(revised) = sanitize_revised_paragraph(
-                    &strip_output_wrapper(&raw),
-                    &original,
-                    previous_text.as_deref(),
-                    next_text.as_deref(),
-                ) else {
+                let wrapped = strip_output_wrapper(&raw);
+                let guarded = strip_persona_leak(&wrapped, &leak_phrases);
+                let revised = if guarded.trim().is_empty() {
+                    None
+                } else {
+                    sanitize_revised_paragraph(
+                        &guarded,
+                        &original,
+                        previous_text.as_deref(),
+                        next_text.as_deref(),
+                    )
+                };
+                let Some(revised) = revised else {
+                    let reason = if guarded.trim().is_empty() && !wrapped.trim().is_empty() {
+                        "模型輸出只有員工口頭禪外洩，已攔截並忽略這次重寫。"
+                    } else {
+                        "模型輸出重複了原段或相鄰段落，已忽略這次重寫。"
+                    };
                     failures.push(json!({
                         "paragraph_index": index,
                         "ticket_ids": tickets.iter().map(|ticket| ticket.id).collect::<Vec<_>>(),
-                        "reason": "模型輸出重複了原段或相鄰段落，已忽略這次重寫。"
+                        "reason": reason
                     }));
                     continue;
                 };
@@ -2062,7 +2079,26 @@ pub(crate) async fn review_revise(
             }
         }
     }
-    if applied_ids.is_empty() {
+    let mut auto_cleaned = false;
+    for index in 0..paragraphs.len() {
+        let before = paragraphs[index].clone();
+        let after = strip_persona_leak(&before, &leak_phrases);
+        if after != before {
+            paragraphs[index] = after.clone();
+            auto_cleaned = true;
+            changes.push(json!({
+                "paragraph_index": index,
+                "ticket_ids": Vec::<u32>::new(),
+                "before": before,
+                "after": after,
+                "auto_clean": true,
+            }));
+        }
+    }
+    if auto_cleaned {
+        paragraphs.retain(|paragraph| !paragraph.trim().is_empty());
+    }
+    if applied_ids.is_empty() && !auto_cleaned {
         let reason = failures
             .first()
             .and_then(|item| item["reason"].as_str())
@@ -2200,7 +2236,7 @@ pub(crate) async fn extract_lore(
     let body_block = truncate_chars(body.trim(), body_limit);
 
     let mut prompt = String::new();
-    prompt.push_str("你是紙鳶工作室的專業團隊成員。只輸出規定的 JSON，不要 markdown 圍欄、不要解釋。\n");
+    prompt.push_str("請依下列規格提取設定，只輸出規定的 JSON；你可以用員工的內在工作人格思考，但不可自稱員工、不可用員工身分對讀者說話，也不要輸出寒暄、口頭禪或與交付內容無關的旁白。不要 markdown 圍欄、不要解釋。\n");
     prompt.push_str(&format!(
         "{lang_rule}\n[輸出語言]{lang_label}\n{}\n",
         role_block(&keeper)
@@ -2598,5 +2634,25 @@ mod tests {
         let record = parse_review_record(raw, "c1", "第一章", 1).expect("parsed");
         assert_eq!(record.tickets.len(), 1);
         assert!(record.tickets[0].quote.contains("走吧"));
+    }
+
+    #[test]
+    fn reviewer_and_task_blocks_use_controlled_persona_without_catchphrases() {
+        let team = default_team();
+        let editor = member_or_default(&team, "harsh_editor");
+        let review_block = reviewer_block(&editor);
+        assert!(review_block.contains("[評審視角／受控員工角色扮演]"));
+        assert!(review_block.contains("人格特質"));
+        assert!(review_block.contains("說話風格"));
+        assert!(review_block.contains("口頭禪略"));
+        assert!(!review_block.contains("讀者會在這裡棄追"));
+        assert!(!review_block.contains("這句砍掉"));
+        let writer = member_or_default(&team, "lead_writer");
+        let task_block = role_block(&writer);
+        assert!(task_block.contains("[職務規範／受控員工角色扮演]"));
+        assert!(task_block.contains("內在工作人格"));
+        assert!(task_block.contains("口頭禪略"));
+        assert!(!task_block.contains("讓我再寫一句就好"));
+        assert!(task_block.contains("本職務為紙鳶工作室主筆（創作部）"));
     }
 }

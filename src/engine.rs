@@ -622,7 +622,7 @@ pub(crate) async fn benchmark_engine(
     State(state): State<AppState>,
 ) -> Result<Json<Value>, ApiError> {
     let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
-    let prompt = "你是紙鳶工作室的引擎測試員。請用繁體中文寫一句 20 字以內的短句，主題是清晨的雪。只輸出那一句，不要解釋。";
+    let prompt = "請用繁體中文寫一句 20 字以內的短句，主題是清晨的雪。只輸出那一句，不要解釋。";
     let draft = run_llama(&state, &settings, prompt, 24, 0.3, 2048).await?;
     let mut stats = state.engine_stats.lock().map_err(ApiError::internal)?;
     if let Some(stats) = stats.as_mut() {

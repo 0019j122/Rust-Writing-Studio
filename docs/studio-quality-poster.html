@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1200, initial-scale=1">
+<title>紙鳶寫作工作室｜檢討・改進・提升</title>
+<style>
+  :root {
+    --paper: #f4eee2;
+    --paper-hi: #fbf7ef;
+    --paper-lo: #ebe2d2;
+    --ink: #2c2523;
+    --ink-soft: #5e5350;
+    --muted: #877a73;
+    --line: #d6c9b6;
+    --line-strong: #b7a58d;
+    --plum: #6f4359;
+    --plum-soft: #eadde3;
+    --sage: #4f6b5b;
+    --sage-soft: #dfe7df;
+    --gold: #9b7838;
+    --gold-soft: #f0e4cb;
+    --serif: "Noto Serif TC", "Songti TC", "PMingLiU", "MingLiU", serif;
+    --sans: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #dcd3c5;
+  }
+
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .poster {
+    position: relative;
+    width: 1200px;
+    height: 1600px;
+    margin: 0 auto;
+    padding: 46px 66px 44px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(900px 520px at 88% -4%, rgba(155, 120, 56, 0.13), transparent 62%),
+      radial-gradient(760px 500px at -8% 104%, rgba(79, 107, 91, 0.12), transparent 60%),
+      linear-gradient(180deg, #f8f3e9 0%, var(--paper) 46%, #efe7d8 100%);
+  }
+
+  .poster::before {
+    content: "";
+    position: absolute;
+    inset: 20px;
+    border: 1px solid rgba(155, 120, 56, 0.38);
+    pointer-events: none;
+  }
+
+  .poster::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.28;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.24'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
+  }
+
+  .poster > * { position: relative; z-index: 1; }
+
+  
+  .masthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 18px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .brand { display: flex; align-items: center; gap: 14px; }
+
+  .brand-seal {
+    width: 54px;
+    height: 54px;
+    display: grid;
+    place-items: center;
+    background: var(--plum);
+    color: #fbf6ee;
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    border-radius: 7px;
+    box-shadow: inset 0 0 0 2px rgba(255, 248, 236, 0.32);
+  }
+
+  .brand-name {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.15;
+  }
+
+  .brand-sub {
+    margin: 4px 0 0;
+    font-size: 11.5px;
+    letter-spacing: 0.13em;
+    color: var(--muted);
+  }
+
+  .edition {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    letter-spacing: 0.16em;
+    color: var(--ink-soft);
+  }
+
+  .edition .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); }
+
+  
+  .hero {
+    padding-top: 34px;
+  }
+
+  .hero-kicker {
+    margin: 0 0 12px;
+    font-size: 16px;
+    letter-spacing: 0.01em;
+    color: var(--plum);
+    font-weight: 600;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 86px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 0.015em;
+    color: var(--ink);
+  }
+
+  .lede {
+    margin: 20px 0 0;
+    max-width: 800px;
+    font-size: 18.5px;
+    line-height: 1.85;
+    color: var(--ink-soft);
+    text-wrap: pretty;
+  }
+
+  .lede strong { color: var(--ink); font-weight: 700; }
+
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin-top: 30px;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line-strong);
+  }
+
+  .fact {
+    padding: 12px 18px 13px;
+    border-left: 1px solid var(--line);
+  }
+
+  .fact:first-child { border-left: 0; padding-left: 0; }
+
+  .fact b {
+    display: block;
+    font-family: var(--serif);
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+
+  .fact span {
+    display: block;
+    margin-top: 5px;
+    font-size: 12.5px;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+
+  
+  .stages {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 40px;
+    border-top: 2px solid var(--ink);
+  }
+
+  .stage {
+    padding: 26px 28px 28px 0;
+  }
+
+  .stage + .stage {
+    padding-left: 28px;
+    border-left: 1px solid var(--line);
+  }
+
+  .stage:last-child { padding-right: 0; }
+
+  .stage-top {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .stage-no {
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--gold);
+  }
+
+  .stage h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 58px;
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: 0.06em;
+  }
+
+  .stage-review h2 { color: var(--plum); }
+  .stage-improve h2 { color: var(--sage); }
+  .stage-elevate h2 { color: var(--gold); }
+
+  .stage-en {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+  }
+
+  .stage-role {
+    margin: 10px 0 0;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+
+  .stage-lead {
+    margin: 14px 0 12px;
+    font-family: var(--serif);
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+
+  .stage ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+  }
+
+  .stage li {
+    position: relative;
+    padding-left: 16px;
+    font-size: 15px;
+    line-height: 1.62;
+    color: var(--ink-soft);
+  }
+
+  .stage li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 10px;
+    width: 6px;
+    height: 6px;
+    background: var(--gold);
+  }
+
+  .stage-review li::before { background: var(--plum); }
+  .stage-improve li::before { background: var(--sage); }
+
+  
+  .flow {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: 196px 1fr;
+    align-items: center;
+    background: var(--plum-soft);
+    border-radius: 10px;
+    padding: 22px 26px 22px 24px;
+  }
+
+  .flow-label {
+    border-right: 1px solid rgba(111, 67, 89, 0.28);
+    padding-right: 18px;
+  }
+
+  .flow-label b {
+    display: block;
+    font-family: var(--serif);
+    font-size: 19px;
+    letter-spacing: 0.05em;
+    color: var(--plum);
+  }
+
+  .flow-label span {
+    display: block;
+    margin-top: 4px;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    color: var(--ink-soft);
+  }
+
+  .flow-steps {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-left: 22px;
+  }
+
+  .flow-step {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .flow-step i {
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--plum);
+    color: #fbf6ee;
+    font-style: normal;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .flow-arrow {
+    color: var(--gold);
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 700;
+  }
+
+  .flow-note {
+    grid-column: 2;
+    padding-left: 22px;
+    margin-top: 7px;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+
+  
+  .defense {
+    margin-top: 36px;
+    display: grid;
+    grid-template-columns: 236px 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+
+  .defense-head h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.03em;
+  }
+
+  .defense-head p {
+    margin: 10px 0 0;
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--muted);
+  }
+
+  .lines { border-top: 2px solid var(--ink); }
+
+  .line-row {
+    display: grid;
+    grid-template-columns: 128px 1fr;
+    gap: 14px;
+    align-items: baseline;
+    padding: 14px 0 15px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .line-row b {
+    font-family: var(--serif);
+    font-size: 16.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--plum);
+  }
+
+  .line-row p {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.62;
+    color: var(--ink-soft);
+  }
+
+  .line-row p strong { color: var(--ink); font-weight: 600; }
+
+  
+  .footer {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 28px;
+    padding-top: 20px;
+    border-top: 2px solid var(--ink);
+  }
+
+  .quote {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+
+  .quote small {
+    display: block;
+    margin-top: 9px;
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    line-height: 1.7;
+    color: var(--muted);
+  }
+
+  .footer-stamp {flex: none; width: 92px; height: 92px; display: grid; place-items: center; text-align: center; border-radius: 12px; color: var(--plum); font-family: var(--serif); font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: 0.01em; transform: rotate(3deg); background: rgba(251, 247, 239, 0.5); box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px rgba(111, 67, 89, 0.55)}
+</style>
+<style id="gesso-text-wrap">h1,h2,h3{text-wrap:balance}p,li,figcaption,blockquote{text-wrap:pretty}</style>
+<style id="gesso-font-smoothing">html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}</style>
+</head>
+<body>
+<main class="poster">
+
+  <header class="masthead">
+    <div class="brand">
+      <div class="brand-seal" aria-hidden="true">紙鳶</div>
+      <div>
+        <p class="brand-name">紙鳶寫作工作室</p>
+        <p class="brand-sub">Rust Writing Studio　·　工作室品質與價值總覽</p>
+      </div>
+    </div>
+    <div class="edition">
+      <span>檢討</span><span class="dot"></span><span>改進</span><span class="dot"></span><span>提升</span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <p class="hero-kicker">從一個人的靈感，到一間工作室的紀律</p>
+    <h1>先檢討，再改進，<br>把品質留下來。</h1>
+    <p class="lede">紙鳶把寫作拆成<strong>企劃、創作、資料、品管</strong>四道工序：讓退修單說真話、讓主筆只改該改的段落、讓設定師守住故事聖經，再把每一次修訂沉澱成工作室可重複的價值。</p>
+  </section>
+
+  <section class="facts" aria-label="工作室制度重點">
+    <div class="fact"><b>4 個核心職務</b><span>總編 · 主筆 · 設定師 · 毒舌責編</span></div>
+    <div class="fact"><b>3 級大綱</b><span>總綱 → 卷綱 → 章綱，先搭骨架再動筆</span></div>
+    <div class="fact"><b>3 輪退修上限</b><span>每輪留痕，初審退修率誠實計算</span></div>
+    <div class="fact"><b>1 條本機佇列</b><span>8GB VRAM 一次只跑一個推論</span></div>
+  </section>
+
+  <section class="stages" aria-label="檢討、改進、提升">
+    <article class="stage stage-review">
+      <div class="stage-top"><span class="stage-no">01</span><h2>檢討</h2><span class="stage-en">REVIEW</span></div>
+      <p class="stage-role">毒舌責編 · 品管部</p>
+      <p class="stage-lead">不准只給籠統讚美。</p>
+      <ul>
+        <li>每章至少 3 個具體缺點</li>
+        <li>標出段落位置與原文引用</li>
+        <li>附上可執行的修改指令</li>
+      </ul>
+    </article>
+    <article class="stage stage-improve">
+      <div class="stage-top"><span class="stage-no">02</span><h2>改進</h2><span class="stage-en">IMPROVE</span></div>
+      <p class="stage-role">主筆 · 創作部</p>
+      <p class="stage-lead">只改被退修的那一段。</p>
+      <ul>
+        <li>勾選退修點，逐段局部重寫</li>
+        <li>其餘原文一字不動，差異看得見</li>
+        <li>修訂稿先進草稿，原稿不覆寫</li>
+      </ul>
+    </article>
+    <article class="stage stage-elevate">
+      <div class="stage-top"><span class="stage-no">03</span><h2>提升</h2><span class="stage-en">ADVANCE</span></div>
+      <p class="stage-role">總編 × 設定師 · 企劃部 / 資料部</p>
+      <p class="stage-lead">把一次的修正，變成制度。</p>
+      <ul>
+        <li>三級大綱與三個走向，由老闆拍板</li>
+        <li>故事聖經點選世界觀、基調與推進模式</li>
+        <li>設定師只提提案，審核後才入聖經</li>
+        <li>員工履歷卡記下人格、語調與權限</li>
+      </ul>
+    </article>
+  </section>
+
+  <section class="flow" aria-label="退修到出貨的流程">
+    <div class="flow-label">
+      <b>從退修到出貨</b>
+      <span>層層把關，老闆儲存才定稿</span>
+    </div>
+    <div class="flow-steps">
+      <span class="flow-step"><i>1</i>退修單</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-step"><i>2</i>局部重寫</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-step"><i>3</i>複核</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-step"><i>4</i>老闆儲存</span>
+    </div>
+    <p class="flow-note">原稿在按下「儲存稿件」之前，一個字都不會被覆寫。</p>
+  </section>
+
+  <section class="defense">
+    <div class="defense-head">
+      <h2>五道品質防線</h2>
+      <p>不是寫在牆上的標語，而是後端會真的拒絕、前端會真的提醒的工作室規則。</p>
+    </div>
+    <div class="lines">
+      <div class="line-row"><b>角色分工</b><p>總編只企劃不寫正文；主筆只寫作與修訂；設定師只提設定提案；責編只開退修單與複核。</p></div>
+      <div class="line-row"><b>權限把關</b><p><strong>後端強制檢查職務權限</strong>：缺少對應權限，前端先提示，生成請求也會被拒絕，不靠個人自律。</p></div>
+      <div class="line-row"><b>三級大綱</b><p>卷綱承接整卷起承轉合，章綱寫清目標、阻礙、轉折、代價與鉤子；三級一起注入生成、審稿與修訂，卡關時由總編推演三個走向。</p></div>
+      <div class="line-row"><b>局部修訂</b><p>退修點對應到段落，主筆只重寫被勾選的段落；修訂前後並排比對，複核通過才交給老闆儲存。</p></div>
+      <div class="line-row"><b>追蹤看板</b><p>全書目標、每日產出、初審退修率、伏筆回收、角色狀態與好感度，全部留在同一個本機工作台。</p></div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p class="quote">「品質不是靈感，是流程。」<small>紙鳶 Studio　·　本機優先　·　8GB VRAM 也能穩定出貨　·　技能包一鍵安裝，不覆蓋既有技能</small></p>
+    <div class="footer-stamp" aria-hidden="true">品質<br>價值</div>
+  </footer>
+
+</main>
+</body>
+</html>

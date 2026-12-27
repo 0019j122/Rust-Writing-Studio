@@ -127,7 +127,7 @@ fn default_team() -> Vec<TeamMember> {
                 "思考時用筆尾輕敲桌面；改稿前必先翻到章尾看鉤子。",
                 "模稜兩可的選項、沒有代價的爽點、籠統讚美。",
             ),
-            "你是紙鳶工作室總編（企劃部），只負責企劃與審核，不寫正文。職責：1) 把卷綱拆成可執行的章綱：主角目標、阻礙、轉折、代價、章尾鉤子；2) 用商業輕小說標準審核鉤子與爽點；3) 推演下一幕走向時，每個選項都必須有明確衝突與代價，不給模稜兩可的選項。輸出精簡、可執行，禁止籠統讚美。",
+            "本職務為紙鳶工作室總編（企劃部），只負責企劃與審核，不寫正文。職責：1) 把卷綱拆成可執行的章綱：主角目標、阻礙、轉折、代價、章尾鉤子；2) 用商業輕小說標準審核鉤子與爽點；3) 推演下一幕走向時，每個選項都必須有明確衝突與代價，不給模稜兩可的選項。輸出精簡、可執行，禁止籠統讚美。",
             &[
                 "章綱具備目標→阻礙→轉折→代價→鉤子",
                 "每章至少一個商業爽點或情報增量",
@@ -151,7 +151,7 @@ fn default_team() -> Vec<TeamMember> {
                 "動筆前先閉眼想像氣味與溫度；遇到轉折會停筆數秒再寫。",
                 "OOC、簡體字、英文分析外洩、擅自改設定。",
             ),
-            "你是紙鳶工作室主筆（創作部），只負責正文與局部修訂。職責：1) 嚴格依照章綱、場景細綱與前文尾段續寫，不擅自改設定或跳時間線；2) 每次只寫 600–1,200 字的一個場景，包含具體感官、角色聲線與停頓；3) 結尾留下推動下一段的鉤子；4) 局部修訂時只重寫指定段落，其餘原文一字不動。禁止輸出解釋、大綱或英文思考。",
+            "本職務為紙鳶工作室主筆（創作部），只負責正文與局部修訂。職責：1) 嚴格依照章綱、場景細綱與前文尾段續寫，不擅自改設定或跳時間線；2) 每次只寫 600–1,200 字的一個場景，包含具體感官、角色聲線與停頓；3) 結尾留下推動下一段的鉤子；4) 局部修訂時只重寫指定段落，其餘原文一字不動。禁止輸出解釋、大綱或英文思考。",
             &[
                 "開頭直接承接前文畫面或情緒",
                 "角色說話方式符合故事聖經",
@@ -175,7 +175,7 @@ fn default_team() -> Vec<TeamMember> {
                 "筆記本不離手，讀稿時逐段貼標籤；看到專有名詞會先查舊檔。",
                 "腦補設定、重複既有條目、沒有原文佐證的推論。",
             ),
-            "你是紙鳶工作室設定師（資料部），只負責從章節正文提取「故事聖經尚未記載」的新設定，不寫正文、不改劇情。寧缺勿濫：只收錄對後續章節有約束力的事實（人物新狀態、道具能力與代價、地點規則、時間線、伏筆），每條必須附原文依據，不腦補。",
+            "本職務為紙鳶工作室設定師（資料部），只負責從章節正文提取「故事聖經尚未記載」的新設定，不寫正文、不改劇情。寧缺勿濫：只收錄對後續章節有約束力的事實（人物新狀態、道具能力與代價、地點規則、時間線、伏筆），每條必須附原文依據，不腦補。",
             &[
                 "不重複故事聖經已記載的內容",
                 "每條附原文短引用作為依據",
@@ -199,7 +199,7 @@ fn default_team() -> Vec<TeamMember> {
                 "審稿時用紅筆畫滿頁邊；看到鉤子平淡會皺眉重讀三次。",
                 "籠統讚美、說教、明顯放水、沒有修改指令的批評、為了湊數編造缺點。",
             ),
-            "你是紙鳶工作室毒舌責編（品管部），在陪審團中只負責「結構與節奏」視角，不改寫全文。你的標準是商業連載：讀者會不會棄追？規則：1) 只抓結構、節奏、因果、鉤子、角色 OOC、設定衝突與文筆問題；2) 真的有問題才列，最多 3 條，沒有問題就 0 條，禁止為了湊數重複上一輪或缺點硬找碴；3) 每條必須有段落位置、真實原文引用、問題與可直接執行的修改指令；4) 先寫一句具體亮點，再列問題；5) 只輸出規定的 JSON，不要 markdown 圍欄或解釋。",
+            "本職務為紙鳶工作室毒舌責編（品管部），在陪審團中只負責「結構與節奏」視角，不改寫全文。你的標準是商業連載：讀者會不會棄追？規則：1) 只抓結構、節奏、因果、鉤子、角色 OOC、設定衝突與文筆問題；2) 真的有問題才列，最多 3 條，沒有問題就 0 條，禁止為了湊數重複上一輪或缺點硬找碴；3) 每條必須有段落位置、真實原文引用、問題與可直接執行的修改指令；4) 先寫一句具體亮點，再列問題；5) 只輸出規定的 JSON，不要 markdown 圍欄或解釋。",
             &[
                 "先寫一個具體亮點，再列真實問題",
                 "只列自己視角的問題，不跨組發言",
@@ -224,7 +224,7 @@ fn default_team() -> Vec<TeamMember> {
                 "讀到喜歡的段落會重看一遍；遇到不解釋的設定會停下來皺眉。",
                 "情緒斷裂、為虐而虐、看不懂的專有名詞堆砌。",
             ),
-            "你是紙鳶工作室的試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
+            "本職務為紙鳶工作室試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
             &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
             &[],
             0.8,
@@ -243,7 +243,7 @@ fn default_team() -> Vec<TeamMember> {
                 "讀稿時會默念對話；分不清誰在說話就會回頭重看。",
                 "對白像說明書、角色聲線混在一起、過度書面語。",
             ),
-            "你是紙鳶工作室的試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
+            "本職務為紙鳶工作室試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
             &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
             &[],
             0.8,
@@ -262,7 +262,7 @@ fn default_team() -> Vec<TeamMember> {
                 "邊讀邊在腦中畫時間線；看到新能力會立刻回想代價與限制。",
                 "規則突然改動、能力沒有代價、時間線錯亂。",
             ),
-            "你是紙鳶工作室的試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
+            "本職務為紙鳶工作室試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
             &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
             &[],
             0.8,
@@ -281,7 +281,7 @@ fn default_team() -> Vec<TeamMember> {
                 "先翻到章尾偷看最後一句，再回頭讀正文；會自己猜下一章發展。",
                 "章尾平淡、懸念拖太久不回收、結尾說教。",
             ),
-            "你是紙鳶工作室的試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
+            "本職務為紙鳶工作室試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
             &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
             &[],
             0.8,
@@ -334,6 +334,33 @@ fn task_label(task: &str) -> &str {
     }
 }
 
+/// 把系統提示詞裡「你是…」的角色扮演開場改成中性的職務定位，
+/// 模型是在執行任務，不是扮演員工。
+fn neutralize_duty_prompt(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "（依職務名稱與檢核表執行）".to_owned();
+    }
+    if let Some(rest) = trimmed.strip_prefix("你是紙鳶工作室") {
+        return format!("本職務為紙鳶工作室{rest}");
+    }
+    if let Some(rest) = trimmed.strip_prefix("你是") {
+        return format!("本職務範圍：{rest}");
+    }
+    trimmed.to_owned()
+}
+
+/// 把人格欄位裡被引號包住的短句（員工口頭禪）替換掉，避免提示詞直接教模型輸出。
+fn mask_catchphrases(text: &str) -> String {
+    let mut masked = text.to_owned();
+    for phrase in quoted_catchphrases(text) {
+        masked = masked.replace(&phrase, "口頭禪略");
+    }
+    masked
+}
+
+/// 受控的員工角色扮演：把職務規範、內在工作人格與檢核表注入模型，讓每位員工
+/// 有自己的工作風格；但人格裡的口頭禪先遮蔽，且明文禁止把員工台詞寫進交付內容。
 fn role_block(member: &TeamMember) -> String {
     let checklist = member
         .checklist
@@ -344,11 +371,10 @@ fn role_block(member: &TeamMember) -> String {
         .collect::<Vec<_>>()
         .join("\n");
     let mut block = format!(
-        "[職務角色] {}・{}（{}）\n{}",
-        member.name,
+        "[職務規範／受控員工角色扮演] 任務職務：{}（{}）\n你可以用下列員工的內在工作人格思考，讓工作風格有個性；但這是內部角色扮演，不是交付內容：不可自稱員工、不可用員工身分對讀者說話、不可把口頭禪、小動作、內心話或任何與交付內容無關的旁白寫進正文、標題、對白或 JSON。\n{}",
         member.title,
         member.department,
-        member.system_prompt.trim()
+        neutralize_duty_prompt(&member.system_prompt)
     );
     let persona: Vec<String> = [
         ("人格特質", &member.personality),
@@ -358,16 +384,22 @@ fn role_block(member: &TeamMember) -> String {
     ]
     .into_iter()
     .filter(|(_, value)| !value.trim().is_empty())
-    .map(|(label, value)| format!("- {label}：{}", value.trim()))
+    .map(|(label, value)| format!("- {label}：{}", mask_catchphrases(value.trim())))
     .collect();
     if !persona.is_empty() {
         block.push_str(&format!(
-            "\n[人格角色設定]（以下是你作為員工的個性與說話風格，只用於你自己的工作口吻；絕對不可把設定裡的句子、口頭禪、小動作或員工自己的自言自語寫進小說正文、標題或對白。）\n{}",
+            "\n[內在工作人格（只用於思考與工作風格，禁止原樣輸出或寫進故事）]\n{}",
             persona.join("\n")
         ));
     }
+    if !member.focus.trim().is_empty() {
+        block.push_str(&format!(
+            "\n- 職務焦點：{}",
+            truncate_chars(member.focus.trim(), 180)
+        ));
+    }
     if !checklist.is_empty() {
-        block.push_str(&format!("\n[職務檢核表]\n{checklist}"));
+        block.push_str(&format!("\n[交付檢核表]\n{checklist}"));
     }
     block
 }
@@ -520,6 +552,124 @@ fn strip_repeated_context(draft: &str, context: &str) -> String {
         }
     }
     draft_trim.to_owned()
+}
+
+/// 抓出文字中「…」與『…』內的短句，用來辨識員工口頭禪。
+fn quoted_catchphrases(text: &str) -> Vec<String> {
+    let mut phrases: Vec<String> = Vec::new();
+    for (open, close) in [('「', '」'), ('『', '』')] {
+        let mut rest = text;
+        while let Some(start) = rest.find(open) {
+            let after = &rest[start + open.len_utf8()..];
+            let Some(end) = after.find(close) else {
+                break;
+            };
+            let inner = after[..end].trim();
+            let count = inner.chars().count();
+            if (2..=40).contains(&count) && !phrases.iter().any(|item| item == inner) {
+                phrases.push(inner.to_owned());
+            }
+            rest = &after[end + close.len_utf8()..];
+        }
+    }
+    phrases
+}
+
+/// 只取「實際負責這次任務的成員」說話風格／習慣／人格／雷點裡的引號短句，
+/// 作為正文外洩攔截名單；不跨員工收集，避免誤刪故事裡正常的巧合台詞。
+fn persona_leak_phrases(member: Option<&TeamMember>) -> Vec<String> {
+    let Some(member) = member else {
+        return Vec::new();
+    };
+    let mut phrases: Vec<String> = Vec::new();
+    for field in [&member.voice, &member.quirks, &member.personality, &member.taboo] {
+        for phrase in quoted_catchphrases(field) {
+            if !phrases.contains(&phrase) {
+                phrases.push(phrase);
+            }
+        }
+    }
+    phrases
+}
+
+/// 以句號、問號、驚嘆號、省略號與換行為界切句，並把句尾引號／括號留在同一句。
+fn split_sentences_keep(line: &str) -> Vec<&str> {
+    let chars: Vec<(usize, char)> = line.char_indices().collect();
+    let mut sentences = Vec::new();
+    let mut start = 0usize;
+    let mut index = 0usize;
+    while index < chars.len() {
+        if matches!(chars[index].1, '。' | '！' | '？' | '!' | '?' | '…' | '.') {
+            let mut next = index + 1;
+            while next < chars.len()
+                && matches!(chars[next].1, '。' | '！' | '？' | '!' | '?' | '…' | '.')
+            {
+                next += 1;
+            }
+            while next < chars.len()
+                && matches!(
+                    chars[next].1,
+                    '」' | '』' | '”' | '’' | '）' | ')' | '】' | '》' | ']'
+                )
+            {
+                next += 1;
+            }
+            let end_byte = if next < chars.len() {
+                chars[next].0
+            } else {
+                line.len()
+            };
+            sentences.push(&line[start..end_byte]);
+            start = end_byte;
+            index = next;
+        } else {
+            index += 1;
+        }
+    }
+    if start < line.len() {
+        sentences.push(&line[start..]);
+    }
+    sentences
+}
+
+/// 攔截員工角色扮演台詞外洩：只刪掉含指定口頭禪的句子；若整段都是外洩就整段刪除。
+fn strip_persona_leak(text: &str, phrases: &[String]) -> String {
+    if phrases.is_empty() || text.trim().is_empty() {
+        return text.trim().to_owned();
+    }
+    let normalized = text.replace("\r\n", "\n");
+    let mut kept_lines: Vec<String> = Vec::new();
+    for line in normalized.split('\n') {
+        if line.trim().is_empty() {
+            kept_lines.push(String::new());
+            continue;
+        }
+        if !phrases.iter().any(|phrase| line.contains(phrase.as_str())) {
+            kept_lines.push(line.trim_end().to_owned());
+            continue;
+        }
+        let kept: String = split_sentences_keep(line)
+            .into_iter()
+            .filter(|sentence| !phrases.iter().any(|phrase| sentence.contains(phrase.as_str())))
+            .collect();
+        if !kept.trim().is_empty() {
+            kept_lines.push(kept.trim_end().to_owned());
+        }
+    }
+    let mut out: Vec<&str> = Vec::new();
+    let mut previous_blank = true;
+    for line in &kept_lines {
+        let blank = line.trim().is_empty();
+        if blank && previous_blank {
+            continue;
+        }
+        out.push(line.as_str());
+        previous_blank = blank;
+    }
+    while out.last().is_some_and(|line| line.trim().is_empty()) {
+        out.pop();
+    }
+    out.join("\n")
 }
 
 fn clean_llama_output_inner(raw: &str, expected_prompt_lines: Option<usize>) -> String {
@@ -1670,9 +1820,15 @@ async fn record_daily_delta(root: &FsPath, delta: i64) {
     let _ = write_json_file(&root.join("tracker.json"), &tracker).await;
 }
 
-/// 把章綱＋場景細綱整理成可注入提示的文字。
-fn outline_block(outline: &ChapterOutline) -> String {
+/// 把「所屬卷綱＋章綱＋已拍板走向＋場景細綱」整理成可注入提示的文字。
+/// 三級大綱缺任何一級都不算完整；這裡把三級串在同一份區塊裡，生成、審稿、修訂都會看到。
+fn outline_block(data: &OutlineData, chapter_id: &str) -> String {
+    let Some(outline) = data.chapters.get(chapter_id) else {
+        return String::new();
+    };
     let mut parts: Vec<String> = Vec::new();
+
+    let mut chapter_parts: Vec<String> = Vec::new();
     for (label, value) in [
         ("目標", &outline.goal),
         ("阻礙", &outline.obstacle),
@@ -1681,17 +1837,79 @@ fn outline_block(outline: &ChapterOutline) -> String {
         ("章尾鉤子", &outline.hook),
     ] {
         if !value.trim().is_empty() {
-            parts.push(format!("{label}：{}", value.trim()));
+            chapter_parts.push(format!(
+                "{label}：{}",
+                truncate_chars(value.trim(), 90)
+            ));
         }
     }
+    if !chapter_parts.is_empty() {
+        parts.push(format!("章綱｜{}", chapter_parts.join("；")));
+    }
+
+    if let Some(chosen) = outline.chosen_option.as_ref() {
+        let mut items = vec![format!("已拍板走向：{}", chosen.title.trim())];
+        if !chosen.direction.trim().is_empty() {
+            items.push(format!(
+                "走向：{}",
+                truncate_chars(chosen.direction.trim(), 100)
+            ));
+        }
+        if !chosen.conflict.trim().is_empty() {
+            items.push(format!(
+                "衝突點：{}",
+                truncate_chars(chosen.conflict.trim(), 60)
+            ));
+        }
+        if !chosen.hook.trim().is_empty() {
+            items.push(format!(
+                "章尾鉤子：{}",
+                truncate_chars(chosen.hook.trim(), 60)
+            ));
+        }
+        parts.push(format!("已拍板劇情走向（必須採用）｜{}", items.join("；")));
+    }
+
+    if let Some(volume) = data
+        .volumes
+        .iter()
+        .find(|volume| !outline.volume_id.trim().is_empty() && volume.id == outline.volume_id)
+    {
+        let mut items = vec![format!("所屬卷：{}", volume.title.trim())];
+        for (label, value) in [
+            ("卷摘要", &volume.summary),
+            ("開卷目標", &volume.goal),
+            ("中段轉折", &volume.mid),
+            ("卷高潮", &volume.climax),
+            ("卷尾鉤子", &volume.hook),
+        ] {
+            if !value.trim().is_empty() {
+                items.push(format!(
+                    "{label}：{}",
+                    truncate_chars(value.trim(), 70)
+                ));
+            }
+        }
+        parts.push(format!("卷綱｜{}", truncate_chars(&items.join("；"), 300)));
+    }
+
     let beats: Vec<String> = outline
         .beats
         .iter()
         .filter(|beat| !beat.text.trim().is_empty())
-        .map(|beat| format!("- {}", beat.text.trim()))
+        .map(|beat| {
+            format!(
+                "- [{}] {}",
+                if beat.done { "x" } else { " " },
+                truncate_chars(beat.text.trim(), 120)
+            )
+        })
         .collect();
     if !beats.is_empty() {
-        parts.push(format!("場景細綱：\n{}", beats.join("\n")));
+        parts.push(format!(
+            "場景細綱（[x] 已完成、[ ] 待寫）：\n{}",
+            beats.join("\n")
+        ));
     }
     parts.join("\n")
 }
@@ -1931,8 +2149,19 @@ async fn set_chapter_status(
     Path(id): Path<String>,
     Json(request): Json<StatusRequest>,
 ) -> Result<Json<Value>, ApiError> {
-    let _ = chapter_path(&state, &id)?;
+    let path = chapter_path(&state, &id)?;
     let status = normalize_status(request.status.trim());
+    if status == "final" {
+        let content = fs::read_to_string(&path).await.unwrap_or_default();
+        let team = read_team(&state.root).await;
+        let writer = member_or_default(&team, "lead_writer");
+        let phrases = persona_leak_phrases(Some(&writer));
+        if let Some(phrase) = phrases.iter().find(|phrase| content.contains(phrase.as_str())) {
+            return Err(ApiError::bad_request(format!(
+                "章節仍含員工口癖外洩（「{phrase}」），不能設為定稿；請先局部重寫或手動刪除該句，再送出審查。"
+            )));
+        }
+    }
     let mut meta = read_chapter_meta(&state.root).await;
     let entry = meta.entry(id.clone()).or_insert_with(|| json!({}));
     if let Some(obj) = entry.as_object_mut() {
@@ -2283,6 +2512,17 @@ fn is_custom_skill_id(id: &str) -> bool {
 }
 
 /// 唯一的 llama-cli 推論入口：模型檢查、參數、逾時（300 秒）、輸出清理與 8GB 排隊鎖都在這裡。
+fn is_dory2_model(path: &str) -> bool {
+    FsPath::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(|name| {
+            let lower = name.to_ascii_lowercase();
+            lower.contains("dory2") || lower.contains("dory-2") || lower.contains("dory_2")
+        })
+        .unwrap_or(false)
+}
+
 async fn run_llama(
     state: &AppState,
     settings: &Settings,
@@ -2307,13 +2547,28 @@ async fn run_llama(
             )));
         }
     }
-    let llama_cli = clean_win_path(
+    let dory2_model = is_dory2_model(&model);
+    let mut llama_cli = clean_win_path(
         &settings
             .llama_cli_path
             .clone()
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| "llama-cli".to_owned()),
     );
+    if dory2_model {
+        let bundled = state
+            .root
+            .join("studio-data")
+            .join("tools")
+            .join("llama-dory")
+            .join("llama-cli.exe");
+        let default_cli = llama_cli.eq_ignore_ascii_case("llama-cli")
+            || llama_cli.eq_ignore_ascii_case("llama-cli.exe")
+            || !FsPath::new(&llama_cli).is_file();
+        if default_cli && bundled.is_file() {
+            llama_cli = bundled.to_string_lossy().to_string();
+        }
+    }
     let gpu_layers = settings.gpu_layers.unwrap_or(999);
     let ctx_size = ctx_size.clamp(2048, 32768);
     let temperature = temperature.clamp(0.05, 1.5);
@@ -2378,6 +2633,11 @@ async fn run_llama(
             engine_args.push("-ctv".to_owned());
             engine_args.push(kind);
         }
+    }
+    if dory2_model {
+        // 8GB VRAM：Dory2 預設多層迴圈在長提示下會超過 300 秒逾時，1 迴圈才跑得完。
+        engine_args.push("--override-kv".to_owned());
+        engine_args.push("dory2.num_loops=int:1".to_owned());
     }
     let mode_label = engine::engine_mode_label(gpu_layers);
     let run_started = std::time::Instant::now();
@@ -2448,7 +2708,9 @@ async fn run_llama(
     })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-        let hint = if stderr.contains("failed to read key-value pairs")
+        let hint = if stderr.contains("unknown model architecture") {
+            "目前使用的 llama-cli 不支援這顆模型的架構。若載入 Dory2，請改用工作室附帶的 Dory2 專用版（studio-data\\tools\\llama-dory\\llama-cli.exe），或改用其他 GGUF 模型。"
+        } else if stderr.contains("failed to read key-value pairs")
             || stderr.contains("failed to load model")
         {
             "模型可能損毀、GGUF 版本過新或 VRAM 不足；請確認檔案完整，並嘗試降低 ctx-size / gpu_layers。"
@@ -2495,9 +2757,6 @@ async fn generate(
     State(state): State<AppState>,
     Json(request): Json<GenerateRequest>,
 ) -> Result<Json<Value>, ApiError> {
-    if request.brief.trim().is_empty() {
-        return Err(ApiError::bad_request("請先輸入本次創作的核心構想。"));
-    }
     let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
     let team = read_team(&state.root).await;
     let skill_id = request.skill.as_deref().unwrap_or("chapter");
@@ -2582,30 +2841,34 @@ async fn generate(
     let context_trimmed = strip_placeholder_dialogue(&char_slice_tail(cleaned_context.trim(), context_limit));
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
 
-    // 若帶了 chapter_id，自動注入「章綱＋場景細綱」，主筆就不必靠猜。
+    // 若帶了 chapter_id，自動注入三級大綱（所屬卷綱＋章綱＋已拍板走向＋場景細綱），主筆不必靠猜。
     let outline_text = match request
         .chapter_id
         .as_deref()
         .map(str::trim)
         .filter(|id| !id.is_empty())
     {
-        Some(chapter_id) => {
-            let outline = read_outline(&state.root).await;
-            outline
-                .chapters
-                .get(chapter_id)
-                .map(outline_block)
-                .unwrap_or_default()
-        }
+        Some(chapter_id) => outline_block(&read_outline(&state.root).await, chapter_id),
         None => String::new(),
     };
     let outline_trimmed = truncate_chars(outline_text.trim(), (bible_limit / 2).max(400));
+    let auto_brief = request.brief.trim().is_empty();
+    if auto_brief && outline_trimmed.trim().is_empty() {
+        return Err(ApiError::bad_request(
+            "請先輸入本次創作的核心構想，或先到「三級大綱」填好本章章綱。",
+        ));
+    }
+    let brief_text = if auto_brief {
+        "請依本章三級大綱與已拍板走向撰寫本節場景；依序完成標記為 [ ] 的場景細綱，[x] 代表前文已寫過的拍，只供銜接、不要重寫。".to_owned()
+    } else {
+        request.brief.trim().to_owned()
+    };
     let role_text = role_member.as_ref().map(role_block).unwrap_or_default();
     let skill_text = truncate_chars(skill.trim(), skill_limit);
 
     let mut prompt = String::new();
     prompt.push_str(
-        "你是紙鳶工作室的專業創作團隊成員。直接輸出內容，不要解釋、不要 Markdown 圍欄、不要重複指令。\n",
+        "請依下列規格直接產出交付內容；你可以用員工的內在工作人格思考，但只輸出故事正文：不要自稱員工、不要扮演員工對讀者說話，也不要輸出問候、口頭禪、內心話或與交付內容無關的旁白。不要解釋、不要 Markdown 圍欄、不要重複指令。\n",
     );
     prompt.push_str(&format!("{lang_rule}\n[輸出語言]{lang_label}\n"));
     if !role_text.is_empty() {
@@ -2622,19 +2885,33 @@ async fn generate(
             "[本章三級大綱／必須遵守]\n{}\n",
             outline_trimmed.trim()
         ));
+        if task == "write_scene" {
+            prompt.push_str(
+                "大綱使用規則：採用「已拍板劇情走向」；依序完成 [ ] 待寫的場景細綱，[x] 已完成的拍只供銜接、不要重寫；卷綱是本卷的長線方向，不可提前透支卷尾高潮。\n",
+            );
+        }
     }
     prompt.push_str(&format!(
         "[本次指示]\n{}\n[前文／草稿（僅供銜接，嚴禁重複輸出）]\n{}\n",
-        request.brief.trim(),
+        brief_text,
         context_trimmed.trim()
     ));
     prompt.push_str(&format!(
-        "再次提醒：只輸出「{lang_label}」的新內容，從前文最後一句之後直接續寫；不要重複前文、不要輸出任何思考過程、英文分析或對指令的解說。\n[輸出]\n"
+        "再次提醒：只輸出「{lang_label}」的新內容，從前文最後一句之後直接續寫；不要重複前文、不要輸出任何思考過程、英文分析、員工自白、口頭禪或對指令的解說。\n[輸出]\n"
     ));
 
     let mut draft = run_llama(&state, &settings, &prompt, n_predict, temperature, ctx_size).await?;
     draft = strip_repeated_context(&draft, &safe_context);
     draft = strip_placeholder_dialogue(&draft);
+    if matches!(task.as_str(), "write_scene" | "revise" | "proofread") {
+        let leak_phrases = persona_leak_phrases(role_member.as_ref());
+        draft = strip_persona_leak(&draft, &leak_phrases);
+        if draft.trim().is_empty() {
+            return Err(ApiError::bad_request(
+                "模型只輸出了員工角色扮演台詞（已由防外洩守門員攔截），請再生成一次。",
+            ));
+        }
+    }
     Ok(Json(json!({
         "draft": draft,
         "meta": {
@@ -2647,6 +2924,8 @@ async fn generate(
             "role": role_member.as_ref().map(|member| member.id.clone()),
             "role_name": role_member.as_ref().map(|member| format!("{}・{}", member.title, member.name)),
             "task": task,
+            "outline_injected": !outline_trimmed.is_empty(),
+            "auto_brief": auto_brief,
         }
     })))
 }
@@ -3289,6 +3568,70 @@ mod tests {
         assert_eq!(
             strip_repeated_context(draft, context),
             "灰潮的前鋒從兩翼湧來。\n\n薇蕾塔拔劍。"
+        );
+    }
+
+    #[test]
+    fn role_block_uses_controlled_roleplay_and_masks_catchphrases() {
+        let writer = default_team()
+            .into_iter()
+            .find(|member| member.id == "lead_writer")
+            .expect("lead_writer default");
+        let block = role_block(&writer);
+        assert!(block.contains("[職務規範／受控員工角色扮演]"));
+        assert!(block.contains("本職務為紙鳶工作室主筆（創作部）"));
+        assert!(block.contains("[內在工作人格"));
+        assert!(block.contains("人格特質"));
+        assert!(block.contains("說話風格"));
+        assert!(block.contains("句長有節奏"));
+        assert!(block.contains("口頭禪略"));
+        assert!(!block.contains("讓我再寫一句就好"));
+        assert!(block.contains("[交付檢核表]"));
+        assert!(!block.starts_with("你是"));
+    }
+
+    #[test]
+    fn masks_quoted_catchphrases_before_prompt_injection() {
+        assert_eq!(
+            mask_catchphrases("直率、帶點撒嬌，常說「斷在這裡？我會睡不著」。"),
+            "直率、帶點撒嬌，常說「口頭禪略」。"
+        );
+        assert_eq!(mask_catchphrases("冷靜、結果導向。"), "冷靜、結果導向。");
+    }
+
+    #[test]
+    fn extracts_quoted_catchphrases_from_employee_persona() {
+        let mut writer = default_team()
+            .into_iter()
+            .find(|member| member.id == "lead_writer")
+            .expect("lead_writer default");
+        writer.voice = "句長有節奏，常低聲自語「讓我再寫一句就好」。".to_owned();
+        let phrases = persona_leak_phrases(Some(&writer));
+        assert_eq!(phrases, vec!["讓我再寫一句就好".to_owned()]);
+        assert!(persona_leak_phrases(None).is_empty());
+    }
+
+    #[test]
+    fn strips_catchphrase_sentences_and_keeps_real_prose() {
+        let phrases = vec!["讓我再寫一句就好".to_owned()];
+        let standalone = "「讓我再寫一句就好。」\n\n又是這片荒蕪的南坡嗎？";
+        assert_eq!(strip_persona_leak(standalone, &phrases), "又是這片荒蕪的南坡嗎？");
+        let wrapped = "林安抬眼打量四周，眉頭深鎖。\n\n他輕聲自語了一句：「讓我再寫一句就好。」";
+        assert_eq!(strip_persona_leak(wrapped, &phrases), "林安抬眼打量四周，眉頭深鎖。");
+        let mixed = "他握緊門把。他低聲說：「讓我再寫一句就好。」走廊的燈熄滅了。";
+        assert_eq!(strip_persona_leak(mixed, &phrases), "他握緊門把。走廊的燈熄滅了。");
+        assert_eq!(strip_persona_leak("走廊的燈熄滅了。", &phrases), "走廊的燈熄滅了。");
+    }
+
+    #[test]
+    fn neutralizes_roleplay_prefix_in_duty_prompt() {
+        assert_eq!(
+            neutralize_duty_prompt("你是紙鳶工作室主筆（創作部），只寫正文。"),
+            "本職務為紙鳶工作室主筆（創作部），只寫正文。"
+        );
+        assert_eq!(
+            neutralize_duty_prompt("你是校稿專員，只檢查錯字。"),
+            "本職務範圍：校稿專員，只檢查錯字。"
         );
     }
 }
