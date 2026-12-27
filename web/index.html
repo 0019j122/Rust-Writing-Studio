@@ -228,6 +228,15 @@
 
     /* Roster / Integrations / Skills */
     .roster-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .name-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 176px)); gap: 12px; }
+    .name-card { appearance: none; width: 100%; aspect-ratio: 1 / 1; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); color: inherit; font: inherit; text-align: center; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.03); transition: .15s ease; }
+    .name-card:hover { border-color: #cab9c5; background: #fdf9fc; transform: translateY(-1px); }
+    .name-card.active { border-color: var(--plum); background: var(--plum-soft); }
+    .name-card .member-avatar { width: 38px; height: 38px; font-size: 14px; }
+    .name-card .member-name { font-size: 13px; }
+    .name-card .member-role { margin-top: 0; font-size: 10.5px; }
+    .name-card .member-group { margin-top: 0; font-size: 10px; }
+    .name-card-hint { color: var(--plum); font-size: 9.5px; font-weight: 600; opacity: .78; }
     .member-card { display: flex; align-items: flex-start; gap: 12px; padding: 15px; }
     .member-avatar { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 13px 13px 13px 4px; background: #f0e5ed; color: var(--plum); font-family: "Noto Serif TC", serif; font-size: 15px; font-weight: 700; }
     .member-card:nth-child(3n+2) .member-avatar { background: #e4ede7; color: #486858; }
@@ -371,14 +380,29 @@
     .lore-entry input { margin-top: 4px; accent-color: var(--plum); }
     .lore-entry b { color: var(--plum-dark); font-weight: 650; }
     .lore-evidence { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
-    .team-edit { padding: 16px; display: flex; flex-direction: column; }
-    .team-edit .field { margin-top: 10px; }
+    .team-edit { padding: 18px; display: flex; flex-direction: column; }
+    .team-edit .field { margin-top: 0; }
     .team-edit .text-area { min-height: 128px; }
+    .team-edit .text-area.persona-area { min-height: 64px; }
     .team-core-head { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 4px; }
+    .team-roster { display: grid; gap: 14px; }
+    .team-edit-head { display: flex; align-items: flex-start; gap: 12px; }
+    .team-edit-head .member-role { margin-top: 4px; }
+    .team-section { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+    .team-section-title { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; font-family: "Noto Serif TC", Georgia, serif; font-size: 13px; font-weight: 700; color: var(--ink); }
+    .team-section-title .eyebrow { margin-left: auto; font-family: "Noto Sans TC", system-ui, sans-serif; }
+    .team-section-note { margin: -2px 0 9px; color: var(--muted); font-size: 11px; line-height: 1.7; }
+    .team-persona-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .team-persona-grid .full { grid-column: 1 / -1; }
+    .team-auto { margin-top: 14px; padding: 12px 14px; border: 1px solid #e8e1d6; border-radius: 11px; background: #faf7f1; }
+    .team-auto .text-area { min-height: 88px; }
+    .team-head-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .team-count-note { color: var(--muted); font-size: 11px; }
     .perm-grid { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 4px; }
     .perm-check { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-soft); font-size: 11px; font-weight: 500; }
     .perm-check input { accent-color: var(--plum); }
-    .team-edit-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .team-edit-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .team-edit-foot .team-foot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .skill-filter { max-width: 260px; height: 30px; font-size: 11.5px; }
     .skill-info .skill-tag { display: inline-flex; align-items: center; margin: 0 0 0 5px; padding: 1px 7px; border-radius: 99px; background: #f0ece4; color: #6e6a61; font-size: 10px; font-weight: 600; vertical-align: middle; }
     .skill-info .skill-tag.builtin { background: var(--plum-soft); color: var(--plum-dark); }
@@ -411,7 +435,8 @@
       .chapter-list { position: static; max-height: 260px; order: 2; }
       .editor-card { order: 1; }
       .gen-grid { grid-template-columns: 1fr 1fr; }
-      .form-grid, .outline-mini-grid { grid-template-columns: 1fr; }
+      .form-grid, .outline-mini-grid, .team-persona-grid { grid-template-columns: 1fr; }
+      .team-persona-grid .full { grid-column: auto; }
       .gen-grid > .field[style*="span 3"], .gen-grid > .field[style*="span 2"] { grid-column: 1 / -1; }
       .recent-row { grid-template-columns: 34px minmax(0,1fr) auto; }
       .recent-row .badge { display: none; }
@@ -494,6 +519,8 @@
       volumeEditing: null,
       foreshadowEditing: null,
       characterEditing: null,
+      teamHiring: false,
+      teamEditing: null,
     };
 
     const nav = [
@@ -1452,40 +1479,144 @@
       </section>`;
     }
 
+    function teamResumeFields(member) {
+      const perms = Object.entries(PERMISSION_LABELS).map(([key, label]) => `<label class="perm-check"><input type="checkbox" data-team-perm="${key}" ${(member.permissions || []).includes(key) ? "checked" : ""}><span>${label}</span></label>`).join("");
+      const permSummary = (member.permissions || []).map(key => PERMISSION_LABELS[key] || key).join("、") || "（無）";
+      return `
+        <div class="team-edit-head">
+          <div class="member-avatar">${esc((member.name || "?").slice(0, 1))}</div>
+          <div style="flex:1;min-width:0">
+            <div class="member-name">${esc(member.name)} <span class="badge plum">${esc(member.title)}</span>${member.core ? ` <span class="badge low">核心職務</span>` : ` <span class="badge final">${esc(member.group || "閱讀檢討組")}</span>`}</div>
+            <div class="member-role">${esc(member.department || "")}・${esc(member.group || "")}　${esc(member.focus || "")}</div>
+          </div>
+        </div>
+        <div class="team-section">
+          <div class="team-section-title">人格角色設定<span class="eyebrow">PERSONA</span></div>
+          <div class="team-persona-grid">
+            <label class="field">姓名<input class="text-input" maxlength="40" data-team-field="name" value="${esc(member.name || "")}"></label>
+            <label class="field">職稱<input class="text-input" maxlength="30" data-team-field="title" value="${esc(member.title || "")}"></label>
+            <label class="field">部門<input class="text-input" maxlength="40" data-team-field="department" value="${esc(member.department || "")}"></label>
+            <label class="field">組別<input class="text-input" maxlength="40" data-team-field="group" value="${esc(member.group || "")}"></label>
+            <label class="field full">專注範圍<input class="text-input" maxlength="300" data-team-field="focus" value="${esc(member.focus || "")}"></label>
+            <label class="field full">人格特質<textarea class="text-area persona-area" maxlength="300" data-team-field="personality" placeholder="例如：冷靜、毒舌、結果導向…">${esc(member.personality || "")}</textarea></label>
+            <label class="field">說話風格／語氣<textarea class="text-area persona-area" maxlength="300" data-team-field="voice" placeholder="例如：簡報式短句，常說「先講結論」…">${esc(member.voice || "")}</textarea></label>
+            <label class="field">習慣與小動作<textarea class="text-area persona-area" maxlength="300" data-team-field="quirks" placeholder="例如：思考時用筆尾輕敲桌面…">${esc(member.quirks || "")}</textarea></label>
+            <label class="field full">底線與雷點<textarea class="text-area persona-area" maxlength="300" data-team-field="taboo" placeholder="例如：籠統讚美、拖戲、沒有代價的爽點…">${esc(member.taboo || "")}</textarea></label>
+          </div>
+        </div>
+        <div class="team-section">
+          <div class="team-section-title">職務規矩<span class="eyebrow">ROLE RULES</span></div>
+          <label class="field">系統提示詞（角色定位與規矩）<textarea class="text-area" data-team-field="system_prompt">${esc(member.system_prompt || "")}</textarea></label>
+          <label class="field" style="margin-top:10px">職務檢核表（每行一項）<textarea class="text-area" style="min-height:86px" data-team-field="checklist">${esc((member.checklist || []).join("\n"))}</textarea></label>
+        </div>
+        <div class="team-auto">
+          <div class="team-section-title">自動化與權限<span class="eyebrow">AUTOMATION</span></div>
+          <div class="team-section-note">${member.core ? "核心職務依權限矩陣由後端強制檢查：只能執行勾選的任務，未授權的任務一律拒絕。" : "非核心成員預設不參與自動生成／審稿；需要時可勾選授權，未授權時僅作為名單與讀者視角。"}</div>
+          <div class="field">可執行任務（後端會強制檢查）<div class="perm-grid">${perms}</div></div>
+          <div class="form-grid" style="margin-top:10px">
+            <label class="field">Temperature（0.05–1.5）<input class="text-input" type="number" step="0.05" min="0.05" max="1.5" data-team-field="temperature" value="${esc(String(member.temperature ?? 0.8))}"></label>
+            <div class="field">目前授權<span class="hint">${esc(permSummary)}</span></div>
+          </div>
+        </div>
+        <div class="team-edit-foot">
+          <span class="hint">人格角色、提示詞與檢核表會注入該職務的每次生成／審稿；未授權的任務後端一律拒絕。</span>
+          <div class="team-foot-actions">
+            <button class="button secondary small" data-action="cancel-team-edit">關閉履歷表</button>
+            ${member.core ? "" : `<button class="button secondary small" data-action="delete-team" data-id="${esc(member.id)}">裁員</button>`}
+            <button class="button small" data-action="save-team" data-id="${esc(member.id)}">儲存職務設定</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function teamCard(member) {
+      return `<article class="card team-edit" data-team-card="${esc(member.id)}">${teamResumeFields(member)}</article>`;
+    }
+
+    function teamNameCard(member, active) {
+      return `<button type="button" class="name-card${active ? " active" : ""}" data-action="edit-team" data-id="${esc(member.id)}" title="點擊開啟履歷表：${esc(member.name)}">
+        <div class="member-avatar">${esc((member.name || "?").slice(0, 1))}</div>
+        <div class="member-name">${esc(member.name)}</div>
+        <div class="member-role">${esc(member.title || "")}</div>
+        <div class="member-group">${esc(member.group || member.department || "")}</div>
+        <div class="name-card-hint">點擊修改</div>
+      </button>`;
+    }
+
+    function teamHireForm() {
+      if (!state.teamHiring) return "";
+      const perms = Object.entries(PERMISSION_LABELS).map(([key, label]) => `<label class="perm-check"><input type="checkbox" data-hire-perm="${key}"><span>${label}</span></label>`).join("");
+      return `<section class="card team-edit team-hire" style="margin-bottom:16px">
+        <div class="team-edit-head">
+          <div class="member-avatar">＋</div>
+          <div style="flex:1;min-width:0">
+            <div class="member-name">招聘新進人員 <span class="badge open">NEW HIRE</span></div>
+            <div class="member-role">填寫人格角色與職務設定，送出後即正式加入工作室編制。</div>
+          </div>
+        </div>
+        <div class="team-section">
+          <div class="team-section-title">人格角色設定<span class="eyebrow">PERSONA</span></div>
+          <div class="team-persona-grid">
+            <label class="field">姓名 *<input id="hire-name" class="text-input" maxlength="40" placeholder="例如：星野遥"></label>
+            <label class="field">職稱<input id="hire-title" class="text-input" maxlength="30" value="讀者"></label>
+            <label class="field">部門<input id="hire-department" class="text-input" maxlength="40" value="閱讀檢討組"></label>
+            <label class="field">組別（留空同部門）<input id="hire-group" class="text-input" maxlength="40" placeholder="閱讀檢討組"></label>
+            <label class="field full">專注範圍<input id="hire-focus" class="text-input" maxlength="300" placeholder="例如：讀者視角：節奏是否拖沓、哪裡想棄追。"></label>
+            <label class="field full">人格特質 *<textarea id="hire-personality" class="text-area persona-area" maxlength="300" placeholder="例如：直率、沒耐心、很吃章尾鉤子。"></textarea></label>
+            <label class="field">說話風格／語氣<textarea id="hire-voice" class="text-area persona-area" maxlength="300" placeholder="例如：口語直白，常說「斷在這裡我會睡不著」。"></textarea></label>
+            <label class="field">習慣與小動作<textarea id="hire-quirks" class="text-area persona-area" maxlength="300" placeholder="例如：先翻到章尾偷看最後一句，再回頭讀正文。"></textarea></label>
+            <label class="field full">底線與雷點<textarea id="hire-taboo" class="text-area persona-area" maxlength="300" placeholder="例如：章尾平淡、懸念拖太久、結尾說教。"></textarea></label>
+          </div>
+        </div>
+        <div class="team-auto">
+          <div class="team-section-title">自動化與權限<span class="eyebrow">AUTOMATION</span></div>
+          <div class="team-section-note">新進人員預設不參與自動生成／審稿；需要時再勾選授權。職務規矩（系統提示詞）留空時會依職稱與人格特質自動產生。</div>
+          <div class="field">可執行任務<div class="perm-grid">${perms}</div></div>
+          <label class="field" style="margin-top:10px">Temperature（0.05–1.5）<input id="hire-temperature" class="text-input" type="number" step="0.05" min="0.05" max="1.5" value="0.8"></label>
+        </div>
+        <div class="team-edit-foot">
+          <span class="hint">送出後可隨時再調整人格與職務設定。</span>
+          <div class="team-foot-actions"><button class="button secondary small" data-action="cancel-team">取消</button><button class="button sage small" data-action="create-team">確認聘用</button></div>
+        </div>
+      </section>`;
+    }
+
     function teamPage() {
       const team = state.team || [];
       const core = team.filter(member => member.core);
-      const readers = team.filter(member => !member.core);
-      const coreCards = core.map(member => `<article class="card team-edit" data-team-card="${esc(member.id)}">
-        <div class="team-core-head">
-          <div class="member-avatar">${esc((member.name || "?").slice(0, 1))}</div>
-          <div style="flex:1;min-width:0"><div class="member-name">${esc(member.name)} <span class="badge plum">${esc(member.title)}</span></div><div class="member-role">${esc(member.department || member.group || "")}　${esc(member.focus || "")}</div></div>
-        </div>
-        <label class="field">專注範圍<input class="text-input" data-team-field="focus" maxlength="300" value="${esc(member.focus || "")}"></label>
-        <label class="field">系統提示詞（角色定位與規矩）<textarea class="text-area" data-team-field="system_prompt">${esc(member.system_prompt || "")}</textarea></label>
-        <label class="field">職務檢核表（每行一項）<textarea class="text-area" style="min-height:96px" data-team-field="checklist">${esc((member.checklist || []).join("\n"))}</textarea></label>
-        <div class="field">可執行任務（後端會強制檢查）<div class="perm-grid">${Object.entries(PERMISSION_LABELS).map(([key, label]) => `<label class="perm-check"><input type="checkbox" data-team-perm="${key}" ${(member.permissions || []).includes(key) ? "checked" : ""}><span>${label}</span></label>`).join("")}</div></div>
-        <div class="form-grid" style="margin-top:10px">
-          <label class="field">Temperature（0.1–1.5）<input class="text-input" type="number" step="0.05" min="0.1" max="1.5" data-team-field="temperature" value="${esc(String(member.temperature ?? 0.8))}"></label>
-          <div class="field">目前授權<span class="hint">${(member.permissions || []).map(key => PERMISSION_LABELS[key] || key).join("、") || "（無）"}</span></div>
-        </div>
-        <div class="team-edit-foot"><span class="hint">提示詞與檢核表會注入該職務的每次生成／審稿；未授權的任務後端一律拒絕。</span><button class="button small" data-action="save-team" data-id="${esc(member.id)}">儲存職務設定</button></div>
-      </article>`).join("");
+      const staff = team.filter(member => !member.core);
+      const editing = state.teamEditing ? team.find(member => member.id === state.teamEditing) : null;
 
       return heading(
         "People · 工作室編制",
         "不是一個人，撐起整間工作室。",
-        "四位核心虛擬員工各有職務、系統提示詞、檢核表與權限；權限由後端強制執行，避免「單一模型換皮」。"
+        "每位成員——包含閱讀檢討組的讀者——都是有人格角色設定的正式員工。點擊下方的方形名片，即可開啟那張履歷表來修改或裁員；一次只顯示一張履歷表，沒在改的成員都收在名片裡。"
       ) +
+      (editing ? `<section class="card team-edit team-hire" id="team-editor" data-team-card="${esc(editing.id)}" style="margin-bottom:16px">
+        <div class="team-edit-head">
+          <div class="member-avatar">${esc((editing.name || "?").slice(0, 1))}</div>
+          <div style="flex:1;min-width:0">
+            <div class="member-name">${esc(editing.name)} 的履歷表 <span class="badge open">EDITING</span></div>
+            <div class="member-role">修改完按「儲存職務設定」；非核心成員可按「裁員」移出編制。</div>
+          </div>
+        </div>
+        ${teamResumeFields(editing)}
+      </section>` : "") +
       `<div class="card" style="margin-bottom:16px">
-        <div class="card-head"><div><div class="card-title">核心職務（企劃部／創作部／資料部／品管部）</div><div class="card-sub">修改系統提示詞、檢核表、可執行任務與 Temperature 後按「儲存職務設定」</div></div><span class="eyebrow">${core.length} CORE ROLES</span></div>
-        <div class="card-body grid two-col">${coreCards || `<div class="empty">尚未載入職務編制</div>`}</div>
+        <div class="card-head">
+          <div><div class="card-title">核心職務（企劃部／創作部／資料部／品管部）</div><div class="card-sub">點擊名片開啟履歷表，修改人格角色、提示詞與自動化權限；核心職務屬必要產線角色，不可裁員</div></div>
+          <span class="eyebrow">${core.length} CORE ROLES</span>
+        </div>
+        <div class="card-body"><div class="name-grid">${core.map(member => teamNameCard(member, state.teamEditing === member.id)).join("") || `<div class="empty">尚未載入職務編制</div>`}</div></div>
       </div>` +
       `<div class="card" style="margin-bottom:16px">
-        <div class="card-head"><div><div class="card-title">閱讀檢討組</div><div class="card-sub">試閱讀者只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿</div></div><span class="eyebrow">${readers.length} READERS</span></div>
-        <div class="card-body grid roster-grid">${readers.map(member => `<article class="card member-card"><div class="member-avatar">${esc((member.name || "?").slice(0, 1))}</div><div><div class="member-name">${esc(member.name)}</div><div class="member-role">${esc(member.focus || member.title || "")}</div><div class="member-group">${esc(member.group || "閱讀檢討組")}</div></div></article>`).join("") || `<div class="empty">沒有讀者成員</div>`}</div>
+        <div class="card-head">
+          <div><div class="card-title">閱讀檢討組・讀者休息室</div><div class="card-sub">讀者是正式編制的一員：點擊名片開啟履歷表修改人格角色，或裁員、招聘新進人員</div></div>
+          <div class="team-head-actions"><span class="eyebrow">${staff.length} STAFF</span>${state.teamHiring ? "" : `<button class="button small" data-action="new-team">＋ 招聘新進人員</button>`}</div>
+        </div>
+        <div class="card-body">${teamHireForm()}<div class="name-grid">${staff.map(member => teamNameCard(member, state.teamEditing === member.id)).join("") || `<div class="empty">目前沒有非核心成員，可點「＋ 招聘新進人員」補人。</div>`}</div></div>
       </div>` +
-      `<div class="integration-note"><b>職務權限矩陣：</b>總編（企劃部）只能建章綱、推演走向、審核鉤子，不寫正文；主筆（創作部）只寫場景與局部修訂，不審稿；設定師（資料部）只從章節提取設定提案；毒舌責編（品管部）只開退修單、複核與校對，不改稿。<br><br>工作室協作約定：工作分工服務於故事品質。涉及戀愛或親密情節時，角色須明確成年並且彼此合意。</div>`;
+      `<div class="integration-note"><b>職務權限矩陣：</b>總編（企劃部）只能建章綱、推演走向、審核鉤子，不寫正文；主筆（創作部）只寫場景與局部修訂，不審稿；設定師（資料部）只從章節提取設定提案；毒舌責編（品管部）只開退修單、複核與校對，不改稿。非核心成員預設沒有自動化權限，可由老闆逐項授權。<br><br>工作室協作約定：工作分工服務於故事品質。涉及戀愛或親密情節時，角色須明確成年並且彼此合意。</div>`;
     }
 
     function integrationsPage() {
@@ -1644,6 +1775,7 @@
         if (state.busy) return;
         captureEditor();
         state.page = el.dataset.page;
+        if (state.page !== "team") { state.teamHiring = false; state.teamEditing = null; }
         if (state.page === "outline" && !state.outlineChapterId) state.outlineChapterId = state.selected;
         render();
       }));
@@ -2055,7 +2187,27 @@
         if (action === "delete-character") return await deleteCharacter(button, id);
 
         // 職務編制與 Skills
+        if (action === "edit-team") {
+          state.teamEditing = id;
+          state.teamHiring = false;
+          render();
+          document.getElementById("team-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          document.querySelector("#team-editor [data-team-field]")?.focus({ preventScroll: true });
+          return;
+        }
+        if (action === "cancel-team-edit") { state.teamEditing = null; return render(); }
         if (action === "save-team") return await saveTeamMember(button, id);
+        if (action === "new-team") {
+          state.teamEditing = null;
+          state.teamHiring = true;
+          render();
+          document.getElementById("hire-name")?.scrollIntoView({ behavior: "smooth", block: "center" });
+          document.getElementById("hire-name")?.focus();
+          return;
+        }
+        if (action === "cancel-team") { state.teamHiring = false; return render(); }
+        if (action === "create-team") return await createTeamMember(button);
+        if (action === "delete-team") return await deleteTeamMember(button, id);
         if (action === "install-skills") return await installSkills(button);
 
         if (action === "load-model") return await loadModel(button);
@@ -2642,6 +2794,10 @@
     // ---------------------------------------------------------------------
     // 職務編制與 Skills 安裝
     // ---------------------------------------------------------------------
+    function syncTeamMembers(list) {
+      state.team = list || state.team || [];
+      state.members = (state.team || []).map(member => ({ id: member.id, name: member.name, role: `${member.department}・${member.title}`, group: member.group, core: member.core }));
+    }
     async function saveTeamMember(button, id) {
       const card = [...document.querySelectorAll("[data-team-card]")].find(el => el.dataset.teamCard === id);
       if (!card) return;
@@ -2649,22 +2805,84 @@
       const permissions = [...card.querySelectorAll("[data-team-perm]")].filter(box => box.checked).map(box => box.dataset.teamPerm);
       const temperature = Number(field("temperature")?.value ?? 0.8);
       const payload = {
+        name: field("name")?.value.trim() || "",
+        title: field("title")?.value.trim() || "",
+        department: field("department")?.value.trim() || "",
+        group: field("group")?.value.trim() || "",
         focus: field("focus")?.value.trim() || "",
+        personality: field("personality")?.value.trim() || "",
+        voice: field("voice")?.value.trim() || "",
+        quirks: field("quirks")?.value.trim() || "",
+        taboo: field("taboo")?.value.trim() || "",
         system_prompt: field("system_prompt")?.value.trim() || "",
         checklist: (field("checklist")?.value || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean),
         permissions,
         temperature,
       };
+      const current = (state.team || []).find(member => member.id === id);
+      if (!payload.name) return toast("姓名不可空白。", true);
+      if (!payload.title) return toast("職稱不可空白。", true);
+      if (!payload.department) return toast("部門不可空白。", true);
+      if (!payload.group) return toast("組別不可空白。", true);
+      if (!payload.personality) return toast("人格特質不可空白，請寫下這位成員的個性。", true);
       if (!payload.system_prompt) return toast("系統提示詞不可空白。", true);
-      if (!permissions.length) return toast("核心職務至少需要一項權限。", true);
+      if (current?.core && !permissions.length) return toast("核心職務至少需要一項權限。", true);
       if (!Number.isFinite(temperature)) return toast("Temperature 需為數字。", true);
       button.disabled = true;
       try {
         const result = await api(`/api/team/${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-        state.team = result.team || state.team;
-        state.members = (state.team || []).map(member => ({ id: member.id, name: member.name, role: `${member.department}・${member.title}`, group: member.group, core: member.core }));
+        syncTeamMembers(result.team);
+        if (state.teamEditing === id) state.teamEditing = null;
         render();
         toast(`${result.member?.name || "成員"}的職務設定已儲存。`);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function createTeamMember(button) {
+      const val = id => (document.getElementById(id)?.value || "").trim();
+      const permissions = [...document.querySelectorAll("[data-hire-perm]")].filter(box => box.checked).map(box => box.dataset.hirePerm);
+      const temperature = Number(document.getElementById("hire-temperature")?.value ?? 0.8);
+      const payload = {
+        name: val("hire-name"),
+        title: val("hire-title"),
+        department: val("hire-department"),
+        group: val("hire-group"),
+        focus: val("hire-focus"),
+        personality: val("hire-personality"),
+        voice: val("hire-voice"),
+        quirks: val("hire-quirks"),
+        taboo: val("hire-taboo"),
+        permissions,
+        temperature,
+      };
+      if (!payload.name) return toast("請填寫新進人員的姓名。", true);
+      if (!payload.personality) return toast("請填寫人格特質，讓這位成員有自己的個性。", true);
+      if (!Number.isFinite(temperature)) return toast("Temperature 需為數字。", true);
+      if (!payload.group) payload.group = payload.department;
+      button.disabled = true;
+      try {
+        const result = await api("/api/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        syncTeamMembers(result.team);
+        state.teamHiring = false;
+        render();
+        toast(`新進人員「${result.member?.name || payload.name}」已加入工作室。`);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function deleteTeamMember(button, id) {
+      const member = (state.team || []).find(item => item.id === id);
+      if (!member) return;
+      if (member.core) return toast("核心職務是產線必要角色，不能裁員。", true);
+      if (!confirm(`確定要將「${member.name}」裁員，移出工作室編制嗎？`)) return;
+      button.disabled = true;
+      try {
+        const result = await api(`/api/team/${encodeURIComponent(id)}`, { method: "DELETE" });
+        syncTeamMembers(result.team);
+        if (state.teamEditing === id) state.teamEditing = null;
+        render();
+        toast(`「${member.name}」已辦理離職。`);
       } finally {
         if (button.isConnected) button.disabled = false;
       }

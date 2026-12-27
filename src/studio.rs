@@ -33,8 +33,38 @@ pub(crate) async fn update_team_member(
         }
         member.title = title;
     }
+    if let Some(department) = request.department {
+        let department = department.trim().to_owned();
+        if department.is_empty() || department.chars().count() > 40 {
+            return Err(ApiError::bad_request("部門必填，且需在 40 字以內。"));
+        }
+        member.department = department;
+    }
+    if let Some(group) = request.group {
+        let group = group.trim().to_owned();
+        if group.is_empty() || group.chars().count() > 40 {
+            return Err(ApiError::bad_request("組別必填，且需在 40 字以內。"));
+        }
+        member.group = group;
+    }
     if let Some(focus) = request.focus {
         member.focus = truncate_chars(focus.trim(), 300);
+    }
+    if let Some(personality) = request.personality {
+        let personality = truncate_chars(personality.trim(), 300);
+        if personality.is_empty() {
+            return Err(ApiError::bad_request("人格特質必填，請描述這位成員的性格。"));
+        }
+        member.personality = personality;
+    }
+    if let Some(voice) = request.voice {
+        member.voice = truncate_chars(voice.trim(), 300);
+    }
+    if let Some(quirks) = request.quirks {
+        member.quirks = truncate_chars(quirks.trim(), 300);
+    }
+    if let Some(taboo) = request.taboo {
+        member.taboo = truncate_chars(taboo.trim(), 300);
     }
     if let Some(prompt) = request.system_prompt {
         let prompt = prompt.trim().to_owned();
@@ -72,6 +102,133 @@ pub(crate) async fn update_team_member(
     persist_team(&state.root, &team).await?;
     let saved = team[index].clone();
     Ok(Json(json!({"ok": true, "member": saved, "team": team})))
+}
+
+fn clean_permissions(permissions: Vec<String>) -> Result<Vec<String>, ApiError> {
+    let mut cleaned: Vec<String> = Vec::new();
+    for permission in permissions {
+        if !PERMISSIONS.contains(&permission.as_str()) {
+            return Err(ApiError::bad_request(format!("未知的權限：{permission}")));
+        }
+        if !cleaned.contains(&permission) {
+            cleaned.push(permission);
+        }
+    }
+    Ok(cleaned)
+}
+
+pub(crate) async fn create_team_member(
+    State(state): State<AppState>,
+    Json(request): Json<CreateTeamRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let name = request.name.trim().to_owned();
+    if name.is_empty() || name.chars().count() > 40 {
+        return Err(ApiError::bad_request("成員名稱必填，且需在 40 字以內。"));
+    }
+    let title = match request.title.trim() {
+        "" => "讀者".to_owned(),
+        value => {
+            if value.chars().count() > 30 {
+                return Err(ApiError::bad_request("職稱需在 30 字以內。"));
+            }
+            value.to_owned()
+        }
+    };
+    let department = match request.department.trim() {
+        "" => "閱讀檢討組".to_owned(),
+        value => {
+            if value.chars().count() > 40 {
+                return Err(ApiError::bad_request("部門需在 40 字以內。"));
+            }
+            value.to_owned()
+        }
+    };
+    let group = match request.group.trim() {
+        "" => department.clone(),
+        value => {
+            if value.chars().count() > 40 {
+                return Err(ApiError::bad_request("組別需在 40 字以內。"));
+            }
+            value.to_owned()
+        }
+    };
+    let focus = truncate_chars(request.focus.trim(), 300);
+    let personality = truncate_chars(request.personality.trim(), 300);
+    if personality.is_empty() {
+        return Err(ApiError::bad_request("人格特質必填，請描述這位成員的性格。"));
+    }
+    let voice = truncate_chars(request.voice.trim(), 300);
+    let quirks = truncate_chars(request.quirks.trim(), 300);
+    let taboo = truncate_chars(request.taboo.trim(), 300);
+    let mut system_prompt = request.system_prompt.trim().to_owned();
+    if system_prompt.is_empty() {
+        system_prompt = format!(
+            "你是紙鳶工作室的{title}（{department}）。人格特質：{personality}。只依職務範圍提供協助，不超出授權。"
+        );
+    }
+    if system_prompt.chars().count() > 4000 {
+        return Err(ApiError::bad_request("系統提示詞最多 4,000 字。"));
+    }
+    let checklist: Vec<String> = request
+        .checklist
+        .into_iter()
+        .map(|item| truncate_chars(item.trim(), 160))
+        .filter(|item| !item.is_empty())
+        .take(16)
+        .collect();
+    let permissions = clean_permissions(request.permissions)?;
+    let temperature = request.temperature.unwrap_or(0.8).clamp(0.05, 1.5);
+    let mut team = read_team(&state.root).await;
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or(0);
+    let mut id = format!("member-{millis}");
+    let mut suffix = 1;
+    while team.iter().any(|member| member.id == id) {
+        id = format!("member-{millis}-{suffix}");
+        suffix += 1;
+    }
+    let member = TeamMember {
+        id,
+        name,
+        title,
+        department,
+        group,
+        focus,
+        personality,
+        voice,
+        quirks,
+        taboo,
+        system_prompt,
+        checklist,
+        permissions,
+        temperature,
+        core: false,
+    };
+    team.push(member.clone());
+    persist_team(&state.root, &team).await?;
+    Ok(Json(json!({"ok": true, "member": member, "team": team})))
+}
+
+pub(crate) async fn delete_team_member(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    let mut team = read_team(&state.root).await;
+    let index = team
+        .iter()
+        .position(|member| member.id == id)
+        .ok_or_else(|| ApiError::bad_request(format!("找不到成員：{id}")))?;
+    if team[index].core {
+        return Err(ApiError::bad_request(format!(
+            "「{}」是核心職務，屬於必要產線角色，不能裁員；可調整其職務與人格設定。",
+            team[index].name
+        )));
+    }
+    team.remove(index);
+    persist_team(&state.root, &team).await?;
+    Ok(Json(json!({"ok": true, "team": team})))
 }
 
 async fn require_chapter(state: &AppState, id: &str) -> Result<(), ApiError> {

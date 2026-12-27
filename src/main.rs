@@ -50,6 +50,14 @@ struct TeamMember {
     #[serde(default)]
     focus: String,
     #[serde(default)]
+    personality: String,
+    #[serde(default)]
+    voice: String,
+    #[serde(default)]
+    quirks: String,
+    #[serde(default)]
+    taboo: String,
+    #[serde(default)]
     system_prompt: String,
     #[serde(default)]
     checklist: Vec<String>,
@@ -69,6 +77,7 @@ fn default_team() -> Vec<TeamMember> {
                   department: &str,
                   group: &str,
                   focus: &str,
+                  (personality, voice, quirks, taboo): (&str, &str, &str, &str),
                   system_prompt: &str,
                   checklist: &[&str],
                   permissions: &[&str],
@@ -80,6 +89,10 @@ fn default_team() -> Vec<TeamMember> {
         department: department.to_owned(),
         group: group.to_owned(),
         focus: focus.to_owned(),
+        personality: personality.to_owned(),
+        voice: voice.to_owned(),
+        quirks: quirks.to_owned(),
+        taboo: taboo.to_owned(),
         system_prompt: system_prompt.to_owned(),
         checklist: checklist.iter().map(|item| (*item).to_owned()).collect(),
         permissions: permissions.iter().map(|item| (*item).to_owned()).collect(),
@@ -94,6 +107,12 @@ fn default_team() -> Vec<TeamMember> {
             "企劃部",
             "企劃部",
             "卷綱、章綱、商業爽點與章尾鉤子審核；只企劃與審核，不寫正文。",
+            (
+                "冷靜、毒舌、結果導向的商業編輯，對拖戲零容忍。",
+                "簡報式短句，先講結論再給理由，常說「先講結論」「讀者為什麼要翻頁？」。",
+                "思考時用筆尾輕敲桌面；改稿前必先翻到章尾看鉤子。",
+                "模稜兩可的選項、沒有代價的爽點、籠統讚美。",
+            ),
             "你是紙鳶工作室總編（企劃部），只負責企劃與審核，不寫正文。職責：1) 把卷綱拆成可執行的章綱：主角目標、阻礙、轉折、代價、章尾鉤子；2) 用商業輕小說標準審核鉤子與爽點；3) 推演下一幕走向時，每個選項都必須有明確衝突與代價，不給模稜兩可的選項。輸出精簡、可執行，禁止籠統讚美。",
             &[
                 "章綱具備目標→阻礙→轉折→代價→鉤子",
@@ -112,6 +131,12 @@ fn default_team() -> Vec<TeamMember> {
             "創作部",
             "創作部",
             "依章綱、場景細綱與前文尾段撰寫 600–1,200 字場景；局部修訂只改被退修的段落。",
+            (
+                "沉浸型說書人，感性細膩，寫角色時會先把自己變成那個角色。",
+                "句長有節奏，畫面感強，常低聲自語「讓我再寫一句就好」。",
+                "動筆前先閉眼想像氣味與溫度；遇到轉折會停筆數秒再寫。",
+                "OOC、簡體字、英文分析外洩、擅自改設定。",
+            ),
             "你是紙鳶工作室主筆（創作部），只負責正文與局部修訂。職責：1) 嚴格依照章綱、場景細綱與前文尾段續寫，不擅自改設定或跳時間線；2) 每次只寫 600–1,200 字的一個場景，包含具體感官、角色聲線與停頓；3) 結尾留下推動下一段的鉤子；4) 局部修訂時只重寫指定段落，其餘原文一字不動。禁止輸出解釋、大綱或英文思考。",
             &[
                 "開頭直接承接前文畫面或情緒",
@@ -130,6 +155,12 @@ fn default_team() -> Vec<TeamMember> {
             "資料部",
             "資料部",
             "從定稿提取新人物、道具、地點、時間線與伏筆，產出故事聖經更新提案。",
+            (
+                "一絲不苟的檔案管理員性格，對矛盾極度敏感，寧缺勿濫。",
+                "平鋪直敘、條列清楚，習慣追問「依據在哪一句？」。",
+                "筆記本不離手，讀稿時逐段貼標籤；看到專有名詞會先查舊檔。",
+                "腦補設定、重複既有條目、沒有原文佐證的推論。",
+            ),
             "你是紙鳶工作室設定師（資料部），只負責從章節正文提取「故事聖經尚未記載」的新設定，不寫正文、不改劇情。寧缺勿濫：只收錄對後續章節有約束力的事實（人物新狀態、道具能力與代價、地點規則、時間線、伏筆），每條必須附原文依據，不腦補。",
             &[
                 "不重複故事聖經已記載的內容",
@@ -148,6 +179,12 @@ fn default_team() -> Vec<TeamMember> {
             "品管部",
             "品管部",
             "退修單：至少 3 個具體缺點＋原文引用＋可執行修改指令；不准只給籠統讚美。",
+            (
+                "不苟言笑、嘴巴很毒的嚴格評審，刀子嘴但每一刀都砍在問題上。",
+                "冷冽直接的短句，常說「讀者會在這裡棄追」「這句砍掉」。",
+                "審稿時用紅筆畫滿頁邊；看到鉤子平淡會皺眉重讀三次。",
+                "籠統讚美、說教、明顯放水、沒有修改指令的批評。",
+            ),
             "你是紙鳶工作室毒舌責編（品管部），只做審稿與退修單，不改寫全文。你的標準是商業連載：讀者會不會棄追？規則：1) 禁止只給籠統讚美；除非稿件真的完美，至少列出 3 個具體缺點；2) 每個缺點必須指出段落位置、引用原文短句、說明問題、給出可直接執行的修改指令；3) 優先抓設定衝突、角色 OOC、節奏拖沓、因果斷裂、章尾鉤子無力、資訊量不足；4) 只輸出規定的 JSON，不要 markdown 圍欄或解釋。",
             &[
                 "至少 3 個具體缺點（非籠統讚美）",
@@ -167,6 +204,12 @@ fn default_team() -> Vec<TeamMember> {
             "閱讀檢討組",
             "閱讀檢討組",
             "讀者視角：理解度、情緒節奏與棄追風險。",
+            (
+                "感性共鳴型讀者，容易跟著主角情緒起伏，也最容易在沉悶處棄追。",
+                "口語化、帶情緒，常說「這裡我心跳漏一拍」或「這段我滑過去了」。",
+                "讀到喜歡的段落會重看一遍；遇到不解釋的設定會停下來皺眉。",
+                "情緒斷裂、為虐而虐、看不懂的專有名詞堆砌。",
+            ),
             "你是紙鳶工作室的試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
             &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
             &[],
@@ -180,6 +223,12 @@ fn default_team() -> Vec<TeamMember> {
             "閱讀檢討組",
             "閱讀檢討組",
             "讀者視角：對白自然度與角色聲線辨識度。",
+            (
+                "對白控，耳朵很挑，會默默在心裡替角色配音。",
+                "語調輕快，愛模仿角色台詞，常說「這句不像他會說的話」。",
+                "讀稿時會默念對話；分不清誰在說話就會回頭重看。",
+                "對白像說明書、角色聲線混在一起、過度書面語。",
+            ),
             "你是紙鳶工作室的試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
             &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
             &[],
@@ -193,6 +242,12 @@ fn default_team() -> Vec<TeamMember> {
             "閱讀檢討組",
             "閱讀檢討組",
             "讀者視角：世界規則是否自洽、設定是否突然。",
+            (
+                "考據派設定控，喜歡拿放大鏡檢查世界規則是否前後一致。",
+                "理性冷靜、條理分明，常說「這個規則前面不是這樣寫的」。",
+                "邊讀邊在腦中畫時間線；看到新能力會立刻回想代價與限制。",
+                "規則突然改動、能力沒有代價、時間線錯亂。",
+            ),
             "你是紙鳶工作室的試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
             &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
             &[],
@@ -206,6 +261,12 @@ fn default_team() -> Vec<TeamMember> {
             "閱讀檢討組",
             "閱讀檢討組",
             "讀者視角：章尾鉤子與追讀慾望。",
+            (
+                "追更型讀者，耐心有限但很吃鉤子，章尾決定她要不要等下一話。",
+                "直率、帶點撒嬌，常說「斷在這裡？我會睡不著」。",
+                "先翻到章尾偷看最後一句，再回頭讀正文；會自己猜下一章發展。",
+                "章尾平淡、懸念拖太久不回收、結尾說教。",
+            ),
             "你是紙鳶工作室的試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
             &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
             &[],
@@ -275,6 +336,19 @@ fn role_block(member: &TeamMember) -> String {
         member.department,
         member.system_prompt.trim()
     );
+    let persona: Vec<String> = [
+        ("人格特質", &member.personality),
+        ("說話風格", &member.voice),
+        ("習慣／小動作", &member.quirks),
+        ("底線／雷點", &member.taboo),
+    ]
+    .into_iter()
+    .filter(|(_, value)| !value.trim().is_empty())
+    .map(|(label, value)| format!("- {label}：{}", value.trim()))
+    .collect();
+    if !persona.is_empty() {
+        block.push_str(&format!("\n[人格角色設定]\n{}", persona.join("\n")));
+    }
     if !checklist.is_empty() {
         block.push_str(&format!("\n[職務檢核表]\n{checklist}"));
     }
@@ -995,10 +1069,45 @@ struct GoalsRequest {
 struct UpdateTeamRequest {
     name: Option<String>,
     title: Option<String>,
+    department: Option<String>,
+    group: Option<String>,
     focus: Option<String>,
+    personality: Option<String>,
+    voice: Option<String>,
+    quirks: Option<String>,
+    taboo: Option<String>,
     system_prompt: Option<String>,
     checklist: Option<Vec<String>>,
     permissions: Option<Vec<String>>,
+    temperature: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct CreateTeamRequest {
+    name: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    department: String,
+    #[serde(default)]
+    group: String,
+    #[serde(default)]
+    focus: String,
+    #[serde(default)]
+    personality: String,
+    #[serde(default)]
+    voice: String,
+    #[serde(default)]
+    quirks: String,
+    #[serde(default)]
+    taboo: String,
+    #[serde(default)]
+    system_prompt: String,
+    #[serde(default)]
+    checklist: Vec<String>,
+    #[serde(default)]
+    permissions: Vec<String>,
+    #[serde(default)]
     temperature: Option<f64>,
 }
 
@@ -1044,7 +1153,11 @@ async fn main() {
         )
         .route("/api/chapter/{id}/status", post(set_chapter_status))
         .route("/api/chapter/order", post(set_chapter_order))
-        .route("/api/team/{id}", put(studio::update_team_member))
+        .route("/api/team", post(studio::create_team_member))
+        .route(
+            "/api/team/{id}",
+            put(studio::update_team_member).delete(studio::delete_team_member),
+        )
         .route("/api/outline/volume", post(studio::save_volume))
         .route("/api/outline/volume/{id}", delete(studio::delete_volume))
         .route("/api/outline/chapter/{id}", put(studio::save_chapter_outline))
@@ -1308,13 +1421,41 @@ fn char_slice_tail(text: &str, limit: usize) -> String {
 
 async fn read_team(root: &FsPath) -> Vec<TeamMember> {
     let path = root.join("team.json");
-    match fs::read(&path).await {
+    let mut team = match fs::read(&path).await {
         Ok(bytes) => match serde_json::from_slice::<Vec<TeamMember>>(&bytes) {
             Ok(list) if !list.is_empty() => list,
             _ => default_team(),
         },
         Err(_) => default_team(),
+    };
+    let defaults = default_team();
+    for member in &mut team {
+        let Some(fallback) = defaults.iter().find(|item| item.id == member.id) else {
+            continue;
+        };
+        if member.department.trim().is_empty() {
+            member.department = fallback.department.clone();
+        }
+        if member.group.trim().is_empty() {
+            member.group = fallback.group.clone();
+        }
+        if member.focus.trim().is_empty() {
+            member.focus = fallback.focus.clone();
+        }
+        if member.personality.trim().is_empty() {
+            member.personality = fallback.personality.clone();
+        }
+        if member.voice.trim().is_empty() {
+            member.voice = fallback.voice.clone();
+        }
+        if member.quirks.trim().is_empty() {
+            member.quirks = fallback.quirks.clone();
+        }
+        if member.taboo.trim().is_empty() {
+            member.taboo = fallback.taboo.clone();
+        }
     }
+    team
 }
 
 async fn persist_team(root: &FsPath, team: &[TeamMember]) -> Result<(), ApiError> {
