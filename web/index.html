@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f2eb">
   <title>紙鳶 Studio — 輕小說工作室</title>
-  <meta name="description" content="輕小說寫作產線工作室：章節管理、故事聖經、三級大綱、退修單檢討流程、營運追蹤、工作室編制、Obsidian 互通與自訂 Skills。">
-  <meta property="og:title" content="紙鳶 Studio — 輕小說工作室">
-  <meta property="og:description" content="輕小說寫作產線工作室：章節管理、故事聖經、三級大綱、退修單檢討流程、營運追蹤、工作室編制、Obsidian 互通與自訂 Skills。">
   <style>
     :root {
       color-scheme: light;
@@ -219,6 +216,70 @@
     .check-item:last-child { border-bottom: 0; }
     .check-item input { margin-top: 3px; accent-color: var(--plum); }
 
+    /* 陪審團：五組專業視角獨立審稿（受控員工角色扮演） */
+    .jury-panel { padding: 16px 18px; margin-bottom: 15px; }
+    .jury-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 11px; }
+    .jury-title { font-family: "Noto Serif TC", Georgia, serif; font-size: 14.5px; font-weight: 700; }
+    .jury-sub { color: var(--muted); font-size: 11.5px; line-height: 1.6; margin-top: 2px; }
+    .jury-count { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: var(--plum-soft); color: var(--plum-dark); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .jury-status { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .jury-live { display: none; align-items: center; gap: 5px; color: var(--plum-dark); font-size: 10.5px; font-weight: 700; }
+    .jury-panel.working .jury-live { display: inline-flex; }
+    .jury-live::before { content: ""; width: 6px; height: 6px; background: var(--plum); animation: pixelBlink .9s steps(2, end) infinite; }
+    .jury-panel.working { border-color: #c9b4c5; box-shadow: 0 0 0 3px rgba(114, 75, 102, .07); }
+    .jury-panel.working .juror { opacity: .72; }
+    .jury-panel.working .juror.selected { opacity: 1; background: #fffdfb; }
+    .jury-panel.working .juror.selected .juror-face { animation: pixelWork 1s steps(2, end) infinite; }
+    .jury-panel.working .juror:nth-child(2) .juror-face { animation-delay: .12s; }
+    .jury-panel.working .juror:nth-child(3) .juror-face { animation-delay: .24s; }
+    .jury-panel.working .juror:nth-child(4) .juror-face { animation-delay: .36s; }
+    .jury-panel.working .juror:nth-child(5) .juror-face { animation-delay: .48s; }
+    .jury-panel.working .juror:nth-child(n+6) .juror-face { animation-delay: .6s; }
+    @keyframes pixelWork { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    @keyframes pixelBlink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+    .jury-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+    .juror { display: flex; align-items: flex-start; gap: 9px; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: #fbf9f4; cursor: pointer; transition: .15s ease; }
+    .juror:hover { border-color: #cbb8c5; }
+    .juror.selected { border-color: var(--plum); background: #fff; box-shadow: 0 3px 10px rgba(90, 55, 75, .09); }
+    .juror input { margin-top: 3px; accent-color: var(--plum); flex: none; }
+    .juror-face, .panel-face { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 7px; color: #fff; font-family: "Noto Serif TC", serif; font-size: 15px; font-weight: 700; image-rendering: pixelated; box-shadow: 3px 3px 0 rgba(45, 35, 40, .16), inset 0 -3px 0 rgba(0, 0, 0, .16); }
+    .juror-body { min-width: 0; display: grid; gap: 2px; }
+    .juror-name { font-size: 12px; font-weight: 700; line-height: 1.35; }
+    .juror-name small { margin-left: 4px; color: var(--muted); font-size: 10px; font-weight: 500; }
+    .juror-lens { justify-self: start; margin-top: 2px; padding: 1px 6px; border-radius: 5px; background: #efe8f0; color: var(--plum-dark); font-size: 9.5px; font-weight: 700; }
+    .juror-focus { color: var(--muted); font-size: 10px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .golden-banner { margin-top: 11px; padding: 9px 12px; border: 1px solid #ead8b1; border-radius: 9px; background: var(--gold-soft); color: #73541d; font-size: 11.5px; line-height: 1.65; }
+    .golden-banner b { color: #5d4013; }
+    .record-gate { margin-top: 10px; padding: 9px 12px; border-radius: 9px; font-size: 11.5px; line-height: 1.65; border: 1px solid #ead8b1; background: #fbf7ee; color: #73541d; }
+    .record-gate.ok { border-color: #c6ddcd; background: #f1f8f2; color: #3f6a52; }
+    .record-gate.fail { border-color: #ecc8c5; background: #fdf3f2; color: #8a4240; }
+    .panel-reports { display: grid; gap: 11px; margin-top: 12px; }
+    .panel-report { border: 1px solid var(--line); border-left: 4px solid #b9a6b3; border-radius: 11px; padding: 12px 13px; background: #fcfaf6; }
+    .panel-report.pass { border-left-color: #6f987c; background: #fbfdfb; }
+    .panel-report.revise { border-left-color: #b56a67; }
+    .panel-report.error { border-left-color: #c9a227; background: #fdfbf3; }
+    .panel-report-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .panel-person { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+    .panel-meta { min-width: 0; display: grid; gap: 2px; }
+    .panel-name { font-size: 12.5px; font-weight: 700; }
+    .panel-name small { margin-left: 5px; color: var(--muted); font-size: 10.5px; font-weight: 500; }
+    .panel-lens { justify-self: start; padding: 1px 6px; border-radius: 5px; background: #efe8f0; color: var(--plum-dark); font-size: 9.5px; font-weight: 700; }
+    .panel-score-wrap { display: grid; gap: 4px; justify-items: end; min-width: 112px; }
+    .panel-score-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .panel-score { font-family: "Noto Serif TC", serif; font-size: 19px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+    .panel-score small { font-family: inherit; font-size: 10px; font-weight: 500; color: var(--muted); }
+    .drop-row { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 9.5px; white-space: nowrap; }
+    .drop-bar { width: 48px; height: 5px; border-radius: 99px; background: #ece6df; overflow: hidden; }
+    .drop-fill { height: 100%; border-radius: 99px; background: #7f9d8b; }
+    .drop-fill.warn { background: #d0a14a; }
+    .drop-fill.bad { background: #c26a64; }
+    .panel-summary { margin: 9px 0 0; font-size: 12px; line-height: 1.7; color: var(--ink-soft); }
+    .panel-highlight { margin: 8px 0 0; padding: 7px 10px; border-left: 3px solid #86a88f; border-radius: 7px; background: #f2f7f1; color: #3d5c48; font-size: 11.5px; line-height: 1.65; }
+    .panel-tickets { margin-top: 4px; }
+    .panel-report .ticket { margin-top: 8px; }
+    .panel-error { margin-top: 8px; color: #8a6a20; font-size: 11.5px; line-height: 1.65; }
+    .panel-empty-note { margin-top: 8px; color: var(--muted); font-size: 11px; }
+
     /* Kanban */
     .kanban { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; align-items: start; }
     .kanban-col { border: 1px solid var(--line); border-radius: var(--radius); background: #f8f5ef; padding: 12px; min-height: 180px; }
@@ -270,6 +331,58 @@
     .notes-list { display: grid; gap: 6px; max-height: 260px; overflow: auto; margin-top: 12px; }
     .note-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid #ede8df; border-radius: 8px; font-size: 11.5px; }
     .note-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* AI 生成引擎：CPU＋GPU＋記憶體協同推論面板 */
+    .engine-panel { position: relative; margin-bottom: 16px; padding: 20px; overflow: hidden; border: 1px solid #3c3347; border-radius: 14px; background: radial-gradient(circle at 94% -12%, rgba(199, 155, 182, 0.3), transparent 44%), linear-gradient(135deg, #241f2b, #2f2637 55%, #222a2c); color: #f4eef2; box-shadow: 0 14px 34px rgba(31, 24, 36, 0.2); }
+    .engine-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .engine-title { display: flex; align-items: center; gap: 11px; }
+    .engine-mark { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; border-radius: 12px; background: linear-gradient(135deg, #c79bb6, #8fb3a2); color: #221c27; font-size: 16px; font-weight: 700; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25); }
+    .engine-title h2 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 17px; color: #fbf6fa; letter-spacing: 0.02em; }
+    .engine-title p { margin: 3px 0 0; color: #c3b6c6; font-size: 11px; }
+    .engine-mode { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid rgba(143, 211, 168, 0.35); border-radius: 99px; background: rgba(143, 211, 168, 0.12); color: #d8f0e0; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .engine-mode::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #8fd3a8; box-shadow: 0 0 0 3px rgba(143, 211, 168, 0.16); }
+    .engine-mode.mix { border-color: rgba(230, 194, 122, 0.4); background: rgba(230, 194, 122, 0.12); color: #f4e0bd; }
+    .engine-mode.mix::before { background: #e6c27a; box-shadow: 0 0 0 3px rgba(230, 194, 122, 0.16); }
+    .engine-mode.off { border-color: rgba(225, 138, 130, 0.42); background: rgba(225, 138, 130, 0.12); color: #f4ccc8; }
+    .engine-mode.off::before { background: #e18a82; box-shadow: 0 0 0 3px rgba(225, 138, 130, 0.16); }
+    .engine-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+    .engine-meter { min-width: 0; padding: 12px 13px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 11px; background: rgba(255, 255, 255, 0.045); }
+    .engine-meter-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #b9abc0; font-size: 10px; letter-spacing: 0.08em; }
+    .engine-meter-label b { color: #f1e6ef; font-size: 10.5px; font-weight: 600; letter-spacing: 0; }
+    .engine-meter-value { margin-top: 7px; font-family: "Noto Serif TC", serif; font-size: 19px; font-weight: 700; line-height: 1.15; color: #fbf6fa; font-variant-numeric: tabular-nums; }
+    .engine-meter-value small { font-family: inherit; font-size: 11px; font-weight: 400; color: #b9abc0; }
+    .engine-bar { height: 6px; margin-top: 9px; overflow: hidden; border-radius: 99px; background: rgba(255, 255, 255, 0.1); }
+    .engine-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8fbfa3, #c79bb6); }
+    .engine-bar.hot > i { background: linear-gradient(90deg, #e6c27a, #e08f7a); }
+    .engine-meter-sub { margin-top: 7px; overflow: hidden; color: #b9abc0; font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+    .engine-fit { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+    .engine-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; background: rgba(255, 255, 255, 0.05); color: #efe4ee; font-size: 11px; }
+    .engine-chip em { font-style: normal; color: #a99cae; }
+    .engine-chip b { color: #ffffff; font-weight: 650; }
+    .engine-reason { margin-top: 12px; color: #d9ccdc; font-size: 11.5px; line-height: 1.7; }
+    .engine-reason b { color: #ffffff; }
+    .engine-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .engine-actions .button { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08); color: #f7eff6; }
+    .engine-actions .button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.26); }
+    .engine-actions .button.primary { border-color: transparent; background: linear-gradient(135deg, #e3c3d6, #b9d3c3); color: #241d2a; font-weight: 700; }
+    .engine-actions .button.primary:hover:not(:disabled) { background: linear-gradient(135deg, #ecd0e0, #c6decf); border-color: transparent; }
+    .engine-actions .button:disabled { opacity: 0.5; cursor: default; }
+    .engine-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 15px; padding-top: 13px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+    .engine-stat { min-width: 0; }
+    .engine-stat span { display: block; color: #a99cae; font-size: 10px; letter-spacing: 0.05em; }
+    .engine-stat strong { display: block; margin-top: 4px; color: #fbf6fa; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .engine-stat strong small { color: #b9abc0; font-size: 10px; font-weight: 400; }
+    .engine-stat > small { display: block; margin-top: 2px; color: #b9abc0; font-size: 10px; }
+    .engine-tips { margin: 12px 0 0; padding: 0 0 0 17px; color: #e6d6c3; font-size: 11px; line-height: 1.75; }
+    .engine-tips li::marker { color: #e6c27a; }
+    .engine-empty { padding: 16px 0; color: #c3b6c6; font-size: 12px; }
+    .engine-adv { margin-top: 10px; padding-top: 12px; border-top: 1px dashed rgba(255, 255, 255, 0.14); }
+    .engine-adv-note { color: #b9abc0; font-size: 10.5px; line-height: 1.65; }
+    .runtime-advanced-title { grid-column: 1 / -1; margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--line); color: var(--plum); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; }
+    @media (max-width: 900px) {
+      .engine-meters { grid-template-columns: 1fr; }
+      .engine-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
 
     .skills-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 16px; align-items: start; }
     .skill-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f0ede7; }
@@ -327,6 +440,22 @@
     .outline-mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 16px; margin-top: 8px; font-size: 11.5px; color: var(--ink-soft); line-height: 1.65; }
     .outline-mini-grid b { color: var(--plum-dark); font-weight: 650; }
     .hook-review { margin-top: 10px; padding: 10px 12px; border-radius: 9px; background: #f6f2ea; color: var(--ink-soft); font-size: 11.5px; line-height: 1.75; white-space: pre-wrap; }
+    .volume-card .meta { color: var(--muted); font-size: 11px; }
+    .volume-card .meta b { color: var(--ink-soft); font-weight: 650; }
+    .chain-card { padding: 14px 18px; }
+    .chain-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .chain-step { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; color: var(--ink-soft); text-align: left; transition: border-color .15s ease, background .15s ease; }
+    .chain-step:hover { border-color: #c9a9be; background: #fff; }
+    .chain-step .chain-k { display: flex; align-items: center; gap: 6px; width: 100%; color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
+    .chain-step .chain-mark { margin-left: auto; font-size: 10.5px; font-weight: 700; }
+    .chain-step .chain-state { font-family: "Noto Serif TC", Georgia, serif; font-size: 13px; font-weight: 650; color: var(--ink); line-height: 1.45; }
+    .chain-step .chain-detail { font-size: 11px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
+    .chain-step.done { border-color: #c9d9cd; background: #f3f7f2; }
+    .chain-step.done .chain-state, .chain-step.done .chain-mark { color: #3f6150; }
+    .chain-step.todo .chain-state, .chain-step.todo .chain-mark { color: #8a5a3f; }
+    .outline-volume-line { margin-top: 8px; color: var(--ink-soft); font-size: 11.5px; line-height: 1.65; }
+    .outline-volume-line b { color: var(--plum-dark); font-weight: 650; }
+    .outline-volume-line.muted { color: var(--muted); }
 
     /* Tickets */
     .ticket { padding: 12px 14px; margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; }
@@ -376,6 +505,59 @@
     .affection .progress-bar { flex: 1; height: 6px; }
     .affection-num { min-width: 38px; color: var(--ink-soft); font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
 
+    /* Bible quick builder */
+    .chip.active { border-color: var(--plum); background: var(--plum-soft); color: var(--plum-dark); font-weight: 600; }
+    .bible-builder { padding: 18px; margin-bottom: 16px; }
+    .builder-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .builder-block { margin-top: 16px; }
+    .builder-label { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; margin-bottom: 8px; color: var(--ink); font-size: 12px; font-weight: 700; }
+    .builder-label small { color: var(--muted); font-size: 10.5px; font-weight: 500; }
+    .preset-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .preset-btn { padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; color: var(--ink-soft); text-align: left; transition: .14s ease; }
+    .preset-btn:hover { border-color: #c9a9be; background: #fcf7fa; }
+    .preset-btn.active { border-color: var(--plum); background: var(--plum-soft); color: var(--plum-dark); box-shadow: inset 0 0 0 1px rgba(114, 75, 102, .16); }
+    .preset-btn b { display: block; color: inherit; font-size: 12px; font-weight: 650; line-height: 1.4; }
+    .preset-btn span { display: block; margin-top: 2px; overflow: hidden; color: var(--muted); font-size: 10.5px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+    .preset-btn.active span { color: #6d5362; }
+    .builder-hero-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-top: 12px; }
+    .builder-hero-row .field { gap: 5px; font-size: 11px; }
+    .builder-hero-name { flex: 0 1 190px; }
+    .builder-archetypes { flex: 1 1 420px; min-width: 0; }
+    .prog-lib { display: grid; grid-template-columns: 218px minmax(0, 1fr); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fcfaf6; }
+    .prog-nav { padding: 11px 9px; border-right: 1px solid var(--line); background: #faf7f1; max-height: 460px; overflow-y: auto; }
+    .prog-cat + .prog-cat { margin-top: 11px; padding-top: 10px; border-top: 1px solid #ece5da; }
+    .prog-cat-head { display: flex; align-items: center; justify-content: space-between; padding: 0 7px 4px; color: var(--ink); font-size: 11.5px; font-weight: 700; }
+    .prog-cat-head em { display: grid; width: 18px; height: 18px; place-items: center; border-radius: 6px; background: #efe9df; color: var(--muted); font-size: 10px; font-style: normal; font-weight: 600; }
+    .prog-item { position: relative; display: flex; width: 100%; align-items: center; padding: 6px 8px 6px 16px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-soft); font-size: 11.5px; text-align: left; }
+    .prog-item::before { position: absolute; left: 7px; width: 4px; height: 4px; border-radius: 50%; background: #c7bbae; content: ""; }
+    .prog-item:hover { background: #f1ebe2; color: var(--ink); }
+    .prog-item.active { background: var(--plum-soft); color: var(--plum-dark); font-weight: 650; }
+    .prog-item.active::before { background: var(--plum); }
+    .prog-detail { padding: 16px 18px 18px; min-width: 0; }
+    .prog-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .prog-sub { color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: .04em; }
+    .prog-title { margin-top: 3px; font-family: "Noto Serif TC", Georgia, serif; font-size: 19px; font-weight: 650; color: var(--ink); }
+    .prog-desc { margin: 5px 0 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.65; }
+    .prog-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 13px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+    .prog-facts > div { padding: 10px 12px; }
+    .prog-facts > div:nth-child(even) { border-left: 1px solid var(--line); }
+    .prog-facts > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .prog-facts span, .prog-mini-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+    .prog-facts p { margin: 0; color: var(--ink); font-size: 11.5px; line-height: 1.65; }
+    .prog-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin-top: 13px; }
+    .prog-tag { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 7px; background: #f2ede5; color: var(--ink-soft); font-size: 10.5px; line-height: 1.5; }
+    .prog-tag.must { background: var(--sage-soft); color: #3f6150; }
+    .prog-tag.avoid { background: var(--danger-soft); color: #8e3a33; }
+    .prog-notes { display: grid; gap: 8px; margin-top: 13px; }
+    .prog-note { padding: 9px 11px; border-left: 2px solid #d8c6d3; border-radius: 0 8px 8px 0; background: #faf6f2; }
+    .prog-note b { display: block; color: var(--plum-dark); font-size: 11px; font-weight: 650; }
+    .prog-note p { margin: 3px 0 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.65; }
+    .prog-note small { display: block; margin-top: 4px; color: var(--muted); font-size: 10.5px; line-height: 1.6; }
+    .prog-note.ai { border-left-color: #c9b58f; background: #fbf7ee; }
+    .prog-note.ai b { color: #74531e; }
+    .builder-output { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+    .builder-preview { min-height: 230px; background: #faf7f1; font-family: "Noto Sans TC", monospace; font-size: 11.5px; line-height: 1.75; resize: vertical; }
+
     /* Bible lore & team editor & skills */
     .lore-card { padding: 15px 16px; margin-bottom: 12px; }
     .lore-entry { display: flex; align-items: flex-start; gap: 8px; padding: 9px 0; border-bottom: 1px solid #f0ede7; font-size: 12px; line-height: 1.7; }
@@ -415,6 +597,8 @@
       .gen-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .review-layout { grid-template-columns: 1fr; }
       .option-grid { grid-template-columns: 1fr; }
+      .jury-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .prog-lib { grid-template-columns: 190px minmax(0, 1fr); }
     }
     @media (max-width: 980px) {
       .app { grid-template-columns: 208px minmax(0, 1fr); }
@@ -423,6 +607,13 @@
       .roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kanban { grid-template-columns: 1fr; }
       .two-col { grid-template-columns: 1fr; }
+      .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .chain-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .prog-lib { grid-template-columns: 1fr; }
+      .prog-nav { max-height: 200px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .prog-facts, .prog-groups { grid-template-columns: 1fr; }
+      .prog-facts > div:nth-child(even) { border-left: 0; }
+      .prog-facts > div:nth-child(n+2) { border-top: 1px solid var(--line); }
     }
     @media (max-width: 760px) {
       .app { display: block; }
@@ -435,6 +626,7 @@
       .main { padding: 0 14px 28px; }
       .topbar { height: 52px; }
       .dashboard-grid, .writer-layout, .integration-grid, .skills-layout, .review-grid { grid-template-columns: 1fr; }
+      .jury-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .chapter-list { position: static; max-height: 260px; order: 2; }
       .editor-card { order: 1; }
       .gen-grid { grid-template-columns: 1fr 1fr; }
@@ -445,7 +637,7 @@
       .recent-row .badge { display: none; }
     }
     @media (max-width: 480px) {
-      .roster-grid, .gen-grid { grid-template-columns: 1fr; }
+      .roster-grid, .gen-grid, .jury-grid, .chain-steps { grid-template-columns: 1fr; }
       .page-heading { align-items: flex-start; }
     }
 
@@ -491,9 +683,6 @@
       members: [],
       team: [],
       settings: {},
-      aiStatus: null,
-      aiTestResult: null,
-      lastAiRun: null,
       skills: [],
       outline: { volumes: [], chapters: {}, options: {} },
       tracker: { daily_goal: 2000, book_goal: 100000, foreshadowing: [], characters: [], daily: {} },
@@ -507,6 +696,7 @@
       review: "",
       reviewChapterId: null,
       reviewChecks: {},
+      panelSelection: {},
       lastRevision: null,
       notes: [],
       bible: "",
@@ -517,6 +707,7 @@
       dragId: null,
       models: [],
       modelDir: "",
+      engine: null,
       generating: false,
       genSeconds: 0,
       genTimer: null,
@@ -606,6 +797,382 @@
       "結尾有章尾鉤子，留住讀者",
     ];
 
+    // ------------------------------------------------------------------
+    // 故事聖經快速設定：世界觀、基調、主角屬性人格、推進模式庫
+    // ------------------------------------------------------------------
+    const WORLD_PRESETS = [
+      {
+        id: "isekai", label: "異世界", tagline: "劍與魔法、公會與迷宮",
+        rules: ["魔法有等價代價，不能無詠唱量產", "冒險者公會以等級與委託維生", "迷宮深處藏著未被記錄的規則"],
+        scenes: ["冒險者公會大廳", "城牆外的森林", "地下城入口"],
+        conflicts: ["人類與亞人的隔閡", "王國緊急徵召", "迷宮突然異變"],
+        taboo: "不要突然出現現代科技解圍",
+      },
+      {
+        id: "xianxia", label: "修仙世界", tagline: "靈氣、境界、宗門與因果",
+        rules: ["境界分明，越階挑戰必須付出代價", "靈根與功法各有上限，不能樣樣精通", "心魔與因果會在突破時反噬"],
+        scenes: ["外門藥圃", "藏經閣", "試煉秘境"],
+        conflicts: ["宗門資源鬥爭", "道侶或同門背叛", "天劫將至"],
+        taboo: "不要無代價突破境界",
+      },
+      {
+        id: "campus", label: "校園故事", tagline: "社團、考試與青春煩惱",
+        rules: ["以現實校園為底，除非特別設定否則沒有超自然", "時間跟著學期、考試與社團活動走", "人際距離受教室座位與社團影響"],
+        scenes: ["教室", "天台", "社團辦公室", "放學後的商店街"],
+        conflicts: ["社團存廢危機", "暗戀與誤會", "家庭期待與自我選擇"],
+        taboo: "不要突然超展開成戰鬥或陰謀劇",
+      },
+      {
+        id: "urban-power", label: "都市異能", tagline: "城市裡的隱藏能力者",
+        rules: ["異能必須對社會隱藏，暴露會引來追捕", "每次使用能力都有代價或副作用", "存在管理與監視異能者的組織"],
+        scenes: ["深夜便利店", "捷運末班車", "公寓天臺"],
+        conflicts: ["組織追捕", "能力失控傷及無辜", "日常身分與秘密身分衝突"],
+        taboo: "不要讓異能變成沒有上限的萬能解方",
+      },
+      {
+        id: "scifi-wasteland", label: "科幻末世", tagline: "廢土、資源與生存抉擇",
+        rules: ["資源有限且可計算，補給需要理由", "科技有故障率與權限限制", "輻射與環境會實際致命"],
+        scenes: ["地下避難所", "廢棄商場", "出軌列車殘骸"],
+        conflicts: ["物資爭奪", "AI 協議與人類命令衝突", "變異生物接近"],
+        taboo: "不要憑空出現充足物資或完美設備",
+      },
+      {
+        id: "western-fantasy", label: "西幻魔法", tagline: "王國、教會、學院與貴族",
+        rules: ["魔法受學院與教會規範，禁術會被追查", "貴族血統與契約具有法律效力", "詛咒與奇蹟都需要等價交換"],
+        scenes: ["魔法學院圖書館", "王都議會廳", "邊境小鎮"],
+        conflicts: ["王位繼承鬥爭", "教會異端審判", "契約反噬"],
+        taboo: "不要用現代價值觀直接說教",
+      },
+      {
+        id: "wuxia", label: "武俠江湖", tagline: "門派、恩怨、俠義與內功",
+        rules: ["內力需師承與苦練，沒有無上限的仙術", "受傷與疲勞會影響下一場交手", "江湖名聲與人情規矩有實際後果"],
+        scenes: ["客棧大堂", "山門石階", "渡口茶棚"],
+        conflicts: ["門派仇殺", "鏢銀失竊", "官府通緝"],
+        taboo: "不要飛天遁地超過世界觀設定",
+      },
+      {
+        id: "modern-daily", label: "現代日常", tagline: "小鎮、職場與家庭生活",
+        rules: ["貼近現實生活，問題靠溝通與行動解決", "時間感舒緩但仍有期限與責任", "沒有超自然力量介入"],
+        scenes: ["街角咖啡店", "老宅客廳", "通勤電車"],
+        conflicts: ["工作瓶頸", "家人誤解", "小店倒閉危機"],
+        taboo: "不要突然出現陰謀或超能力",
+      },
+    ];
+
+    const TONE_PRESETS = [
+      { id: "comedy", label: "搞笑", tagline: "反差、吐槽與回馬槍", feel: "輕鬆愉快，會忍不住笑出聲", pacing: "明快，每 2–3 段安排一個笑點或誤會", style: "冷面吐槽、誇張反應、前後呼應的梗", taboo: "不要靠全員降智推動笑點" },
+      { id: "war", label: "戰爭", tagline: "殘酷現實與同袍羈絆", feel: "緊繃、沉重但不失溫度", pacing: "緊湊，每個決策都有傷亡或資源代價", style: "具體戰術、物資清單、傷勢與倫理抉擇", taboo: "不要歌頌無意義殺戮或兒戲化傷亡" },
+      { id: "romance", label: "戀愛", tagline: "心動、拉扯與未說出口", feel: "臉紅心跳、捨不得錯過下一句", pacing: "細膩，每章讓關係前進半步", style: "眼神、距離、停頓與潛台詞", taboo: "不要沒有鋪墊就突然告白" },
+      { id: "mystery", label: "懸疑", tagline: "線索、誤導與不安", feel: "好奇又緊張，想立刻知道真相", pacing: "每章給一條可驗證線索與一個新疑點", style: "公平的誤導、可回溯的細節", taboo: "不要靠巧合解謎或隱藏必要資訊" },
+      { id: "hotblood", label: "熱血", tagline: "燃、友情與突破極限", feel: "想替角色大喊加油", pacing: "每章一場小勝負或關鍵抉擇", style: "具體行動、信念對撞、代價與成長", taboo: "不要只喊口號而沒有實際行動" },
+      { id: "healing", label: "療癒", tagline: "溫柔、留白與被理解", feel: "安心放鬆，像曬過太陽的棉被", pacing: "緩慢，留有生活細節與呼吸空間", style: "食物、季節、光線與小動作", taboo: "不要硬塞狗血衝突或說教" },
+      { id: "dark", label: "黑暗", tagline: "壓迫、灰色道德與代價", feel: "不安、凝重，卻忍不住想看下去", pacing: "沉重，每個選擇都留下傷痕", style: "冷靜敘述、殘酷但不獵奇", taboo: "不要為黑而黑或無意義虐待角色" },
+      { id: "daily", label: "日常", tagline: "生活感、幽默與小確幸", feel: "親切、放鬆，像認識這群人很久", pacing: "平穩，每章完成一件小事或解開一個小誤會", style: "生活對白、季節感、細節幽默", taboo: "不要突然跳到毀天滅地的大陰謀" },
+    ];
+
+    const HERO_ARCHETYPES = [
+      { id: "underdog", label: "廢柴逆襲", outer: "從被看不起到證明自己", inner: "不相信自己值得被託付", arc: "學會借力、承擔責任並接受夥伴" },
+      { id: "hidden-genius", label: "天才藏拙", outer: "避開關注、安穩度日", inner: "害怕被真正看見與期待", arc: "在關鍵時刻出手，找到想守護的人" },
+      { id: "hotblood", label: "熱血直球", outer: "保護重要的人與夥伴", inner: "衝動行事、常忽略他人感受", arc: "學會停下來傾聽與計算代價" },
+      { id: "sharp-tongue", label: "冷面毒舌", outer: "乾淨俐落完成任務", inner: "用刻薄掩飾在乎與不安", arc: "願意說出真心話並接受幫助" },
+      { id: "caregiver", label: "溫柔照顧者", outer: "守住大家的日常與笑容", inner: "不敢麻煩別人、習慣獨自硬撐", arc: "學會被照顧，也允許自己軟弱" },
+      { id: "schemer", label: "腹黑軍師", outer: "用計策掌控局面與資源", inner: "不信任他人、凡事留後手", arc: "找到值得託付的同伴並放下部分控制" },
+    ];
+
+    const HERO_TRAITS = [
+      { id: "stubborn-soft", label: "嘴硬心軟" },
+      { id: "optimistic", label: "樂觀衝動" },
+      { id: "cautious", label: "謹慎多疑" },
+      { id: "loyal", label: "忠誠護短" },
+      { id: "curious", label: "好奇求知" },
+      { id: "lazy", label: "慵懶怕麻煩" },
+      { id: "perfectionist", label: "完美主義" },
+      { id: "empathetic", label: "溫柔共感" },
+    ];
+
+    const PROGRESSION_CATEGORIES = [
+      { id: "growth", label: "成長冒險", modes: ["dungeon", "levelup", "explore"] },
+      { id: "relationship", label: "關係情感", modes: ["romance-pull", "ensemble", "chase-wife"] },
+      { id: "business", label: "建設經營", modes: ["family-business", "operation", "territory", "farming"] },
+      { id: "healing", label: "日常治癒", modes: ["slow-life", "companion", "small-shop", "healing-daily"] },
+      { id: "satisfaction", label: "爽感推進", modes: ["face-slap", "hidden-strength", "kicked-party", "invincible"] },
+    ];
+
+    const PROGRESSION_MODES = {
+      dungeon: {
+        label: "副本闖關", subtitle: "以一個個可通關的副本累積戰果與線索。",
+        drive: "眼前有明確的入口、規則與通關條件，破關才能拿到獎勵或救人。",
+        payoff: "通關的掌控感、成長證明與下一層副本的期待。",
+        chapterUnit: "每章一個小關卡：進場 → 摸清規則 → 踩坑 → 破解 → 帶走獎勵或新伏筆。",
+        stagePayoff: "卷末打通核心副本，揭開主線真相或打開新區域。",
+        units: ["探索房間", "破解機關", "首領戰", "取得關鍵道具"],
+        conflicts: ["規則限制", "隊友分歧", "時間壓力", "隱藏首領"],
+        must: ["明確目標", "通關代價", "新線索"],
+        avoid: ["無規則硬闖", "主角光環秒殺", "獎勵憑空出現"],
+        solution: "讓主角靠觀察與嘗試找出規則漏洞，付出資源或傷勢代價後破關。",
+        notSuitable: "長期沒有關卡目標、只靠日常對話推進的故事。",
+        aiNote: "每章至少給讀者一個「學到新規則」或「拿到新道具」的進度感，不要只打完架就結束。",
+      },
+      levelup: {
+        label: "升級成長", subtitle: "以看得見的變強與突破瓶頸推動讀者追更。",
+        drive: "主角的數值、技能或心智每章都比上一章更強，弱點逐步被補上。",
+        payoff: "看見努力變成實力的累積感，以及突破瓶頸的爽快。",
+        chapterUnit: "每章安排一次練習或實戰 → 暴露不足 → 調整方法 → 小幅突破。",
+        stagePayoff: "卷末完成一次大境界或關鍵能力突破，足以挑戰更高層級敵人。",
+        units: ["修練", "實戰驗證", "瓶頸", "突破"],
+        conflicts: ["資源不足", "天賦上限", "急於求成", "師父隱瞞"],
+        must: ["可量化成長", "失敗代價", "新能力限制"],
+        avoid: ["無理由跳級", "升級只靠口頭宣布", "舊問題消失太快"],
+        solution: "用具體訓練與失敗換取成長，突破後立刻給出新限制或更強敵人。",
+        notSuitable: "角色從第一章就無敵、不需要成長弧線的故事。",
+        aiNote: "寫清楚「學到什麼、付出什麼、下次能用在哪」，不要只寫「他變強了」。",
+      },
+      explore: {
+        label: "探索冒險", subtitle: "用未知地圖、遺跡與新規則餵養讀者的好奇心。",
+        drive: "未知地圖、遺跡與新種族持續拋出「前面有什麼」的懸念。",
+        payoff: "發現新地點、新規則與世界真相的驚奇感。",
+        chapterUnit: "每章離開熟悉區域，發現一處新場景、一個異常與一條待解線索。",
+        stagePayoff: "卷末拼出區域全貌，找到通往下一張地圖的入口。",
+        units: ["新地圖", "遺跡線索", "遭遇", "地圖全貌"],
+        conflicts: ["補給斷絕", "地形陷阱", "原住民敵意"],
+        must: ["新場景細節", "可驗證線索", "返程風險"],
+        avoid: ["走馬看花", "一次倒完所有設定", "沒有收穫的迷路"],
+        solution: "讓探索本身帶來實際收穫與損失，並把發現連回主線目標。",
+        notSuitable: "場景固定、以人際對話為主的室內劇。",
+        aiNote: "每個新場景至少給一個感官細節與一個能推動主線的物件，不要只寫風景。",
+      },
+      "romance-pull": {
+        label: "戀愛拉扯", subtitle: "兩人明明在意，卻因身分、誤會或時機無法坦白。",
+        drive: "兩人互相在意，卻被身分、誤會或時機卡住，想靠近又不敢跨出那一步。",
+        payoff: "曖昧升溫、試探與關係往前半步的心動。",
+        chapterUnit: "每章一次靠近 → 被打斷或退縮 → 留下下一次見面的理由。",
+        stagePayoff: "卷末關係確認或重大誤會解開，但拋出新的阻礙。",
+        units: ["試探", "誤會", "共同事件", "心意確認"],
+        conflicts: ["身分差距", "舊情糾葛", "家族反對", "口是心非"],
+        must: ["距離變化", "未說出口的台詞", "關係進展半步"],
+        avoid: ["無理由冷戰", "突然告白", "第三者硬降智"],
+        solution: "用事件逼迫兩人合作，在具體行動中看見對方的真心。",
+        notSuitable: "完全沒有感情線或關係一直停滯不前的故事。",
+        aiNote: "用動作、停頓與環境細節寫心動，不要用旁白直接宣布「他愛上她了」。",
+      },
+      ensemble: {
+        label: "群像羈絆", subtitle: "一群各有缺點的夥伴，從磨合到互相信任。",
+        drive: "各有目標與心結的夥伴被迫同行，從摩擦走向並肩。",
+        payoff: "角色群的化學反應、彼此救援與並肩作戰的感動。",
+        chapterUnit: "每章聚焦一位成員的專長與心結，讓團隊因他往前一步。",
+        stagePayoff: "卷末全員合力渡過危機，彼此關係重新定位。",
+        units: ["分工合作", "衝突磨合", "個人回", "並肩作戰"],
+        conflicts: ["理念分歧", "過去陰影", "資源分配"],
+        must: ["每人獨特功能", "關係變化", "團隊代價"],
+        avoid: ["工具人化", "只靠主角一人解決", "台詞全員同一種口氣"],
+        solution: "讓最不被看好的成員用自己在意的事補上關鍵缺口。",
+        notSuitable: "單人舞台、其他人只當背景的故事。",
+        aiNote: "對白要讓人一聽就知道是誰在說話，每位成員在章節中的功能不可重複。",
+      },
+      "chase-wife": {
+        label: "追妻火葬場", subtitle: "曾經傷害或錯過的一方，付出代價追回對方。",
+        drive: "追方終於明白自己失去了什麼，想挽回卻必須先承受被拒絕。",
+        payoff: "悔悟、吃醋與遲來的珍惜帶來的補償快感。",
+        chapterUnit: "每章讓追方看見受方的新生活 → 嘗試挽回 → 被拒絕或付出更大代價。",
+        stagePayoff: "卷末追方真正理解傷口來源，關係出現轉機或徹底放下。",
+        units: ["失去", "挽回", "拒絕", "真正理解"],
+        conflicts: ["舊傷未癒", "新對象出現", "自尊拉扯"],
+        must: ["追方具體改變", "受方自主選擇", "代價累積"],
+        avoid: ["道德綁架", "受害者原諒太快", "只虐不給理由"],
+        solution: "讓追方用長期行動證明改變，並尊重受方說不的權利。",
+        notSuitable: "沒有前史傷口、雙方一直甜寵無衝突的故事。",
+        aiNote: "虐點要落在具體事件，不要用誤會拖整卷；受方要有自己的事業或目標。",
+      },
+      "family-business": {
+        label: "家族經營", subtitle: "家族事業或老店在危機中求生存，家人各有盤算與牽掛。",
+        drive: "家業遇危機，家人各有立場，必須一邊算帳一邊處理親情。",
+        payoff: "家人從互相埋怨到分工合作，把家業慢慢撐起來。",
+        chapterUnit: "每章處理一筆生意、一場家庭會議或一次外部打壓。",
+        stagePayoff: "卷末家族事業站穩腳步，或完成關鍵轉型。",
+        units: ["帳本危機", "家族會議", "客戶談判", "轉型"],
+        conflicts: ["繼承權", "債務", "親情與利益"],
+        must: ["具體數字或成果", "家人立場差異", "小勝利"],
+        avoid: ["金手指瞬間致富", "長輩集體降智", "只吵架不成事"],
+        solution: "讓主角用可行的經營判斷與溝通，一次解決一個小問題。",
+        notSuitable: "完全沒有家族或組織關係的獨行故事。",
+        aiNote: "經營成果要具體（營收、客源、庫存），不要只說「生意變好了」。",
+      },
+      operation: {
+        label: "經營流", subtitle: "從一間小店或小隊開始，靠策略與服務把事業做大。",
+        drive: "主角想讓自己的店、品牌或團隊活下來，並且一步步壯大。",
+        payoff: "看數字成長、口碑擴散與競爭對手吃癟的成就感。",
+        chapterUnit: "每章設定一個經營目標 → 遇到變數 → 調整策略 → 得到可量化成果。",
+        stagePayoff: "卷末開分店、拓展新市場或打敗關鍵對手。",
+        units: ["拉客", "成本控制", "服務升級", "擴張"],
+        conflicts: ["同業打壓", "資金斷鏈", "員工流失"],
+        must: ["目標客群", "成本或營收變化", "顧客回饋"],
+        avoid: ["無腦漲價", "客人自動上門", "忽略失敗紀錄"],
+        solution: "用一次小失敗測出問題，再用創意與服務補救。",
+        notSuitable: "主角沒有事業目標、世界也沒有交易體系的故事。",
+        aiNote: "每章給一個能被讀者記住的經營妙招，不要只列流水帳。",
+      },
+      territory: {
+        label: "領地建設", subtitle: "荒地或邊境在主角手中一步步變成家園。",
+        drive: "荒地需要人口、資源與制度，主角得在有限條件下做出取捨。",
+        payoff: "領地從一無所有到繁榮的建設感與歸屬感。",
+        chapterUnit: "每章解決一項民生或防務問題，帶來新居民、新建築或新制度。",
+        stagePayoff: "卷末領地挺過一次大考驗，能與周圍勢力平起平坐。",
+        units: ["開墾", "招人", "貿易", "防衛"],
+        conflicts: ["外敵威脅", "天災", "內部派系"],
+        must: ["資源分配", "建設成果", "人民反饋"],
+        avoid: ["一切都自動完成", "只蓋房子不寫人", "沒有代價的擴張"],
+        solution: "讓主角在有限資源下做取捨，並讓居民參與解決問題。",
+        notSuitable: "舞台一直是單一房間、沒有集體生活可寫的故事。",
+        aiNote: "把鏡頭放在具體居民與具體建設上，避免只寫領地數據。",
+      },
+      farming: {
+        label: "種田流", subtitle: "以土地、季節與收成累積穩穩的幸福。",
+        drive: "播種、照顧、收成，靠雙手把日子過好。",
+        payoff: "踏實的累積感，以及鄰里之間的小溫暖。",
+        chapterUnit: "每章完成一件農事或手作，遇到一個小麻煩並解決。",
+        stagePayoff: "卷末收成季或新居落成，生活品質明顯升級。",
+        units: ["播種", "照料", "收成", "加工"],
+        conflicts: ["天候", "蟲害", "土地糾紛"],
+        must: ["具體工序", "季節感", "一點小確幸"],
+        avoid: ["突然變宮鬥", "數值暴衝", "忽略勞動細節"],
+        solution: "用生活智慧與鄰里互助度過危機，不急著引入巨大陰謀。",
+        notSuitable: "需要高度緊湊衝突與政治鬥爭的故事。",
+        aiNote: "寫出植物、食物與天氣的感官細節，讓每一步勞動有重量。",
+      },
+      "slow-life": {
+        label: "慢生活", subtitle: "離開高壓生活，在鄉間或小城重新找到呼吸的節奏。",
+        drive: "好好吃飯、睡覺、打掃，重新感覺自己活著。",
+        payoff: "放慢步調的療癒感與「這樣也不錯」的安心。",
+        chapterUnit: "每章一件日常小事：煮飯、打掃、散步、和鄰居閒聊。",
+        stagePayoff: "卷末主角卸下過去的心結，開始真正把這裡當家。",
+        units: ["做飯", "散步", "大掃除", "寫信"],
+        conflicts: ["舊工作陰影", "身體疲勞", "新環境不適應"],
+        must: ["寧靜細節", "生活選擇", "心境微變化"],
+        avoid: ["強行狗血", "反派突然上門", "毫無變化的流水帳"],
+        solution: "用習慣養成與小互動化解心結，不用大事件硬推。",
+        notSuitable: "需要快速升級或高密度戰鬥的故事。",
+        aiNote: "日常細節要有溫度與氣味，但每章仍需一個微小變化。",
+      },
+      companion: {
+        label: "陪伴療癒", subtitle: "孤單的人或生物在相處中慢慢修復彼此。",
+        drive: "有人需要被照顧，也有人想學會怎麼陪在旁邊。",
+        payoff: "被理解、被需要與有人陪伴的安心感。",
+        chapterUnit: "每章一次照顧或傾聽，讓關係更靠近一點。",
+        stagePayoff: "卷末原本封閉的角色願意說出真心話或接受幫助。",
+        units: ["傾聽", "照顧", "小約定", "坦白"],
+        conflicts: ["過去創傷", "不敢依賴", "分離焦慮"],
+        must: ["感官安撫", "關係距離變化", "尊重界線"],
+        avoid: ["聖母式拯救", "說教式療癒", "逼對方立刻好起來"],
+        solution: "讓陪伴體現在具體行動與等待，不急著把傷口治好。",
+        notSuitable: "以競技、權謀或快節奏冒險為主的故事。",
+        aiNote: "少用心理術語，透過煮一杯熱茶、留一盞燈這類動作寫療癒。",
+      },
+      "small-shop": {
+        label: "小店日常", subtitle: "一間小店、攤位或工作室迎接形形色色的客人。",
+        drive: "客人帶著煩惱上門，主角用手藝或觀察替他們解決小問題。",
+        payoff: "單元劇式的滿足感：煩惱來、小禮物或好心情走。",
+        chapterUnit: "每章一位客人與一個小委託，主角用自己的專長幫忙。",
+        stagePayoff: "卷末小店打出名聲，主角也找到自己的歸屬。",
+        units: ["接待", "客人的煩惱", "手藝解方", "客人回饋"],
+        conflicts: ["奧客", "同業競爭", "原料短缺"],
+        must: ["店內氛圍", "客人的具體改變", "主角手藝"],
+        avoid: ["客人個個壞人", "主角突然無所不能", "店面像背景板"],
+        solution: "靠真誠聆聽與扎實手藝解決問題，偶爾也接受客人的幫助。",
+        notSuitable: "沒有固定場所與人際流動的冒險故事。",
+        aiNote: "給小店一個記憶點（招牌商品、貓、老鐘），每章讓它自然出現。",
+      },
+      "healing-daily": {
+        label: "治癒日常", subtitle: "在輕鬆幽默的日常裡修補疲憊的心情。",
+        drive: "一群有點笨拙的人，每天用善意把小麻煩變成笑聲。",
+        payoff: "會心一笑與被溫柔接住的輕鬆感。",
+        chapterUnit: "每章一個小誤會或小難題，以溫柔而不是說教收尾。",
+        stagePayoff: "卷末大家形成像家一樣的默契，準備迎接下一季日常。",
+        units: ["小誤會", "幫忙", "分享食物", "一起回家"],
+        conflicts: ["面子問題", "小嫉妒", "天氣搗蛋"],
+        must: ["輕鬆對白", "善意行動", "結尾暖意"],
+        avoid: ["刻意煽情", "說教", "突然黑化"],
+        solution: "讓角色用笨拙但真誠的方式和好，保留不完美的餘味。",
+        notSuitable: "需要殘酷現實或高壓陰謀的故事。",
+        aiNote: "每章至少一個讓人嘴角上揚的細節，不要硬用網路流行梗搞笑。",
+      },
+      "face-slap": {
+        label: "打臉流", subtitle: "輕視主角的人一次又一次被現實打臉。",
+        drive: "有人看不起主角，主角用結果證明對方錯了。",
+        payoff: "被低估後翻盤的痛快感與圍觀者的震驚。",
+        chapterUnit: "每章一次質疑 → 主角低調準備 → 公開亮出實力 → 對方付出代價。",
+        stagePayoff: "卷末關鍵勢力全面改觀，主角站上更大舞台。",
+        units: ["質疑", "準備", "公開亮劍", "反轉"],
+        conflicts: ["勢利親戚", "職場打壓", "公開比試"],
+        must: ["先抑後揚", "可驗證實力", "圍觀者反應"],
+        avoid: ["反派無腦送頭", "打臉太頻繁麻痺", "主角先開口嘲諷"],
+        solution: "讓證據與結果自己說話，主角保持克制或專注目標。",
+        notSuitable: "低調寫實、沒有人際衝突的日常故事。",
+        aiNote: "打臉前要先讓讀者真的替主角憋屈，打臉後給對方一個合理反應。",
+      },
+      "hidden-strength": {
+        label: "扮豬吃虎", subtitle: "刻意隱藏實力或身分，在關鍵時刻露出真本事。",
+        drive: "主角不想被看見，卻總被推到不得不出手的位置。",
+        payoff: "身分揭露與眾人震驚的反差快感。",
+        chapterUnit: "每章鋪一個「他好像不簡單」的細節 → 被看輕 → 關鍵時刻小露一手。",
+        stagePayoff: "卷末身分在重要場合半公開，引來新盟友與新敵人。",
+        units: ["隱藏", "被看輕", "關鍵出手", "身分線索"],
+        conflicts: ["試探", "誤會", "舊識認出"],
+        must: ["可重讀的伏筆", "合理隱瞞動機", "克制的反差"],
+        avoid: ["降智圍觀", "無限制裝弱", "隱瞞理由薄弱"],
+        solution: "讓隱瞞有清楚原因（避禍、保護他人、任務），出手也要付代價。",
+        notSuitable: "主角已經公開最強且不需要隱藏身分的故事。",
+        aiNote: "每次裝弱都要留下一個可驗證的小細節，讓重看時成立。",
+      },
+      "kicked-party": {
+        label: "退隊流", subtitle: "被隊伍以荒謬理由排除，離開後證明自己的真正價值。",
+        drive: "主角被趕走，必須在新的地方證明自己不是沒用。",
+        payoff: "被錯待後的獨立、被新夥伴珍惜，以及原隊伍後悔的複雜爽感。",
+        chapterUnit: "每章展現主角在新環境的不可替代 → 原隊伍因失去他出問題 → 對比拉大。",
+        stagePayoff: "卷末主角建立自己的歸屬，原隊伍高層付出關鍵代價。",
+        units: ["被逐", "自立", "新夥伴", "原隊崩潰"],
+        conflicts: ["原隊求復合", "新舊隊友張力", "資源不足"],
+        must: ["不可替代的具體能力", "新關係升溫", "原隊問題可見"],
+        avoid: ["原隊全員降智", "主角立刻無敵", "一直回頭吵架"],
+        solution: "把重心放在主角重建生活的具體成果，讓後悔自然發生而非刻意羞辱。",
+        notSuitable: "沒有團隊關係或主角一開始就獨立的故事。",
+        aiNote: "原隊伍不要寫成純粹壞人，讓誤判有現實理由，主角也要有成長空間。",
+      },
+      invincible: {
+        label: "無敵流", subtitle: "主角實力遠超環境，重點轉為怎麼面對生活與責任。",
+        drive: "主角很強，但真正要解決的是「保護誰、隱藏什麼、要不要出手」。",
+        payoff: "絕對壓制的爽感、反差日常與他人反應的趣味。",
+        chapterUnit: "每章一個日常小麻煩 → 眾人束手無策 → 主角從容解決 → 露出新世界線索。",
+        stagePayoff: "卷末主角面對唯一能威脅自己的存在，或做出重大責任選擇。",
+        units: ["日常委託", "反差處理", "旁人震驚", "更大舞台"],
+        conflicts: ["無聊與孤獨", "規則限制", "親友安危"],
+        must: ["限制或責任", "旁人真實反應", "新的未知"],
+        avoid: ["無代價碾壓", "角色全員降智", "完全沒有緊張感"],
+        solution: "把張力放在情感目標與世界觀新資訊，而不是硬拉低主角實力。",
+        notSuitable: "需要扎實練級與成長曲線的故事。",
+        aiNote: "即使主角無敵，也要讓每一章有情感目標或世界觀新資訊，不能只剩數值展示。",
+      },
+    };
+
+    const bibleBuilder = (() => {
+      const defaults = { world: "isekai", tone: "comedy", archetype: "underdog", traits: ["stubborn-soft"], mode: "dungeon", hero: "" };
+      try {
+        const raw = JSON.parse(localStorage.getItem("bible-builder") || "null");
+        if (raw && typeof raw === "object") {
+          if (WORLD_PRESETS.some(item => item.id === raw.world)) defaults.world = raw.world;
+          if (TONE_PRESETS.some(item => item.id === raw.tone)) defaults.tone = raw.tone;
+          if (HERO_ARCHETYPES.some(item => item.id === raw.archetype)) defaults.archetype = raw.archetype;
+          if (Object.prototype.hasOwnProperty.call(PROGRESSION_MODES, raw.mode)) defaults.mode = raw.mode;
+          if (Array.isArray(raw.traits)) defaults.traits = raw.traits.filter(id => HERO_TRAITS.some(item => item.id === id)).slice(0, 3);
+          if (typeof raw.hero === "string") defaults.hero = raw.hero.slice(0, 24);
+        }
+      } catch (error) {}
+      return defaults;
+    })();
+
+    function persistBibleBuilder() {
+      try { localStorage.setItem("bible-builder", JSON.stringify(bibleBuilder)); } catch (error) {}
+    }
+
     const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
     const stamp = seconds => seconds ? new Date(seconds * 1000).toLocaleDateString("zh-TW", { month: "short", day: "numeric" }) : "剛剛";
     const statusLabel = s => ({ draft: "草稿", review: "待檢討", final: "定稿" }[s] || "草稿");
@@ -625,6 +1192,35 @@
     const roleForSkill = skillId => SKILL_ROLES[skillId] || { role: "lead_writer", task: "write_scene" };
     const chapterById = id => state.chapters.find(ch => ch.id === id) || null;
     const chapterOutline = id => (state.outline.chapters || {})[id] || null;
+    const chapterVolume = id => {
+      const outline = chapterOutline(id);
+      if (!outline || !outline.volume_id) return null;
+      return (state.outline.volumes || []).find(volume => volume.id === outline.volume_id) || null;
+    };
+    // 故事構想留空時的自動草稿：已拍板走向優先，其次由章綱與場景細綱組出。
+    // 後端也會注入同一份大綱，所以重新整理頁面或換裝置都不會斷線。
+    function outlineAutoBrief(chapterId) {
+      const outline = chapterOutline(chapterId);
+      if (!outline) return "";
+      if (outline.chosen_option) return outlineOptionBrief(outline.chosen_option);
+      const parts = [];
+      const push = (label, value) => {
+        const text = String(value || "").trim();
+        if (text) parts.push(`${label}：${text}`);
+      };
+      push("章節目標", outline.goal);
+      push("阻礙", outline.obstacle);
+      push("轉折", outline.turn);
+      push("代價", outline.cost);
+      push("章尾鉤子", outline.hook);
+      const beats = (outline.beats || []).filter(beat => String(beat.text || "").trim());
+      if (beats.length) {
+        parts.push(`場景細綱：${beats.map(beat => `${beat.done ? "[x] " : "[ ] "}${String(beat.text).trim()}`).join("；")}`);
+      }
+      if (!parts.length) return "";
+      parts.push("請依本章三級大綱（所屬卷綱、章綱、場景細綱）撰寫本節場景，保留角色聲線並與前文無縫銜接。");
+      return parts.join("\n");
+    }
     const latestReview = id => (state.reviewsLatest || {})[id] || null;
     const todayWords = () => Number(state.tracker.daily?.[twDateKey()]?.words || 0);
     const signed = n => `${n > 0 ? "+" : ""}${n}`;
@@ -656,13 +1252,69 @@
       const allowed = !member || (member.permissions || []).includes(meta.task);
       return `<span>本次由</span><b>${esc(name)}</b><span>負責「${esc(TASK_LABELS[meta.task] || meta.task)}」</span>${allowed ? "" : `<span style="color:var(--danger)">目前職務未被授予這項權限，生成會被後端拒絕；請到「工作室編制」調整。</span>`}`;
     }
+    const PANEL_LABELS = {
+      harsh_editor: "結構節奏",
+      reader_sawako: "情緒共鳴",
+      reader_yuna: "對白聲線",
+      reader_naoko: "設定考據",
+      reader_rie: "章首章尾鉤子",
+    };
+    const PANEL_COLORS = {
+      harsh_editor: "#7a3d4d",
+      reader_sawako: "#b06a7c",
+      reader_yuna: "#7a5a8c",
+      reader_naoko: "#3f6b78",
+      reader_rie: "#a06a3f",
+    };
+    const PANEL_FALLBACK_COLORS = ["#8c5a45", "#4f6d5a", "#4c5f7a", "#3f6b78", "#7a5a8c", "#8a4f5a"];
+    const panelLensLabel = member => PANEL_LABELS[member?.id] || "讀者體驗";
+    function reviewPanelMembers() {
+      const team = state.team || [];
+      const editor = team.find(member => member.id === "harsh_editor");
+      const readers = team.filter(member => member.id !== "harsh_editor" && (
+        String(member.id || "").startsWith("reader_")
+        || String(member.group || "").includes("閱讀") || String(member.group || "").includes("阅读")
+        || String(member.department || "").includes("閱讀") || String(member.department || "").includes("阅读")
+        || String(member.title || "").includes("讀者")
+      ));
+      return editor ? [editor, ...readers] : readers;
+    }
+    function panelColor(member) {
+      if (PANEL_COLORS[member?.id]) return PANEL_COLORS[member.id];
+      const list = reviewPanelMembers();
+      const idx = Math.max(0, list.findIndex(item => item.id === member?.id));
+      return PANEL_FALLBACK_COLORS[idx % PANEL_FALLBACK_COLORS.length];
+    }
+    function panelSelectedIds(chapterId) {
+      const all = reviewPanelMembers().map(member => member.id);
+      const saved = state.panelSelection[chapterId];
+      if (!Array.isArray(saved)) return all;
+      return all.filter(id => saved.includes(id));
+    }
+    function goldenChapterIds() {
+      return [...state.chapters]
+        .sort((a, b) => ((a.order ?? 999999) - (b.order ?? 999999)) || String(a.id).localeCompare(String(b.id)))
+        .slice(0, 3)
+        .map(ch => ch.id);
+    }
     function reviewRecordText(record) {
       if (!record) return "";
-      const lines = [`【毒舌責編退修單】${record.chapter_title || ""}（第 ${record.round || 1} 輪・${record.verdict === "pass" ? "通過" : "退修"}・${record.score} 分）`];
+      const panel = Array.isArray(record.panel) ? record.panel : [];
+      const source = record.mode === "panel" ? `評審團 ${panel.length} 組` : "毒舌責編";
+      const lines = [`【${source}檢討紀錄】${record.chapter_title || ""}（第 ${record.round || 1} 輪・${record.golden_three ? "黃金三章・" : ""}${record.verdict === "pass" ? "通過" : "退修"}・綜合 ${record.score} 分）`];
+      if (record.gate_note) lines.push(`門檻：${record.gate_note}`);
       if (record.summary) lines.push(`總評：${record.summary}`);
+      panel.forEach(report => {
+        if (!report.ok) {
+          lines.push(`― ${report.reviewer_name || "成員"}（${report.lens || ""}）：未完成${report.error ? `（${report.error}）` : ""}`);
+          return;
+        }
+        lines.push(`― ${report.reviewer_name}（${report.reviewer_title || "評審"}・${report.lens}）：${report.verdict === "pass" ? "通過" : "退修"} ${report.score} 分・棄追風險 ${report.drop_risk ?? "—"}%${report.highlight ? `\n亮點：${report.highlight}` : ""}${report.summary ? `\n評語：${report.summary}` : ""}`);
+      });
       (record.tickets || []).forEach(ticket => {
         const mark = (record.resolved_ids || []).includes(ticket.id) ? "［已局部重寫］" : "";
-        lines.push(`#${ticket.id} ${mark}[${ticket.kind}/${ticket.severity}] ${ticket.location || ""}\n引用：「${ticket.quote || ""}」\n問題：${ticket.issue}\n修改指令：${ticket.instruction}`);
+        const owner = ticket.reviewer_name ? `（${ticket.reviewer_name}）` : "";
+        lines.push(`#${ticket.id} ${mark}[${ticket.kind}/${ticket.severity}]${owner} ${ticket.location || ""}\n引用：「${ticket.quote || ""}」\n問題：${ticket.issue}\n修改指令：${ticket.instruction}`);
       });
       if (!(record.tickets || []).length) lines.push("（沒有退修項目）");
       return lines.join("\n\n");
@@ -710,12 +1362,12 @@
     }
 
     async function refresh() {
-      const [workspace, skills, models] = await Promise.all([api("/api/workspace"), api("/api/skills"), api("/api/models")]);
+      const [workspace, skills, models, engine] = await Promise.all([api("/api/workspace"), api("/api/skills"), api("/api/models"), api("/api/engine").catch(() => null)]);
+      state.engine = engine;
       state.chapters = workspace.chapters || [];
       state.members = workspace.members || [];
       state.team = workspace.team || [];
       state.settings = workspace.settings || {};
-      state.aiStatus = workspace.ai_status || null;
       state.bible = workspace.bible || "";
       state.outline = { volumes: [], chapters: {}, options: {}, ...(workspace.outline || {}) };
       state.outline.chapters = state.outline.chapters || {};
@@ -747,28 +1399,6 @@
       el.textContent = message;
       document.body.append(el);
       setTimeout(() => el.remove(), error ? 4600 : 3200);
-    }
-
-    function formatMetaShort(meta) {
-      if (!meta || !meta.model) return "";
-      const parts = [meta.model];
-      if (meta.thinking_level) parts.push(meta.thinking_level);
-      if (Number.isFinite(meta.latency_ms)) parts.push(`${(meta.latency_ms / 1000).toFixed(1)}s`);
-      return parts.join(" · ");
-    }
-
-    function recordAiMeta(label, meta) {
-      if (!meta || !meta.model) return "";
-      state.lastAiRun = {
-        label,
-        engine: meta.engine || "",
-        model: meta.model,
-        thinking_level: meta.thinking_level || "",
-        latency_ms: meta.latency_ms ?? null,
-        at: new Date().toLocaleTimeString("zh-TW", { hour12: false }),
-      };
-      const short = formatMetaShort(meta);
-      return short ? `（${short}）` : "";
     }
 
     function startGenTimer(button, baseLabel) {
@@ -814,13 +1444,8 @@
 
     function layout(content, title) {
       const groups = [...new Set(nav.map(item => item.group))];
-      const aiStatus = state.aiStatus || {};
-      const activeEngine = aiStatus.engine || state.settings.ai_engine || "gemini";
-      const isGemini = activeEngine === "gemini";
-      const hasModel = isGemini ? Boolean(aiStatus.configured) : Boolean(state.settings.model_path);
-      const modelShort = isGemini
-        ? (aiStatus.configured ? `Gemini · ${aiStatus.model || state.settings.gemini_model || "gemini-helium"}` : "Gemini 待設定金鑰")
-        : (state.settings.model_path ? (state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 26) : "未設定模型");
+      const hasModel = Boolean(state.settings.model_path);
+      const modelShort = hasModel ? (state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 26) : "未設定模型";
       const unsavedCount = Object.keys(state.drafts).length;
       const studioReady = hasModel && (state.bible || "").trim().length > 30 && !(state.bible || "").includes("作品聖經（模板）");
       return `<div class="app">
@@ -828,14 +1453,14 @@
           <div class="brand"><div class="brand-mark">紙</div><div><div class="brand-name">紙鳶 Studio</div><div class="brand-sub">NOVEL WORKSHOP</div></div></div>
           <div class="workspace-select"><div class="tiny-label">目前工作室</div><div class="workspace-name">第一編輯室 <span class="workspace-dot"></span></div></div>
           ${groups.map(group => `<div class="nav-group"><div class="nav-title">${group}</div>${nav.filter(item => item.group === group).map(item => `<button class="nav-item ${state.page === item.id ? "active" : ""}" data-page="${item.id}"><span class="nav-icon">${icon(item.icon)}</span>${item.label}${item.id === "write" && state.chapters.length ? `<span class="nav-count">${state.chapters.length}</span>` : ""}${item.id === "review" && state.chapters.filter(c=>c.status==="review").length ? `<span class="nav-count">${state.chapters.filter(c=>c.status==="review").length}</span>` : ""}</button>`).join("")}</div>`).join("")}
-          <div class="side-bottom"><div class="team-card"><div class="team-head"><span>創作小組</span><span style="color:${studioReady ? "var(--sage)" : "#8c887f"};font-size:10px">● ${studioReady ? "產線待命" : "待設定"}</span></div><div class="avatars">${state.members.slice(0, 6).map(member => `<div class="avatar" title="${esc(member.name)}（${esc(member.role || "")}）">${esc(member.name.slice(0, 1))}</div>`).join("")}</div><div class="team-meta">企劃・主筆・設定・品管，共 ${state.members.length} 位成員</div></div><div class="sidebar-foot">紙鳶 Studio v0.2.0 · ${isGemini ? "Gemini 雲端路由" : "本機 GGUF 模式"}</div></div>
+          <div class="side-bottom"><div class="team-card"><div class="team-head"><span>創作小組</span><span style="color:${studioReady ? "var(--sage)" : "#8c887f"};font-size:10px">● ${studioReady ? "產線待命" : "待設定"}</span></div><div class="avatars">${state.members.slice(0, 6).map(member => `<div class="avatar" title="${esc(member.name)}（${esc(member.role || "")}）">${esc(member.name.slice(0, 1))}</div>`).join("")}</div><div class="team-meta">企劃・主筆・設定・品管，共 ${state.members.length} 位成員</div></div><div class="sidebar-foot">本機工作室 · 資料保存在你的裝置</div></div>
         </aside>
         <main class="main">
           <header class="topbar">
             <div class="breadcrumb">紙鳶 Studio　/　<strong>${esc(title)}</strong>${unsavedCount ? `　<span class="badge review">${unsavedCount} 份未儲存</span>` : ""}</div>
             <div class="top-actions">
               <button class="topbar-metric" data-page="sop" title="今日累計產出字數（UTC+8），點擊查看看板"><span>${icon("pen", "icon-inline")}</span>今日 <b>${signed(todayWords())}</b> 字</button>
-              <button class="status-pill ${hasModel ? "" : "warn"}" data-page="integrations" title="點擊管理 AI 引擎與模型設定"><i></i>${esc(modelShort)}</button>
+              <button class="status-pill ${hasModel ? "" : "warn"}" data-page="integrations" title="點擊管理模型與硬體設定"><i></i>${esc(modelShort)}</button>
               <span class="user-chip">紙</span>
             </div>
           </header>
@@ -860,21 +1485,12 @@
       const latest = state.chapters.slice(0, 6);
       const pct = n => total ? `${Math.round((n / total) * 100)}%` : "0%";
 
-      const aiStatus = state.aiStatus || {};
-      const activeEngine = aiStatus.engine || state.settings.ai_engine || "gemini";
-      const isGemini = activeEngine === "gemini";
-      const engineReady = isGemini ? Boolean(aiStatus.configured) : Boolean(state.settings.model_path);
-      const engineName = isGemini ? "雲端 Gemini" : "本機 GGUF";
-      const engineDetail = isGemini
-        ? (aiStatus.configured ? `${aiStatus.model || state.settings.gemini_model || "gemini-helium"} · 分部路由` : "請在伺服器設定 GEMINI_API_KEY")
-        : (state.settings.model_path ? (state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 26) : "請先選擇本機 GGUF");
-
       const alerts = [];
-      if (!engineReady) alerts.push(isGemini ? "尚未偵測到伺服器端 Gemini API 金鑰，請至「模型與硬體」確認狀態或切換本機模式" : "尚未設定 GGUF 模型，無法執行本機生成");
-      if (!bibleReady) alerts.push("故事聖經尚未建立，建議先寫角色與規則防止前後設定漂移");
+      if (!state.settings.model_path) alerts.push("尚未設定 GGUF 模型，無法執行本機生成");
+      if (!bibleReady) alerts.push("故事聖經尚未建立，建議先寫角色與規則防止 8GB 模型前後漂移");
       if (state.lorePending.length) alerts.push(`設定師有 ${state.lorePending.length} 筆故事聖經更新提案等待審核`);
-      if (reviews > 0) alerts.push(`目前有 ${reviews} 章在「待檢討」等待毒舌責編開退修單`);
-      const alertPage = !engineReady ? "integrations" : !bibleReady || state.lorePending.length ? "bible" : "review";
+      if (reviews > 0) alerts.push(`目前有 ${reviews} 章在「待檢討」等待陪審團審稿`);
+      const alertPage = !state.settings.model_path ? "integrations" : !bibleReady || state.lorePending.length ? "bible" : "review";
 
       const chief = teamMember("chief_editor");
       const writer = teamMember("lead_writer");
@@ -883,24 +1499,24 @@
       const steps = [
         ["企劃與聖經", `總編 ${chief?.name || "霧島蒼"} · 設定師 ${keeper?.name || "劉川莉央"}`, bibleReady ? "聖經已備" : "待補聖經", bibleReady],
         ["分段初稿", `主筆 ${writer?.name || "總撰寫"}`, `${drafts} 章草稿中`, drafts > 0],
-        ["退修單與局部重寫", `毒舌責編 ${editor?.name || "月縞澪"} → 主筆`, `${state.reviewSummary.total || 0} 次初審 · 退修率 ${state.reviewSummary.rejection_rate || 0}%`, (state.reviewSummary.total || 0) > 0],
+        ["陪審團與局部重寫", `5 組專業視角評審（${editor?.name || "月縞澪"}＋閱讀檢討組）→ 主筆`, `${state.reviewSummary.total || 0} 次初審 · 退修率 ${state.reviewSummary.rejection_rate || 0}%`, (state.reviewSummary.total || 0) > 0],
         ["設定回寫與定稿", `設定師 ${keeper?.name || "劉川莉央"} → 老闆拍板`, `${finals} 章已定稿`, finals > 0],
       ];
 
       return heading(
         "工作室 · 今日創作",
         "讓故事，長出自己的翅膀。",
-        "雙引擎商業輕小說產線：依部門分工配置模型與推理深度，用故事聖經鎖定設定，用結構化退修單控品質。",
+        "8GB VRAM 單機商業產線：用故事聖經鎖定設定，用 600–1200 字分段控品質，用三欄看板與檢討流程控出貨。",
         `<button class="button secondary" data-action="export-all">↓ 下載全書合稿</button>${activeChapter ? `<button class="button secondary" data-open="${esc(activeChapter.id)}">繼續寫作 →</button>` : ""}<button class="button" data-action="new-chapter">＋ 建立新章節</button>`
       ) +
       (alerts.length
         ? `<div class="alert-bar"><span><strong>老闆提醒：</strong>${esc(alerts.join("　·　"))}</span><button class="button secondary xs" data-page="${alertPage}">立即處理 →</button></div>`
-        : `<div class="alert-bar ok"><span><strong>產線狀態良好：</strong>${esc(engineName)} 與故事聖經都已就緒，可穩定進行分段生成與審稿出貨。</span><button class="button secondary xs" data-page="sop">開啟看板 →</button></div>`) +
+        : `<div class="alert-bar ok"><span><strong>產線狀態良好：</strong>模型與故事聖經都已就緒，可穩定進行分段生成與審稿出貨。</span><button class="button secondary xs" data-page="sop">開啟看板 →</button></div>`) +
       `<div class="grid stats">
         <div class="card stat"><div class="stat-top"><span>作品章節</span><span class="stat-symbol">${icon("book")}</span></div><div class="stat-number">${total}</div><div class="stat-note">定稿 ${finals} · 待檢討 ${reviews} · 草稿 ${drafts}</div></div>
         <div class="card stat"><div class="stat-top"><span>累計字數</span><span class="stat-symbol">${icon("pen")}</span></div><div class="stat-number">${words.toLocaleString()}</div><div class="stat-note">今日 ${signed(todayWords())} 字（日目標 ${fmtGoal(state.tracker.daily_goal)}）· 書籍目標 ${Math.round((words / Math.max(1, state.tracker.book_goal)) * 100)}%</div></div>
         <div class="card stat"><div class="stat-top"><span>故事聖經</span><span class="stat-symbol">${icon("target")}</span></div><div class="stat-number" style="font-size:20px">${bibleReady ? `${countWords(state.bible).toLocaleString()} 字` : "未建立"}</div><div class="stat-note">${bibleReady ? "生成時自動注入" : "先補世界觀 / 角色 / 禁忌"}</div></div>
-        <div class="card stat"><div class="stat-top"><span>${engineName}</span><span class="stat-symbol">${icon("cpu")}</span></div><div class="stat-number" style="font-size:19px">${engineReady ? "已就緒" : "待設定"}</div><div class="stat-note">${esc(engineDetail)}</div></div>
+        <div class="card stat"><div class="stat-top"><span>本機模型</span><span class="stat-symbol">${icon("cpu")}</span></div><div class="stat-number" style="font-size:19px">${state.settings.model_path ? "已就緒" : "未載入"}</div><div class="stat-note">${state.settings.model_path ? esc((state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 26)) : "請先選擇本機 GGUF"}</div></div>
       </div>
       <div class="card" style="padding:15px 18px;margin-bottom:16px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;flex-wrap:wrap">
@@ -921,14 +1537,14 @@
       <div class="grid dashboard-grid">
         <article class="card">
           <div class="card-head"><div><div class="card-title">章節序列</div><div class="card-sub">點擊即可進入寫作台繼續撰寫</div></div><button class="button ghost small" data-page="write">開啟寫作台 →</button></div>
-          <div class="card-body">${latest.length ? `<div class="recent-list">${latest.map((ch, index) => `<div class="recent-row" data-open="${esc(ch.id)}"><div class="chapter-icon">${String(index + 1).padStart(2, "0")}</div><div><div class="recent-title">${esc(ch.title)}</div><div class="recent-meta">更新於 ${stamp(ch.updated)}</div></div>${statusBadge(ch.status)}<div class="recent-words">${ch.words.toLocaleString()} 字</div></div>`).join("")}</div>` : `<div class="empty"><div class="empty-box"><div class="empty-title">第一頁還是空白的。</div>先到「故事聖經」補上角色與世界規則，再建立第一章，讓 AI 團隊沿著大綱穩定下筆。<br><button class="button small" data-action="new-chapter">＋ 建立第一章</button></div></div>`}</div>
+          <div class="card-body">${latest.length ? `<div class="recent-list">${latest.map((ch, index) => `<div class="recent-row" data-open="${esc(ch.id)}"><div class="chapter-icon">${String(index + 1).padStart(2, "0")}</div><div><div class="recent-title">${esc(ch.title)}</div><div class="recent-meta">更新於 ${stamp(ch.updated)}</div></div>${statusBadge(ch.status)}<div class="recent-words">${ch.words.toLocaleString()} 字</div></div>`).join("")}</div>` : `<div class="empty"><div class="empty-box"><div class="empty-title">第一頁還是空白的。</div>先到「故事聖經」補上角色與世界規則，再建立第一章，讓 8GB 模型沿著大綱穩定下筆。<br><button class="button small" data-action="new-chapter">＋ 建立第一章</button></div></div>`}</div>
         </article>
         <article class="card">
           <div class="card-head"><div><div class="card-title">創作流程</div><div class="card-sub">一間工作室，一條穩定產線</div></div><span class="eyebrow">4 STAGES</span></div>
           <div class="card-body pipeline">${steps.map((step, index) => `<div class="pipeline-step"><span class="step-number ${step[3] ? "current" : ""}">${index + 1}</span><div><div class="step-name">${step[0]}</div><div class="step-owner">${step[1]}</div></div><span class="step-status">${step[2]}</span></div>`).join("")}</div>
         </article>
       </div>
-      <article class="card inspiration"><div class="eyebrow">紙鳶工作室・經營原則</div><blockquote>「寫作工作室不是靠一次抽卡賭運氣；要靠明確分工、故事聖經鎖定與退修單制度，把靈感穩定打磨成商品。」</blockquote><cite>— 紙鳶 Studio v0.2.0 製作守則（部門路由 / 聖經鎖定 / 三欄看板 / 人工定稿）</cite></article>`;
+      <article class="card inspiration"><div class="eyebrow">8GB 單機生產原則</div><blockquote>「不要問 8GB 機器一次寫完一本書；要靠制度讓它每次穩穩寫好一段，再用編輯流程把它打磨成商品。」</blockquote><cite>— 紙鳶工作室・製作守則（分段生成 / 聖經鎖定 / 三欄看板 / 人工定稿）</cite></article>`;
     }
 
     function outlineOptionBrief(option) {
@@ -951,6 +1567,11 @@
       const editing = state.volumeEditing ? volumes.find(volume => volume.id === state.volumeEditing) : null;
       const optionRecord = chapter ? state.outline.options?.[chapter.id] : null;
       const options = optionRecord?.options || [];
+      const volumeCounts = {};
+      Object.entries(state.outline.chapters || {}).forEach(([cid, item]) => {
+        if (!item?.volume_id || !chapterById(cid)) return;
+        volumeCounts[item.volume_id] = (volumeCounts[item.volume_id] || 0) + 1;
+      });
       const volumeChoices = `<option value="">（未歸卷）</option>${volumes.map(volume => `<option value="${esc(volume.id)}" ${outline.volume_id === volume.id ? "selected" : ""}>${esc(volume.title)}</option>`).join("")}`;
 
       const volumeCards = volumes.length
@@ -961,6 +1582,7 @@
             ${volume.mid ? `<p><b>中段轉折：</b>${esc(volume.mid)}</p>` : ""}
             ${volume.climax ? `<p><b>高潮：</b>${esc(volume.climax)}</p>` : ""}
             ${volume.hook ? `<p><b>卷尾鉤子：</b>${esc(volume.hook)}</p>` : ""}
+            <div class="meta">${volumeCounts[volume.id] ? `<b>已歸卷章節：</b>${volumeCounts[volume.id]} 章（生成時會注入本卷卷綱）` : "尚未有章節歸入此卷"}</div>
             <div class="volume-actions"><button class="button secondary xs" data-action="edit-volume" data-id="${esc(volume.id)}">編輯</button><button class="button ghost xs" data-action="delete-volume" data-id="${esc(volume.id)}">刪除</button></div>
           </article>`).join("")}</div>`
         : `<div class="empty">還沒有卷綱。先新增第一卷：寫清楚這一卷的目標、中段轉折、高潮與卷尾鉤子。</div>`;
@@ -977,7 +1599,7 @@
         </div>
         <div class="gen-actions">
           <span class="hint">${editing ? "修改後儲存，章綱的歸卷會自動沿用。" : "可先新增多卷，再到下方把章節歸進對應的卷。"}</span>
-          <div class="toolbar-actions">${editing ? `<button class="button secondary small" data-action="cancel-volume">取消編輯</button>` : ""}<button class="button small" data-action="save-volume">${editing ? "更新卷綱" : "＋ 新增卷綱"}</button></div>
+          <div class="toolbar-actions"><button class="button ghost small" data-page="bible">① 第一級總綱：開啟故事聖經 →</button>${editing ? `<button class="button secondary small" data-action="cancel-volume">取消編輯</button>` : ""}<button class="button small" data-action="save-volume">${editing ? "更新卷綱" : "＋ 新增卷綱"}</button></div>
         </div>
       </section>`;
 
@@ -999,7 +1621,7 @@
               </div>
               ${outline.hook_review ? `<div class="hook-review"><b>總編鉤子審核：</b>\n${esc(outline.hook_review)}</div>` : ""}
               <div class="gen-actions">
-                <span class="hint">儲存後，主筆生成時會自動注入這份章綱。</span>
+                <span class="hint">儲存後，生成時會自動注入：所屬卷綱＋章綱＋已拍板走向＋場景細綱（故事構想留空也能生成）。</span>
                 <div class="toolbar-actions">
                   <button class="button secondary small" data-action="review-hook">⌕ 總編審核章尾鉤子</button>
                   <button class="button small" data-action="save-outline">儲存章綱</button>
@@ -1007,9 +1629,9 @@
               </div>
             </section>
             <section class="card integration-card">
-              <div class="integration-heading"><div class="integration-mark">✧</div><div><h2>劇情推演：三個走向，老闆拍板</h2><p>總編 ${esc(teamMember("chief_editor")?.name || "霧島蒼")} 依章綱、聖經與前文尾段推演；只企劃，不寫正文。</p></div></div>
+              <div class="integration-heading"><div class="integration-mark">✧</div><div><h2>劇情推演：三個走向，老闆拍板</h2><p>總編 ${esc(teamMember("chief_editor")?.name || "霧島蒼")} 依卷綱、章綱、聖經與前文尾段推演；只企劃，不寫正文。</p></div></div>
               <div class="row-between" style="margin-bottom:10px">
-                <span class="hint">每個選項都有衝突點與章尾鉤子；拍板後自動把走向帶入寫作台的「故事構想」。</span>
+                <span class="hint">推演前會先自動存下畫面上的章綱；每個選項都有衝突點與章尾鉤子，拍板後自動帶入故事構想（保留你原本手寫的構想）。</span>
                 <button class="button small" data-action="plot-options">✧ 推演 3 個走向</button>
               </div>
               ${chosen ? `<div class="chosen-banner"><div><strong>已拍板：${esc(chosen.title)}</strong><span>${esc(chosen.direction)}${chosen.conflict ? `　·　衝突：${esc(chosen.conflict)}` : ""}${chosen.hook ? `　·　鉤子：${esc(chosen.hook)}` : ""}</span></div><button class="button small" data-action="use-option">帶入構想並去寫作台 →</button></div>` : ""}
@@ -1027,13 +1649,39 @@
             </section>
           </div>`;
 
+      const selectedVolume = chapter ? chapterVolume(chapter.id) : null;
+      const bibleText = state.bible || "";
+      const coreReady = /##\s*一句話賣點/.test(bibleText);
+      const worldReady = /##\s*(世界觀|世界規則)/.test(bibleText);
+      const bibleReady = coreReady || worldReady;
+      const coreFields = ["goal", "obstacle", "turn", "cost", "hook"].filter(key => String(outline[key] || "").trim()).length;
+      const todoBeats = beats.filter(beat => !beat.done).length;
+      const outlineReady = Boolean(String(outline.goal || "").trim() && String(outline.hook || "").trim());
+      const autoBrief = chapter ? outlineAutoBrief(chapter.id) : "";
+      const chainSteps = [
+        { key: "bible", page: "bible", k: "① 總綱", name: "故事聖經", done: bibleReady, mark: bibleReady ? "已設定" : "待設定",
+          detail: bibleReady ? `${coreReady ? "一句話賣點 ✓" : "一句話賣點 —"}・${worldReady ? "世界觀 ✓" : "世界觀 —"}` : "一句話賣點與世界觀尚未填寫，主筆會少了最高指導原則。" },
+        { key: "volume", page: "outline", k: "② 卷綱", name: selectedVolume ? selectedVolume.title : "尚未歸卷", done: Boolean(selectedVolume), mark: selectedVolume ? "已歸卷" : "待指定",
+          detail: selectedVolume ? `${selectedVolume.goal ? `開卷目標：${selectedVolume.goal}` : "未填開卷目標"}${selectedVolume.hook ? `・卷尾鉤子：${selectedVolume.hook}` : ""}` : "在下方「所屬卷」指定本章屬於哪一卷，卷綱才會一起注入生成。" },
+        { key: "outline", page: "outline", k: "③ 章綱", name: outlineReady ? "章綱與細綱已成形" : "章綱尚未成形", done: outlineReady, mark: `${coreFields}/5 欄`,
+          detail: `核心欄位 ${coreFields}/5・場景細綱 ${beats.length} 拍${beats.length ? `（待寫 ${todoBeats} 拍）` : ""}` },
+        { key: "generate", page: "write", k: "④ 生成", name: bibleReady && outlineReady ? "可一鍵生成" : "先補齊前三級", done: bibleReady && outlineReady, mark: bibleReady && outlineReady ? "READY" : "NOT YET",
+          detail: chosen ? `已拍板走向：${chosen.title}` : (autoBrief ? "故事構想留空時，會自動套用大綱。" : "需要故事構想或章綱才能生成。") },
+      ];
+      const readyCount = chainSteps.filter(step => step.done).length;
+      const chainCard = chapter ? `<section class="card chain-card section-gap" id="outline-chain">
+        <div class="row-between"><div><div class="card-title">三級串接檢查</div><div class="card-sub">${esc(chapter.title)}：① 總綱 → ② 卷綱 → ③ 章綱與細綱 → ④ 生成，四步都到位才不容易寫偏</div></div><span class="eyebrow" id="chain-ready">${readyCount} / 4 就緒</span></div>
+        <div class="chain-steps">${chainSteps.map(step => `<button type="button" class="chain-step ${step.done ? "done" : "todo"}" data-page="${step.page}" data-chain-key="${step.key}"><span class="chain-k">${esc(step.k)}<span class="chain-mark">${esc(step.mark)}</span></span><span class="chain-state">${step.done ? "✓" : "○"} ${esc(step.name)}</span><span class="chain-detail">${esc(step.detail)}</span></button>`).join("")}</div>
+      </section>` : "";
+
       return heading(
         "企劃桌 · Outline",
         "先把骨架搭好，再讓主筆動筆。",
-        "三級大綱：總綱（故事聖經）→ 卷綱 → 章綱（目標／阻礙／轉折／代價／鉤子＋場景細綱）。卡關時讓總編推演三個走向，由老闆拍板。",
+        "三級大綱：總綱（故事聖經）→ 卷綱 → 章綱（目標／阻礙／轉折／代價／鉤子＋場景細綱）。三級會一起注入生成、審稿與修訂；卡關時讓總編推演三個走向，由老闆拍板。",
         `<button class="button secondary" data-page="write">前往寫作台 →</button>${chapter ? `<button class="button" data-open="${esc(chapter.id)}">繼續寫本章 →</button>` : ""}`
       ) +
-      `<section class="card"><div class="card-head"><div><div class="card-title">卷綱（第一級＋第二級）</div><div class="card-sub">總綱寫在故事聖經的「一句話賣點」；卷綱管理一整卷的起承轉合</div></div><span class="eyebrow">${volumes.length} VOLUMES</span></div><div class="card-body">${volumeCards}</div></section>` +
+      chainCard +
+      `<section class="card"><div class="card-head"><div><div class="card-title">卷綱（第二級）</div><div class="card-sub">第一級總綱（一句話賣點、世界觀、角色）寫在故事聖經；卷綱承接總綱，管理一整卷的起承轉合</div></div><span class="eyebrow">${volumes.length} VOLUMES</span></div><div class="card-body">${volumeCards}</div></section>` +
       volumeForm +
       `<div class="card section-gap" style="padding:14px 18px"><div class="row-between">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><strong style="font-size:12.5px;white-space:nowrap">企劃章節：</strong><select id="outline-chapter-select" class="select-input" style="max-width:360px">${chapterList.length ? chapterList.map(ch => `<option value="${esc(ch.id)}" ${chapter && ch.id === chapter.id ? "selected" : ""}>${esc(ch.title)}（${ch.words.toLocaleString()} 字 · ${statusLabel(ch.status)}）</option>`).join("") : `<option value="">尚未建立章節</option>`}</select>${chapter ? statusBadge(chapter.status) : ""}</div>
@@ -1056,11 +1704,14 @@
       const outline = chapter ? chapterOutline(chapter.id) : null;
       const chosen = outline?.chosen_option || null;
       const beats = outline?.beats || [];
-      const outlineHasContent = Boolean(outline && (chosen || outline.goal || outline.obstacle || outline.turn || outline.cost || outline.hook || beats.length));
-      const briefValue = chapter ? (state.briefs[chapter.id] || "") : "";
+      const volume = chapter ? chapterVolume(chapter.id) : null;
+      const autoBrief = chapter ? outlineAutoBrief(chapter.id) : "";
+      const outlineHasContent = Boolean(outline && (chosen || volume || outline.volume_id || outline.goal || outline.obstacle || outline.turn || outline.cost || outline.hook || beats.length));
+      const briefValue = chapter ? (state.briefs[chapter.id] || autoBrief) : "";
       const outlineSummary = outlineHasContent
         ? `<section class="card outline-summary">
-            <div class="row-between"><div><div class="card-title">本章三級大綱</div><div class="card-sub">總編企劃 → 主筆撰寫；生成時會自動注入，不必再貼一次</div></div><button class="button secondary xs" data-page="outline">✎ 編輯章綱／推演劇情</button></div>
+            <div class="row-between"><div><div class="card-title">本章三級大綱</div><div class="card-sub">總編企劃 → 主筆撰寫；生成時會自動注入卷綱、章綱、已拍板走向與場景細綱</div></div><button class="button secondary xs" data-page="outline">✎ 編輯章綱／推演劇情</button></div>
+            ${volume ? `<div class="outline-volume-line"><b>所屬卷：</b>${esc(volume.title)}${volume.goal ? `　·　開卷目標：${esc(volume.goal)}` : ""}${volume.hook ? `　·　卷尾鉤子：${esc(volume.hook)}` : ""}</div>` : `<div class="outline-volume-line muted">本章尚未指定所屬卷；到「三級大綱」選好卷別，生成時會一起注入卷綱。</div>`}
             ${chosen ? `<div class="chosen-banner" style="margin-top:10px;margin-bottom:0"><div><strong>已拍板走向：${esc(chosen.title)}</strong><span>${esc(chosen.direction)}${chosen.conflict ? `　·　衝突：${esc(chosen.conflict)}` : ""}${chosen.hook ? `　·　鉤子：${esc(chosen.hook)}` : ""}</span></div></div>` : ""}
             <div class="outline-mini-grid">
               ${outline.goal ? `<div><b>目標：</b>${esc(outline.goal)}</div>` : ""}
@@ -1068,10 +1719,10 @@
               ${outline.turn ? `<div><b>轉折：</b>${esc(outline.turn)}</div>` : ""}
               ${outline.cost ? `<div><b>代價：</b>${esc(outline.cost)}</div>` : ""}
               ${outline.hook ? `<div><b>章尾鉤子：</b>${esc(outline.hook)}</div>` : ""}
-              ${beats.length ? `<div><b>場景細綱：</b>${beats.length} 拍（完成 ${beats.filter(b => b.done).length}）</div>` : ""}
+              ${beats.length ? `<div><b>場景細綱：</b>${beats.length} 拍（完成 ${beats.filter(b => b.done).length}・待寫 ${beats.filter(b => !b.done).length}）</div>` : ""}
             </div>
           </section>`
-        : `<section class="card outline-summary"><div class="row-between"><div><div class="card-title">本章還沒有大綱</div><div class="card-sub">先讓總編開章綱、推演 3 個走向，能大幅降低劇情寫偏與重複重寫的機率。</div></div><button class="button secondary small" data-page="outline">❖ 前往三級大綱</button></div></section>`;
+        : `<section class="card outline-summary"><div class="row-between"><div><div class="card-title">本章還沒有大綱</div><div class="card-sub">先讓總編開章綱、推演 3 個走向，能大幅降低 8GB 模型寫偏的機率。</div></div><button class="button secondary small" data-page="outline">❖ 前往三級大綱</button></div></section>`;
 
       return heading(
         "寫作桌 · Manuscript",
@@ -1141,6 +1792,7 @@
             <div class="chip-row" style="margin-bottom:11px">
               <span class="hint">快速指令：</span>
               ${BRIEF_TEMPLATES.map((tpl, i) => `<button type="button" class="chip" data-brief-tpl="${i}">${esc(tpl.label)}</button>`).join("")}
+              ${autoBrief ? `<button type="button" class="chip" data-brief-auto>↺ 由大綱帶入構想</button>` : ""}
             </div>
             <div class="gen-grid">
               <label class="field">本章節奏<select id="stage-select" class="select-input">${stages.map(stage => `<option>${stage}</option>`).join("")}</select></label>
@@ -1150,10 +1802,10 @@
               <label class="field">寫入方式<select id="gen-mode" class="select-input"><option value="append" ${state.genMode === "append" ? "selected" : ""}>接到文末</option><option value="replace" ${state.genMode === "replace" ? "selected" : ""}>取代目前正文</option></select></label>
               <label class="field" style="grid-column:span 3">銜接上一章<select id="prev-chapter-select" class="select-input">${prevChapterOptions(chapter)}</select></label>
               <label class="field" style="grid-column:span 2">內容分級<select id="rating-select" class="select-input"><option value="general" selected>一般</option><option value="r18">R18</option></select></label>
-              <label class="field full">故事構想（Ctrl+Enter 直接生成）<textarea id="story-brief" class="text-area" placeholder="這一節要發生什麼？主角想要什麼、遇上什麼阻礙，又會付出什麼代價？">${esc(briefValue)}</textarea></label>
+              <label class="field full">故事構想（留空時自動套用大綱；Ctrl+Enter 直接生成）<textarea id="story-brief" class="text-area" placeholder="這一節要發生什麼？主角想要什麼、遇上什麼阻礙，又會付出什麼代價？">${esc(briefValue)}</textarea></label>
             </div>
             <div class="gen-actions">
-              <span class="hint">建議一次 600–1,200 字分段續寫；後端會依部門權限與 AI 路由執行，自動注入章綱並清理雜訊。</span>
+              <span class="hint">8GB 建議：一次 600–1,200 字分段續寫；後端會依職務權限檢查、注入故事聖經與三級大綱，故事構想留空時自動採用已拍板走向或章綱。</span>
               <button class="button" data-action="generate">✧ 生成初稿</button>
             </div>
           </section>
@@ -1170,15 +1822,28 @@
       const tickets = record?.tickets || [];
       const resolved = record?.resolved_ids || [];
       const unresolved = tickets.filter(ticket => !resolved.includes(ticket.id));
+      const highCount = unresolved.filter(ticket => ticket.severity === "high").length;
       const summary = state.reviewSummary || {};
       const revision = state.lastRevision && saved && state.lastRevision.chapterId === saved.id ? state.lastRevision : null;
       const hasBody = Boolean(chapter && chapterDraftBody(chapter).trim());
-      const stages = [
-        ["1", "毒舌責編・退修單", "至少 3 個具體缺點：段落位置＋原文引用＋可執行修改指令；不准只給籠統讚美。", `<button class="button small" data-action="review-tickets" ${hasBody ? "" : "disabled"}>◉ 產生退修單</button>`],
-        ["2", "主筆・局部重寫", "只重寫被勾選的退修點所在段落，其餘原文一字不動；修訂稿進寫作台草稿，不覆寫原檔。", `<button class="button sage small" data-action="review-revise" ${hasBody && unresolved.length ? "" : "disabled"}>✎ 局部重寫勾選項目</button>`],
-        ["3", "毒舌責編・複核", "確認上一輪退修點是否真的解決；未解決者保留並標「未解決：」，新問題另列。", `<button class="button secondary small" data-action="review-recheck" ${hasBody ? "" : "disabled"}>✓ 複核修訂稿</button>`],
-      ];
-      const ticketHtml = tickets.map(ticket => {
+      const jurors = reviewPanelMembers();
+      const selectedIds = saved ? panelSelectedIds(saved.id) : jurors.map(member => member.id);
+      const isGolden = saved ? goldenChapterIds().includes(saved.id) : false;
+      const panelReports = Array.isArray(record?.panel) ? record.panel : [];
+      const jurorHtml = jurors.map(member => {
+        const checked = selectedIds.includes(member.id);
+        const color = panelColor(member);
+        return `<label class="juror ${checked ? "selected" : ""}">
+          <input type="checkbox" data-panel-id="${esc(member.id)}" ${checked ? "checked" : ""} aria-label="選取陪審員 ${esc(member.name)}">
+          <span class="juror-face" style="background:${color}">${esc(String(member.name || "?").slice(0, 1))}</span>
+          <span class="juror-body">
+            <span class="juror-name">${esc(member.name)}<small>${esc(member.title || "評審")}</small></span>
+            <span class="juror-lens">${esc(panelLensLabel(member))}</span>
+            <span class="juror-focus">${esc(member.focus || member.personality || "")}</span>
+          </span>
+        </label>`;
+      }).join("");
+      const renderTicket = ticket => {
         const done = resolved.includes(ticket.id);
         return `<div class="ticket ${done ? "resolved" : ""}">
           <div class="ticket-head">
@@ -1186,6 +1851,7 @@
             <span class="ticket-no">#${ticket.id}</span>
             <span class="badge plum">${esc(ticket.kind || "其他")}</span>
             <span class="badge ${esc(ticket.severity || "medium")}">${severityLabel(ticket.severity)}</span>
+            ${ticket.reviewer_name ? `<span class="hint">${esc(ticket.reviewer_name)}</span>` : ""}
             ${done ? `<span class="badge final">已局部重寫</span>` : ""}
             <span class="ticket-loc">${esc(ticket.location || "未標位置")}</span>
           </div>
@@ -1193,32 +1859,83 @@
           <div class="ticket-line"><b>問題：</b>${esc(ticket.issue || "—")}</div>
           <div class="ticket-line"><b>修改指令：</b>${esc(ticket.instruction || "—")}</div>
         </div>`;
-      }).join("");
+      };
+      const panelHtml = panelReports.length
+        ? `<div class="panel-reports">${panelReports.map(report => {
+            const color = panelColor({ id: report.reviewer_id });
+            const initial = esc(String(report.reviewer_name || "?").slice(0, 1));
+            if (!report.ok) {
+              return `<article class="panel-report error">
+                <div class="panel-report-head">
+                  <div class="panel-person">
+                    <span class="panel-face" style="background:${color}">${initial}</span>
+                    <div class="panel-meta"><div class="panel-name">${esc(report.reviewer_name || "成員")}<small>${esc(report.reviewer_title || "")}</small></div><span class="panel-lens">${esc(report.lens || "讀者體驗")}</span></div>
+                  </div>
+                </div>
+                <div class="panel-error">這一組沒有完成審稿：${esc(report.error || report.summary || "格式無法解析")}（不計入門檻，其餘組別照常計分）</div>
+              </article>`;
+            }
+            const own = tickets.filter(ticket => ticket.reviewer_id === report.reviewer_id || (!ticket.reviewer_id && report.reviewer_id === "harsh_editor"));
+            const drop = Math.min(100, Math.max(0, Number(report.drop_risk || 0)));
+            const dropClass = drop >= 55 ? "bad" : drop >= 30 ? "warn" : "";
+            return `<article class="panel-report ${report.verdict === "pass" ? "pass" : "revise"}">
+              <div class="panel-report-head">
+                <div class="panel-person">
+                  <span class="panel-face" style="background:${color}">${initial}</span>
+                  <div class="panel-meta">
+                    <div class="panel-name">${esc(report.reviewer_name)}<small>${esc(report.reviewer_title || "")}</small></div>
+                    <span class="panel-lens">${esc(report.lens || "讀者體驗")}</span>
+                  </div>
+                </div>
+                <div class="panel-score-wrap">
+                  <div class="panel-score-line">
+                    <span class="badge ${report.verdict === "pass" ? "final" : "warn"}">${report.verdict === "pass" ? "通過" : "退修"}</span>
+                    <span class="panel-score">${report.score}<small> /100</small></span>
+                  </div>
+                  <div class="drop-row"><span>棄追風險 ${drop}%</span><span class="drop-bar"><span class="drop-fill ${dropClass}" style="width:${drop}%"></span></span></div>
+                </div>
+              </div>
+              ${report.summary ? `<p class="panel-summary">${esc(report.summary)}</p>` : ""}
+              ${report.highlight ? `<div class="panel-highlight"><b>亮點：</b>${esc(report.highlight)}</div>` : ""}
+              ${own.length ? `<div class="panel-tickets">${own.map(renderTicket).join("")}</div>` : `<div class="panel-empty-note">這一組沒有提出退修點${report.verdict === "pass" ? "（通過）" : ""}。</div>`}
+            </article>`;
+          }).join("")}</div>`
+        : "";
+      const legacyTicketsHtml = tickets.length
+        ? tickets.map(renderTicket).join("")
+        : `<div class="empty" style="padding:16px 8px">這輪沒有退修項目${record?.verdict === "pass" ? "，稿件可以出貨了。" : "。"}</div>`;
       const recordHtml = record
         ? `<div class="record-head">
             <span class="badge ${record.verdict === "pass" ? "final" : "warn"}">${record.verdict === "pass" ? "可出貨・通過" : "退修・需修改"}</span>
+            ${record.mode === "panel" ? `<span class="badge review">陪審團 ${panelReports.length} 組</span>` : ""}
+            ${record.golden_three ? `<span class="badge warn">黃金三章・定生死</span>` : ""}
             <span class="hint">第 ${record.round || 1} 輪・${stamp(record.created)}</span>
             <span class="record-score" style="margin-left:auto">${record.score}<small style="font-family:inherit;font-size:11px;font-weight:500;color:var(--muted)"> / 100</small></span>
           </div>
           ${record.summary ? `<p class="record-summary">${esc(record.summary)}</p>` : ""}
-          ${tickets.length
-            ? `<div class="row-between" style="margin-top:10px"><span class="hint">勾選要交給主筆局部重寫的退修點（已重寫的自動鎖定）</span><span class="toolbar-actions"><button class="button ghost xs" data-ticket-toggle="all" ${unresolved.length ? "" : "disabled"}>全選</button><button class="button ghost xs" data-ticket-toggle="none" ${unresolved.length ? "" : "disabled"}>全不選</button></span></div>${ticketHtml}`
-            : `<div class="empty" style="padding:16px 8px">這輪沒有退修項目${record.verdict === "pass" ? "，稿件可以出貨了。" : "。"}</div>`}
+          ${record.gate_note ? `<div class="record-gate ${record.verdict === "pass" ? "ok" : "fail"}"><b>${record.verdict === "pass" ? "✓ 門檻達標" : "✕ 尚未過關"}</b>｜${esc(record.gate_note)}</div>` : ""}
+          ${tickets.length ? `<div class="row-between" style="margin-top:10px"><span class="hint">勾選要交給主筆局部重寫的退修點（跨組合併處理；已重寫的自動鎖定）</span><span class="toolbar-actions"><button class="button ghost xs" data-ticket-toggle="all" ${unresolved.length ? "" : "disabled"}>全選</button><button class="button ghost xs" data-ticket-toggle="none" ${unresolved.length ? "" : "disabled"}>全不選</button></span></div>` : ""}
+          ${panelReports.length ? panelHtml : legacyTicketsHtml}
           ${record.raw ? `<details style="margin-top:12px"><summary class="hint" style="cursor:pointer">查看模型原始輸出</summary><div class="review-output" style="min-height:0;padding:12px 0 0;font-size:12px">${esc(record.raw)}</div></details>` : ""}`
-        : `<div class="empty">這章還沒有退修單。<br>先按「產生退修單」，毒舌責編會列出至少 3 個具體缺點（段落位置、原文引用、修改指令）。</div>`;
+        : `<div class="empty">這章還沒有評審團紀錄。<br>先按「召開評審團」，${jurors.length} 組成員會各自用專業視角與檢討焦點審稿：先說一個亮點，再列出真正在意的問題（不硬湊缺點）。</div>`;
       const revisionHtml = revision
         ? `<div class="diff-box">
             <div class="row-between"><strong style="font-size:12.5px">本次局部重寫（${revision.changes.length} 段）</strong><span class="hint">修訂稿已放入寫作台草稿，原稿尚未覆寫；確認後再到寫作台儲存</span></div>
-            ${revision.changes.map(change => `<div class="diff-row"><b>第 ${change.paragraph_index + 1} 段</b> <span class="hint">（退修點 ${change.ticket_ids.map(id => `#${id}`).join("、")}）</span><div class="before">${esc(change.before)}</div><div class="after">${esc(change.after)}</div></div>`).join("")}
+            ${revision.changes.map(change => `<div class="diff-row"><b>第 ${change.paragraph_index + 1} 段</b> <span class="hint">（${change.ticket_ids?.length ? `退修點 ${change.ticket_ids.map(id => `#${id}`).join("、")}` : "員工口頭禪外洩自動清除"}）</span><div class="before">${esc(change.before)}</div><div class="after">${esc(change.after)}</div></div>`).join("")}
             ${revision.skipped.length ? `<div class="hint" style="margin-top:6px">略過 ${revision.skipped.length} 項：${esc(revision.skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；"))}</div>` : ""}
           </div>`
         : "";
+      const stages = [
+        ["1", "陪審團・獨立審稿", `毒舌責編＋${Math.max(0, jurors.length - 1)} 位個性讀者各用自己的視角、聲線與溫度審稿；先說亮點，再列真實問題，最多 3 條、不硬湊。`, `<button class="button small" data-action="review-panel" ${hasBody && selectedIds.length >= 2 ? "" : "disabled"}>◉ 召開評審團</button>`],
+        ["2", "主筆・局部重寫", "只重寫被勾選的退修點所在段落，其餘原文一字不動；修訂稿進寫作台草稿，不覆寫原檔。", `<button class="button sage small" data-action="review-revise" ${hasBody && unresolved.length ? "" : "disabled"}>✎ 局部重寫勾選項目</button>`],
+        ["3", "陪審團・複核", "原班人馬只確認自己上一輪的退修點是否真的解決；已解決不再重列，未解決標「未解決：」。", `<button class="button secondary small" data-action="review-recheck" ${hasBody && selectedIds.length >= 2 ? "" : "disabled"}>✓ 複核修訂稿</button>`],
+      ];
       const stageCards = stages.map(stage => `<article class="card review-card"><div class="review-icon">${stage[0]}</div><h3>${stage[1]}</h3><p>${stage[2]}</p>${stage[3]}</article>`).join("");
 
       return heading(
         "讀稿室 · Editorial",
         "好故事，值得被認真讀兩遍。",
-        "毒舌責編開結構化退修單 → 主筆只重寫被退修的段落 → 毒舌責編複核。修訂稿只會放入寫作台草稿，確認儲存前絕不覆寫原稿。"
+        "4–5 組專業視角陪審團各自獨立審稿 → 主筆只重寫被退修的段落 → 原班人馬複核。前三章採「黃金三章・定生死」嚴格門檻；寧可慢工出細活，不為了量產放水。"
       ) +
       `<div class="card review-top">
         <div class="review-selector">
@@ -1228,27 +1945,41 @@
           </select>
           <select id="review-language" class="select-input" style="width:auto;min-width:128px" aria-label="檢討輸出語言">${languageOptions(state.language)}</select>
           ${chapter ? statusBadge(chapter.status) : ""}
+          ${saved ? (isGolden ? `<span class="badge warn">黃金三章・定生死</span>` : `<span class="badge review">一般章節</span>`) : ""}
         </div>
         <div class="toolbar-actions">
           ${chapter ? `<button class="button secondary small" data-set-status="review" data-target-id="${esc(chapter.id)}">標記待檢討</button><button class="button sage small" data-set-status="final" data-target-id="${esc(chapter.id)}">標記定稿 ✓</button><button class="button secondary small" data-open="${esc(chapter.id)}">前往寫作台 →</button>` : ""}
         </div>
       </div>
+      <div class="card jury-panel">
+        <div class="jury-head">
+          <div>
+            <div class="jury-title">陪審團席（五組專業視角獨立審稿）</div>
+            <div class="jury-sub">每組以各自的關注焦點與檢討標準獨立審稿，不跨組、不硬湊；人格設定以「受控內在角色扮演」參與判斷與口吻，口頭禪會先遮蔽、禁止外洩。建議選 <b>4–5 組</b>；選取後按下方按鈕開庭。</div>
+          </div>
+          <span class="jury-status"><span class="jury-live">像素員工審稿中…</span><span class="jury-count">目前 <span id="panel-count">${selectedIds.length}</span> 組 / 共 ${jurors.length} 位</span></span>
+        </div>
+        <div class="jury-grid">${jurorHtml || `<div class="hint">目前沒有可用的評審成員，請到「工作室編制」聘用讀者。</div>`}</div>
+        ${isGolden
+          ? `<div class="golden-banner"><b>黃金三章・定生死：</b>本章是前三章之一。過關門檻：全體評審都通過、無嚴重退修點、綜合分 ≥80；未過關不得標記定稿。寧可慢，不要為了量產放水。</div>`
+          : `<div class="hint" style="margin-top:9px">一般章節門檻：至少 60% 組別通過、無嚴重退修點、綜合分 ≥75。前三章會自動升級為「黃金三章・定生死」嚴格門檻。</div>`}
+      </div>
       <div class="grid review-grid">${stageCards}</div>
       <div class="card section-gap" style="padding:14px 18px">
         <div class="row-between">
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-            <button class="button" data-action="review-revise-review" ${hasBody ? "" : "disabled"}>✧ 退修單 → 局部重寫 → 複核</button>
-            <span class="hint">三階段自動串接；初審通過時自動停下，不浪費算力。中途逾時也會保留已產出的退修單。</span>
+            <button class="button" data-action="review-revise-review" ${hasBody && selectedIds.length >= 2 ? "" : "disabled"}>✧ 陪審團 → 局部重寫 → 陪審團複核</button>
+            <span class="hint">三階段自動串接；初審過關就停下，不浪費算力。陪審團逐組依序審稿，5 組約需 2–4 分鐘。</span>
           </div>
-          ${record ? `<button class="button secondary xs" data-action="copy-review">複製退修單</button>` : ""}
+          ${record ? `<button class="button secondary xs" data-action="copy-review">複製檢討紀錄</button>` : ""}
         </div>
         ${state.review ? `<div class="progress-note" id="review-progress">${esc(state.review)}</div>` : `<div class="progress-note" id="review-progress" style="display:none"></div>`}
       </div>
       <div class="review-layout">
         <article class="card">
           <div class="card-head" style="border-bottom:1px solid #f0ede7">
-            <div><div class="card-title">退修單與局部修訂</div><div class="card-sub">${chapter ? `目前對象：${esc(chapter.title)}${state.drafts[chapter.id] ? "（含未儲存草稿）" : ""}` : "請先建立並選取章節"}</div></div>
-            <div class="toolbar-actions">${record ? `<span class="badge ${record.verdict === "pass" ? "final" : "review"}">${record.tickets.length} 個退修點</span>` : ""}</div>
+            <div><div class="card-title">陪審團報告與局部修訂</div><div class="card-sub">${chapter ? `目前對象：${esc(chapter.title)}${state.drafts[chapter.id] ? "（含未儲存草稿）" : ""}` : "請先建立並選取章節"}</div></div>
+            <div class="toolbar-actions">${record ? `<span class="badge ${record.verdict === "pass" ? "final" : "review"}">${tickets.length} 個退修點${highCount ? `・${highCount} 嚴重` : ""}</span>` : ""}</div>
           </div>
           <div class="card-body" style="padding-top:14px" id="review-record">${recordHtml}${revisionHtml}</div>
         </article>
@@ -1405,7 +2136,7 @@
           </div>
         </article>
         <article class="card">
-          <div class="card-head"><div><div class="card-title">目標設定</div><div class="card-sub">建議每日穩定產出 1,500–2,500 字定稿</div></div></div>
+          <div class="card-head"><div><div class="card-title">目標設定</div><div class="card-sub">日目標依 8GB 單機節奏建議 1,500–2,500 字</div></div></div>
           <div class="card-body">
             <div class="form-grid">
               <label class="field">每日字數目標<input id="goal-daily" class="text-input" type="number" min="300" max="20000" step="100" value="${dailyGoal}"></label>
@@ -1434,20 +2165,20 @@
       </div>
       <div class="grid dashboard-grid" style="margin-top:16px">
         <article class="card">
-          <div class="card-head"><div><div class="card-title">每日生產 SOP（標準商業產線）</div><div class="card-sub">先穩定，再求快。快是制度帶來的，不是硬拉生成長度。</div></div></div>
+          <div class="card-head"><div><div class="card-title">每日生產 SOP（8GB 單機版）</div><div class="card-sub">先穩定，再求快。快是制度帶來的，不是硬拉生成長度。</div></div></div>
           <div class="card-body pipeline">
             ${[
               ["定章綱與走向", `總編 ${teamMember("chief_editor")?.name || "霧島蒼"}`, "到「三級大綱」填卷綱與章綱；卡關就推演 3 個走向，由老闆拍板。"],
               ["分段生成初稿", `主筆 ${teamMember("lead_writer")?.name || "總撰寫"}`, "每次 600–1,200 字分段續寫，分 2–3 次拼出完整一章；章綱自動注入。"],
               ["人工修第一遍", "老闆＋主筆", "補感官、角色個性與刪重複句。這一步最決定商業品質。"],
-              ["退修單 → 局部重寫 → 複核", `毒舌責編 ${teamMember("harsh_editor")?.name || "月縞澪"} → 主筆`, "在讀稿室勾選退修點局部重寫；修訂稿進草稿，確認後再儲存覆寫。"],
+              ["陪審團 → 局部重寫 → 複核", `5 組專業視角評審（${teamMember("harsh_editor")?.name || "月縞澪"}＋閱讀檢討組）→ 主筆`, "在讀稿室選 4–5 組陪審員各自用專業視角與檢討焦點審稿；勾選退修點局部重寫；前三章採「黃金三章・定生死」門檻。"],
               ["設定提取與回寫", `設定師 ${teamMember("lore_keeper")?.name || "劉川莉央"}`, "從章節提取新設定，到故事聖經審核提案，勾選後才寫入。"],
               ["定稿入庫與備份", "老闆拍板", "卡片移至「定稿」，下載合稿或匯出至 Obsidian 備份。"],
             ].map((s, i) => `<div class="pipeline-step"><span class="step-number ${i < 2 ? "current" : ""}">${i + 1}</span><div><div class="step-name">${s[0]}</div><div class="step-owner">${s[1]} · ${s[2]}</div></div><span class="step-status">${i < 2 ? "先做" : "流程"}</span></div>`).join("")}
           </div>
         </article>
         <article class="card">
-          <div class="card-head"><div><div class="card-title">引擎調度與本機硬體守則</div><div class="card-sub">兼顧雲端品質與本機 GGUF 穩定性</div></div></div>
+          <div class="card-head"><div><div class="card-title">8GB 硬體守則</div><div class="card-sub">避免 OOM / 卡死 / 產出崩壞</div></div></div>
           <div class="card-body">
             <div class="integration-note" style="margin-top:0">
               <b>模型選擇：</b>優先 4B（Q4_K_M / Q6_K），檔案小於 4.2GB 最穩；若跑 9B 量化版，務必將 ctx 降到 4096。<br><br>
@@ -1466,14 +2197,283 @@
               ["成人合規（R18 必檢）", "所有出場角色明確年滿 18 歲；親密互動全程雙方合意、可隨時停止；禁止未成年、脅迫、剝削與現實人物指涉。"],
               ["分級與定位一致", "寫作台「內容分級」須與作品定位一致（本作：R18 成人向）；封面、簡介與內文不可誤導分級。"],
               ["聖經與設定一致", "力量規則、代價、角色口吻不得與故事聖經衝突；新設定先由設定師提取，經老闆審核才回寫聖經。"],
-              ["退修單零未解", "毒舌責編退修單的 high / medium 項目全部局部重寫並經複核；未解項目不得標記定稿。"],
+              ["陪審團零未解（黃金三章更嚴）", "陪審團退修單的 high / medium 項目全部局部重寫並經原班人馬複核；前三章另須全體評審通過、無嚴重退修點、綜合分 ≥80，未過關不得標記定稿。"],
               ["章節規格達標", "正文 1,500–2,500 字、開頭承接、中段有目標→阻礙→轉折→代價、結尾有章尾鉤子。"],
               ["版本與備份", "定稿前下載全書合稿並匯出 Obsidian；檔名固定「第NN話_章名」，舊稿不覆蓋、只新增版本。"],
             ].map((gate, i) => `<div class="gate-item"><span class="step-number">${i + 1}</span><div><div class="gate-title">${gate[0]}</div><div class="gate-desc">${gate[1]}</div></div></div>`).join("")}
           </div>
-          <div class="integration-note" style="margin-top:12px"><b>每日節奏（約 60–90 分鐘）：</b>① 定章綱與走向 10 分 → ② 分段生成 2–3 段（600–1,200 字）→ ③ 人工修第一遍 15 分 → ④ 退修單 → 局部重寫 → 複核 → ⑤ 設定提取回寫 → ⑥ 定稿、合稿備份。每完成一章即更新看板與角色好感度。</div>
+          <div class="integration-note" style="margin-top:12px"><b>每日節奏（約 60–90 分鐘）：</b>① 定章綱與走向 10 分 → ② 分段生成 2–3 段（600–1,200 字）→ ③ 人工修第一遍 15 分 → ④ 陪審團審稿 → 局部重寫 → 複核 → ⑤ 設定提取回寫 → ⑥ 定稿、合稿備份。不求一次量產，品質優先；每完成一章即更新看板與角色好感度。</div>
         </div>
       </article>`;
+    }
+
+    function progressionCategoryOf(modeId) {
+      return PROGRESSION_CATEGORIES.find(cat => cat.modes.includes(modeId)) || PROGRESSION_CATEGORIES[0];
+    }
+
+    function builderSummary() {
+      const world = WORLD_PRESETS.find(item => item.id === bibleBuilder.world) || WORLD_PRESETS[0];
+      const tone = TONE_PRESETS.find(item => item.id === bibleBuilder.tone) || TONE_PRESETS[0];
+      const arch = HERO_ARCHETYPES.find(item => item.id === bibleBuilder.archetype) || HERO_ARCHETYPES[0];
+      const mode = PROGRESSION_MODES[bibleBuilder.mode] || PROGRESSION_MODES.dungeon;
+      return `${world.label} × ${tone.label} × ${arch.label} × ${mode.label}`;
+    }
+
+    function composeBibleMarkdown() {
+      const world = WORLD_PRESETS.find(item => item.id === bibleBuilder.world) || WORLD_PRESETS[0];
+      const tone = TONE_PRESETS.find(item => item.id === bibleBuilder.tone) || TONE_PRESETS[0];
+      const arch = HERO_ARCHETYPES.find(item => item.id === bibleBuilder.archetype) || HERO_ARCHETYPES[0];
+      const mode = PROGRESSION_MODES[bibleBuilder.mode] || PROGRESSION_MODES.dungeon;
+      const cat = progressionCategoryOf(bibleBuilder.mode);
+      const heroName = (bibleBuilder.hero || "").trim();
+      const traits = bibleBuilder.traits.map(id => (HERO_TRAITS.find(item => item.id === id) || {}).label).filter(Boolean);
+      const traitText = traits.length ? traits.join("、") : "（尚未選擇，建議選 1–3 個）";
+      const bullets = list => list.map(item => `  - ${item}`).join("\n");
+      return [
+        "# 故事聖經",
+        "",
+        "## 一句話賣點",
+        `- ${heroName || "主角"}在${world.label}裡，${arch.outer}；故事以「${mode.label}」推進，每一步都要付代價。`,
+        "",
+        `## 世界觀｜${world.label}`,
+        `- 世界規則（不可違背）：`,
+        bullets(world.rules),
+        `- 常見場景：${world.scenes.join("、")}`,
+        `- 主要衝突：${world.conflicts.join("、")}`,
+        `- 世界禁忌：${world.taboo}`,
+        "",
+        `## 故事基調｜${tone.label}`,
+        `- 讀者感受：${tone.feel}`,
+        `- 節奏：${tone.pacing}`,
+        `- 文風：${tone.style}`,
+        `- 基調禁忌：${tone.taboo}`,
+        "",
+        `## 主角卡｜${heroName || "（替主角取個名字）"}`,
+        `- 原型：${arch.label}`,
+        `- 外在目標：${arch.outer}`,
+        `- 內在缺口：${arch.inner}`,
+        `- 成長弧線：${arch.arc}`,
+        `- 人格特質：${traitText}`,
+        "- 說話習慣 / 口頭禪：（依人格特質補一句，讓對話一聽就知道是他）",
+        "- 絕對不會做的事：（補一項角色底線，防止 OOC）",
+        "",
+        `## 推進模式｜${mode.label}（${cat.label}）`,
+        `- 核心驅動：${mode.drive}`,
+        `- 讀者回報：${mode.payoff}`,
+        `- 章節推進單位：${mode.chapterUnit}`,
+        `- 階段回報（卷末）：${mode.stagePayoff}`,
+        `- 推進單元：${mode.units.join("、")}`,
+        `- 適合衝突：${mode.conflicts.join("、")}`,
+        `- 必須信號：${mode.must.join("、")}`,
+        `- 避免信號：${mode.avoid.join("、")}`,
+        `- 解決方式：${mode.solution}`,
+        `- 不適合：${mode.notSuitable}`,
+        `- AI 使用補充：${mode.aiNote}`,
+        "",
+        "## 商業章節規格",
+        "- 每章 1,500–2,500 字",
+        "- 開頭：承接上一章懸念，200 字內出現畫面、衝突或懸念",
+        "- 中段：目標 → 阻礙 → 轉折 → 代價",
+        "- 結尾：必留鉤子或新危機",
+        "- 每章至少推進一項：主線線索／角色關係／主角成長／伏筆回收",
+        "",
+        "## 文風與禁忌",
+        "- 視角：第三人稱有限視角，固定在主角",
+        `- 文風：${tone.style}`,
+        `- 禁忌：不要 OOC、不要說教、不要突然現代梗；${world.taboo}；${tone.taboo}`,
+      ].join("\n");
+    }
+
+    function progDetailHtml() {
+      const mode = PROGRESSION_MODES[bibleBuilder.mode] || PROGRESSION_MODES.dungeon;
+      const cat = progressionCategoryOf(bibleBuilder.mode);
+      const tags = (list, cls = "") => list.map(item => `<span class="prog-tag ${cls}">${esc(item)}</span>`).join("");
+      return `
+        <div class="prog-detail-head">
+          <div>
+            <div class="prog-sub">${esc(cat.label)} / 推進模式庫</div>
+            <div class="prog-title">${esc(mode.label)}</div>
+            <p class="prog-desc">${esc(mode.subtitle)}</p>
+          </div>
+          <span class="badge plum">已選用</span>
+        </div>
+        <div class="prog-facts">
+          <div><span>核心驅動</span><p>${esc(mode.drive)}</p></div>
+          <div><span>讀者回報</span><p>${esc(mode.payoff)}</p></div>
+          <div><span>章節推進單位</span><p>${esc(mode.chapterUnit)}</p></div>
+          <div><span>階段回報（卷末）</span><p>${esc(mode.stagePayoff)}</p></div>
+        </div>
+        <div class="prog-groups">
+          <div><div class="prog-mini-label">推進單元</div><div class="chip-row">${tags(mode.units)}</div></div>
+          <div><div class="prog-mini-label">適合衝突</div><div class="chip-row">${tags(mode.conflicts)}</div></div>
+          <div><div class="prog-mini-label">必須信號</div><div class="chip-row">${tags(mode.must, "must")}</div></div>
+          <div><div class="prog-mini-label">避免信號</div><div class="chip-row">${tags(mode.avoid, "avoid")}</div></div>
+        </div>
+        <div class="prog-notes">
+          <div class="prog-note"><b>解決方式</b><p>${esc(mode.solution)}</p></div>
+          <div class="prog-note"><b>不適合</b><p>${esc(mode.notSuitable)}</p></div>
+          <div class="prog-note ai"><b>AI 使用補充</b><p>${esc(mode.aiNote)}</p></div>
+        </div>`;
+    }
+
+    function bibleBuilderHtml() {
+      const worldBtns = WORLD_PRESETS.map(item => `<button type="button" class="preset-btn ${bibleBuilder.world === item.id ? "active" : ""}" data-builder-world="${item.id}" title="${esc(item.tagline)}"><b>${esc(item.label)}</b><span>${esc(item.tagline)}</span></button>`).join("");
+      const toneBtns = TONE_PRESETS.map(item => `<button type="button" class="preset-btn ${bibleBuilder.tone === item.id ? "active" : ""}" data-builder-tone="${item.id}" title="${esc(item.tagline)}"><b>${esc(item.label)}</b><span>${esc(item.tagline)}</span></button>`).join("");
+      const archBtns = HERO_ARCHETYPES.map(item => `<button type="button" class="preset-btn ${bibleBuilder.archetype === item.id ? "active" : ""}" data-builder-arch="${item.id}" title="${esc(item.outer)}"><b>${esc(item.label)}</b><span>${esc(item.outer)}</span></button>`).join("");
+      const traitBtns = HERO_TRAITS.map(item => `<button type="button" class="chip ${bibleBuilder.traits.includes(item.id) ? "active" : ""}" data-builder-trait="${item.id}" aria-pressed="${bibleBuilder.traits.includes(item.id)}">${esc(item.label)}</button>`).join("");
+      const nav = PROGRESSION_CATEGORIES.map(cat => `<div class="prog-cat">
+          <div class="prog-cat-head"><span>${esc(cat.label)}</span><em>${cat.modes.length}</em></div>
+          ${cat.modes.map(id => `<button type="button" class="prog-item ${bibleBuilder.mode === id ? "active" : ""}" data-builder-mode="${id}">${esc(PROGRESSION_MODES[id].label)}</button>`).join("")}
+        </div>`).join("");
+      return `
+        <div class="builder-head">
+          <div>
+            <div class="eyebrow">Quick Setup · 點選生成</div>
+            <div class="card-title" style="font-size:17px;margin-top:2px">故事聖經快速設定</div>
+            <div class="card-sub">不用從空白開始：依序點世界觀、基調、主角屬性人格與推進模式，下方會即時組出一份可編輯的 Markdown 草稿，再一鍵套用或儲存。</div>
+          </div>
+          <span class="badge low">5 類 · ${Object.keys(PROGRESSION_MODES).length} 種推進模式</span>
+        </div>
+        <div class="builder-block">
+          <div class="builder-label">① 世界觀類型 <small>決定世界規則、常見場景、衝突與禁忌</small></div>
+          <div class="preset-grid">${worldBtns}</div>
+        </div>
+        <div class="builder-block">
+          <div class="builder-label">② 故事基調 <small>決定讀者感受、節奏、文風與基調禁忌</small></div>
+          <div class="preset-grid">${toneBtns}</div>
+        </div>
+        <div class="builder-block">
+          <div class="builder-label">③ 主角屬性與人格 <small>角色不是工具：名字、原型、人格特質都會寫進角色卡</small></div>
+          <div class="builder-hero-row">
+            <label class="field builder-hero-name">主角名字（可留空）<input class="text-input" id="bible-hero-name" maxlength="24" placeholder="例：林知夏" value="${esc(bibleBuilder.hero || "")}"></label>
+            <div class="builder-archetypes">
+              <div class="prog-mini-label" style="margin-bottom:5px">主角原型</div>
+              <div class="preset-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${archBtns}</div>
+            </div>
+          </div>
+          <div style="margin-top:12px">
+            <div class="prog-mini-label" style="margin-bottom:6px">人格特質（最多選 3 個）</div>
+            <div class="chip-row">${traitBtns}</div>
+          </div>
+        </div>
+        <div class="builder-block">
+          <div class="builder-label">④ 推進模式庫 <small>選一種追更引擎；右側完整列出核心驅動、章節推進單位、必須／避免信號與 AI 使用補充</small></div>
+          <div class="prog-lib">
+            <div class="prog-nav">${nav}</div>
+            <div class="prog-detail" id="prog-detail">${progDetailHtml()}</div>
+          </div>
+        </div>
+        <div class="builder-output">
+          <div class="builder-label">⑤ 即時草稿預覽 <small>可先檢視，再套用；套用後仍可在下方編輯器手動調整</small></div>
+          <textarea id="builder-preview" class="text-area builder-preview" readonly spellcheck="false">${esc(composeBibleMarkdown())}</textarea>
+          <div class="gen-actions">
+            <span class="hint" id="builder-hint">目前組合：${esc(builderSummary())}</span>
+            <div class="toolbar-actions">
+              <button type="button" class="button secondary small" data-builder-copy>複製草稿</button>
+              <button type="button" class="button secondary small" data-builder-append>附加到末尾</button>
+              <button type="button" class="button secondary small" data-builder-apply>只套用到編輯器</button>
+              <button type="button" class="button small" data-builder-save>套用並儲存</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function refreshBibleBuilder() {
+      const root = document.getElementById("bible-builder");
+      if (!root) return;
+      root.querySelectorAll("[data-builder-world]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderWorld === bibleBuilder.world));
+      root.querySelectorAll("[data-builder-tone]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderTone === bibleBuilder.tone));
+      root.querySelectorAll("[data-builder-arch]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderArch === bibleBuilder.archetype));
+      root.querySelectorAll("[data-builder-mode]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderMode === bibleBuilder.mode));
+      root.querySelectorAll("[data-builder-trait]").forEach(btn => {
+        const on = bibleBuilder.traits.includes(btn.dataset.builderTrait);
+        btn.classList.toggle("active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      const detail = document.getElementById("prog-detail");
+      if (detail) detail.innerHTML = progDetailHtml();
+      const preview = document.getElementById("builder-preview");
+      if (preview) preview.value = composeBibleMarkdown();
+      const hint = document.getElementById("builder-hint");
+      if (hint) hint.textContent = `目前組合：${builderSummary()}`;
+      persistBibleBuilder();
+    }
+
+    function builderDraftText() {
+      return composeBibleMarkdown().trim() + "\n";
+    }
+
+    function placeBuilderDraft(append) {
+      const box = document.getElementById("bible-text");
+      if (!box) return null;
+      const draft = builderDraftText();
+      const cur = box.value.trim();
+      if (append) {
+        if (cur.includes(draft.trim())) {
+          toast("這份草稿已經在故事聖經裡了，沒有重複附加。");
+          return null;
+        }
+        box.value = (cur ? cur + "\n\n---\n\n" : "") + draft;
+        return box.value;
+      }
+      // 編輯器已含這份草稿（可能還手動補充過內容）時直接沿用，不覆蓋手動修改。
+      if (cur.includes(draft.trim())) return box.value;
+      if (cur && !confirm("編輯器裡已有故事聖經內容，套用草稿會取代目前編輯器內容（尚未儲存）。要繼續嗎？")) return null;
+      box.value = draft;
+      return box.value;
+    }
+
+    function applyBuilderDraft(append) {
+      const box = document.getElementById("bible-text");
+      if (!box) return null;
+      const before = box.value;
+      const next = placeBuilderDraft(append);
+      if (next === null) return null;
+      if (next !== before) {
+        box.scrollIntoView({ behavior: "smooth", block: "center" });
+        box.focus({ preventScroll: true });
+      }
+      return next;
+    }
+
+    async function handleBuilderClick(event) {
+      const worldBtn = event.target.closest("[data-builder-world]");
+      if (worldBtn) { bibleBuilder.world = worldBtn.dataset.builderWorld; refreshBibleBuilder(); return; }
+      const toneBtn = event.target.closest("[data-builder-tone]");
+      if (toneBtn) { bibleBuilder.tone = toneBtn.dataset.builderTone; refreshBibleBuilder(); return; }
+      const archBtn = event.target.closest("[data-builder-arch]");
+      if (archBtn) { bibleBuilder.archetype = archBtn.dataset.builderArch; refreshBibleBuilder(); return; }
+      const traitBtn = event.target.closest("[data-builder-trait]");
+      if (traitBtn) {
+        const id = traitBtn.dataset.builderTrait;
+        const idx = bibleBuilder.traits.indexOf(id);
+        if (idx >= 0) bibleBuilder.traits.splice(idx, 1);
+        else if (bibleBuilder.traits.length >= 3) return toast("人格特質最多選 3 個，先取消一個再選。", true);
+        else bibleBuilder.traits.push(id);
+        refreshBibleBuilder();
+        return;
+      }
+      const modeBtn = event.target.closest("[data-builder-mode]");
+      if (modeBtn) { bibleBuilder.mode = modeBtn.dataset.builderMode; refreshBibleBuilder(); return; }
+      if (event.target.closest("[data-builder-copy]")) {
+        const text = builderDraftText();
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch (error) {
+          const preview = document.getElementById("builder-preview");
+          if (preview) { preview.focus(); preview.select(); document.execCommand("copy"); }
+        }
+        return toast("已複製快速設定草稿，可貼到任何地方。");
+      }
+      if (event.target.closest("[data-builder-append]")) {
+        if (applyBuilderDraft(true) === null) return;
+        return toast("已把草稿附加到故事聖經編輯器末尾，記得儲存。");
+      }
+      if (event.target.closest("[data-builder-apply]")) {
+        if (applyBuilderDraft(false) === null) return;
+        return toast("已把草稿套用到下方編輯器；確認後按「儲存故事聖經」或直接按「套用並儲存」。");
+      }
+      if (event.target.closest("[data-builder-save]")) return await saveBuilderDraft();
     }
 
     function biblePage() {
@@ -1494,7 +2494,7 @@
       return heading(
         "Story Bible · 故事聖經",
         "把世界觀一次定清楚，後面每章都省力。",
-        "這份聖經會自動注入每次生成與審稿提示。角色 OOC 與設定漂移最傷商業口碑，聖經就是成本最低的品質保險。"
+        "這份聖經會自動注入本機生成提示。8GB 機器最怕角色 OOC 與設定漂移，聖經就是成本最低的品質保險。"
       ) +
       `<div class="grid stats">
         <div class="card stat"><div class="stat-top"><span>聖經字數</span></div><div class="stat-number">${len.toLocaleString()}</div><div class="stat-note">目前上限 ${budget.toLocaleString()} 字（ctx ${ctx}）</div></div>
@@ -1502,6 +2502,7 @@
         <div class="card stat"><div class="stat-top"><span>章節數</span></div><div class="stat-number">${state.chapters.length}</div><div class="stat-note">全書共用這份設定</div></div>
         <div class="card stat"><div class="stat-top"><span>定稿章節</span></div><div class="stat-number">${state.chapters.filter(c => c.status === "final").length}</div><div class="stat-note">寫作與檢討共同基準</div></div>
       </div>
+      <section class="card bible-builder" id="bible-builder">${bibleBuilderHtml()}</section>
       ${loreHtml}
       <section class="card integration-card">
         <div class="integration-heading"><div class="integration-mark">⌖</div><div><h2>故事聖經（Markdown）</h2><p>建議精簡扼要：角色 / 世界規則 / 禁忌 / 商業章節規格</p></div></div>
@@ -1515,7 +2516,7 @@
         <form id="bible-form" class="skill-form">
           <textarea id="bible-text" class="text-area" style="min-height:420px;font-family:'Noto Sans TC',monospace;font-size:13px;line-height:1.85" placeholder="# 作品聖經\n\n## 一句話賣點\n\n## 主角\n- 姓名/年齡/外在目標/內在缺口/口頭禪：\n\n## 世界規則（不可違背）\n\n## 文風與禁忌\n- 視角：\n- 禁忌：不要OOC、不要說教、不要突然現代梗…">${esc(state.bible || "")}</textarea>
           <div class="gen-actions">
-            <span class="hint">Ctrl+S 可直接儲存。保持精簡能提升生成精準度與推論速度。</span>
+            <span class="hint">Ctrl+S 可直接儲存。保持精簡能大幅加快 8GB GPU 推論速度。</span>
             <button class="button" type="submit">儲存故事聖經</button>
           </div>
         </form>
@@ -1562,7 +2563,7 @@
           </div>
         </div>
         <div class="team-edit-foot">
-          <span class="hint">人格角色、提示詞與檢核表會注入該職務的每次生成／審稿；未授權的任務後端一律拒絕。</span>
+          <span class="hint">職務規範（系統提示詞）、檢核表與受控的內在工作人格會注入模型；人格中的口頭禪先以「口頭禪略」遮蔽，生成與局部重寫的交付內容另有防外洩攔截，定稿前再檢查，避免員工台詞混進正文。未授權的任務後端一律拒絕。</span>
           <div class="team-foot-actions">
             <button class="button secondary small" data-action="cancel-team-edit">關閉履歷表</button>
             ${member.core ? "" : `<button class="button secondary small" data-action="delete-team" data-id="${esc(member.id)}">裁員</button>`}
@@ -1594,7 +2595,7 @@
           <div class="member-avatar">＋</div>
           <div style="flex:1;min-width:0">
             <div class="member-name">招聘新進人員 <span class="badge open">NEW HIRE</span></div>
-            <div class="member-role">填寫人格角色與職務設定，送出後即正式加入工作室編制。</div>
+            <div class="member-role">填寫成員資料與職務設定，送出後即正式加入工作室編制；人格欄位作為受控的內在工作風格參與生成與審稿，口頭禪會先遮蔽且禁止外洩到交付內容。</div>
           </div>
         </div>
         <div class="team-section">
@@ -1613,7 +2614,7 @@
         </div>
         <div class="team-auto">
           <div class="team-section-title">自動化與權限<span class="eyebrow">AUTOMATION</span></div>
-          <div class="team-section-note">新進人員預設不參與自動生成／審稿；需要時再勾選授權。職務規矩（系統提示詞）留空時會依職稱與人格特質自動產生。</div>
+          <div class="team-section-note">新進人員預設不參與自動生成／審稿；需要時再勾選授權。職務規矩（系統提示詞）留空時會依職稱與部門自動產生，不包含人格台詞。</div>
           <div class="field">可執行任務<div class="perm-grid">${perms}</div></div>
           <label class="field" style="margin-top:10px">Temperature（0.05–1.5）<input id="hire-temperature" class="text-input" type="number" step="0.05" min="0.05" max="1.5" value="0.8"></label>
         </div>
@@ -1633,7 +2634,7 @@
       return heading(
         "People · 工作室編制",
         "不是一個人，撐起整間工作室。",
-        "每位成員——包含閱讀檢討組的讀者——都是有人格角色設定的正式員工。點擊下方的方形名片，即可開啟那張履歷表來修改或裁員；一次只顯示一張履歷表，沒在改的成員都收在名片裡。"
+        "每位成員——包含閱讀檢討組的讀者——都有自己的名片與履歷。人格與說話風格會以受控的內在工作風格參與生成與審稿：模型可以用員工的個性思考，但口頭禪會先遮蔽，且不可自稱員工或把員工台詞寫進正文。點擊下方的方形名片，即可開啟履歷表來修改或裁員；一次只顯示一張履歷表，沒在改的成員都收在名片裡。"
       ) +
       (editing ? `<section class="card team-edit team-hire" id="team-editor" data-team-card="${esc(editing.id)}" style="margin-bottom:16px">
         <div class="team-edit-head">
@@ -1647,19 +2648,113 @@
       </section>` : "") +
       `<div class="card" style="margin-bottom:16px">
         <div class="card-head">
-          <div><div class="card-title">核心職務（企劃部／創作部／資料部／品管部）</div><div class="card-sub">點擊名片開啟履歷表，修改人格角色、提示詞與自動化權限；核心職務屬必要產線角色，不可裁員</div></div>
+          <div><div class="card-title">核心職務（企劃部／創作部／資料部／品管部）</div><div class="card-sub">點擊名片開啟履歷表，修改名冊資料、職務規範與自動化權限；核心職務屬必要產線角色，不可裁員</div></div>
           <span class="eyebrow">${core.length} CORE ROLES</span>
         </div>
         <div class="card-body"><div class="name-grid">${core.map(member => teamNameCard(member, state.teamEditing === member.id)).join("") || `<div class="empty">尚未載入職務編制</div>`}</div></div>
       </div>` +
       `<div class="card" style="margin-bottom:16px">
         <div class="card-head">
-          <div><div class="card-title">閱讀檢討組・讀者休息室</div><div class="card-sub">讀者是正式編制的一員：點擊名片開啟履歷表修改人格角色，或裁員、招聘新進人員</div></div>
+          <div><div class="card-title">閱讀檢討組・讀者休息室</div><div class="card-sub">讀者是正式編制的一員：點擊名片開啟履歷表修改名冊資料，或裁員、招聘新進人員</div></div>
           <div class="team-head-actions"><span class="eyebrow">${staff.length} STAFF</span>${state.teamHiring ? "" : `<button class="button small" data-action="new-team">＋ 招聘新進人員</button>`}</div>
         </div>
         <div class="card-body">${teamHireForm()}<div class="name-grid">${staff.map(member => teamNameCard(member, state.teamEditing === member.id)).join("") || `<div class="empty">目前沒有非核心成員，可點「＋ 招聘新進人員」補人。</div>`}</div></div>
       </div>` +
-      `<div class="integration-note"><b>職務權限矩陣：</b>總編（企劃部）只能建章綱、推演走向、審核鉤子，不寫正文；主筆（創作部）只寫場景與局部修訂，不審稿；設定師（資料部）只從章節提取設定提案；毒舌責編（品管部）只開退修單、複核與校對，不改稿。非核心成員預設沒有自動化權限，可由老闆逐項授權。<br><br>工作室協作約定：工作分工服務於故事品質。涉及戀愛或親密情節時，角色須明確成年並且彼此合意。</div>`;
+      `<div class="integration-note"><b>職務權限矩陣：</b>總編（企劃部）只能建章綱、推演走向、審核鉤子，不寫正文；主筆（創作部）只寫場景與局部修訂，不審稿；設定師（資料部）只從章節提取設定提案；毒舌責編（品管部）只開退修單、複核與校對，不改稿。非核心成員預設沒有自動化權限，可由老闆逐項授權。<br><br><b>受控角色扮演與防外洩：</b>模型會用員工的內在工作人格與職務規範思考，讓每位員工保有工作風格；但人格欄位的口頭禪會先遮蔽，生成與局部重寫會攔截員工口癖外洩（例如「讓我再寫一句就好」），局部重寫結束會全章再掃一次，含外洩口癖的稿件也不能設為定稿。<br><br>工作室協作約定：工作分工服務於故事品質。涉及戀愛或親密情節時，角色須明確成年並且彼此合意。</div>`;
+    }
+
+    function enginePanel() {
+      const engine = state.engine;
+      if (!engine) {
+        return `<section class="engine-panel" id="engine-panel"><div class="engine-empty">正在偵測 CPU／GPU／記憶體與本機引擎…</div></section>`;
+      }
+      const hw = engine.hardware || {};
+      const est = engine.estimate || {};
+      const rec = est.recommended || {};
+      const model = engine.model || {};
+      const llama = engine.llama || {};
+      const stats = engine.stats || null;
+      const tips = engine.tips || [];
+      const mode = est.mode || "—";
+      const modeClass = mode.includes("全 GPU") ? "" : mode.includes("混合") ? " mix" : " off";
+      const pct = (used, total) => total > 0 ? Math.min(100, Math.max(0, Math.round((used / total) * 100))) : 0;
+      const vramTotal = Number(hw.vram_total_mb || 0);
+      const vramFree = Number(hw.vram_free_mb || 0);
+      const vramUsed = Math.max(0, vramTotal - vramFree);
+      const vramPct = pct(vramUsed, vramTotal);
+      const ramTotal = Number(hw.ram_total_mb || 0);
+      const ramFree = Number(hw.ram_available_mb || 0);
+      const ramUsed = Math.max(0, ramTotal - ramFree);
+      const ramPct = pct(ramUsed, ramTotal);
+      const threads = Number(hw.cpu_threads || 0);
+      const cores = Number(hw.cpu_physical_cores || 0);
+      const recThreads = Number(rec.threads || 0);
+      const threadPct = pct(recThreads, threads || 1);
+      const showRec = !!rec.ctx_size;
+      const gpuStatus = vramTotal === 0 ? "無 VRAM 資訊" : (est.fits_full_gpu ? "可完整載入" : "混合卸載");
+
+      return `<section class="engine-panel" id="engine-panel">
+        <div class="engine-head">
+          <div class="engine-title">
+            <div class="engine-mark">AI</div>
+            <div>
+              <h2>AI 生成引擎</h2>
+              <p>CPU ＋ GPU ＋ 記憶體 協同推論 · 本機 llama.cpp 引擎</p>
+            </div>
+          </div>
+          <div class="engine-mode${modeClass}">${esc(mode)}</div>
+        </div>
+        <div class="engine-meters">
+          <div class="engine-meter">
+            <div class="engine-meter-label"><span>GPU · VRAM</span><b>${esc(gpuStatus)}</b></div>
+            <div class="engine-meter-value">${vramTotal ? `${vramFree} <small>/ ${vramTotal} MB 可用</small>` : "<small>未偵測到 NVIDIA VRAM</small>"}</div>
+            <div class="engine-bar${vramPct >= 85 ? " hot" : ""}"><i style="width:${vramTotal ? vramPct : 0}%"></i></div>
+            <div class="engine-meter-sub" title="${esc(hw.gpu_name || "無 GPU 資訊")}">${esc(hw.gpu_name || "無 GPU 資訊")}</div>
+          </div>
+          <div class="engine-meter">
+            <div class="engine-meter-label"><span>系統記憶體 · RAM</span><b>${ramTotal ? `使用 ${ramPct}%` : "未知"}</b></div>
+            <div class="engine-meter-value">${ramTotal ? `${ramFree} <small>/ ${ramTotal} MB 可用</small>` : "<small>無法讀取記憶體資訊</small>"}</div>
+            <div class="engine-bar${ramPct >= 85 ? " hot" : ""}"><i style="width:${ramTotal ? ramPct : 0}%"></i></div>
+            <div class="engine-meter-sub">${model.size_mb ? `模型權重 ${model.size_mb} MB${est.fits_full_gpu ? " · 全數在 GPU" : " · 混合模式會佔用系統記憶體"}` : "尚未載入模型"}</div>
+          </div>
+          <div class="engine-meter">
+            <div class="engine-meter-label"><span>CPU · 執行緒</span><b>${cores ? `${cores} 核心` : "自動"}</b></div>
+            <div class="engine-meter-value">${recThreads ? `${recThreads} <small>執行緒分配 / 共 ${threads} 條</small>` : `${threads} <small>條執行緒</small>`}</div>
+            <div class="engine-bar"><i style="width:${threadPct}%"></i></div>
+            <div class="engine-meter-sub" title="${esc(hw.cpu_name || "未知處理器")}">${esc(hw.cpu_name || "未知處理器")}</div>
+          </div>
+        </div>
+        <div class="engine-fit">
+          <span class="engine-chip"><em>模型</em><b>${esc(model.name || "未選擇")}</b></span>
+          ${model.size_mb ? `<span class="engine-chip"><em>權重</em><b>${model.size_mb} MB${model.quant ? ` · ${esc(model.quant)}` : ""}</b></span>` : ""}
+          ${model.architecture ? `<span class="engine-chip"><em>結構</em><b>${esc(model.architecture)}${model.layers ? ` · ${model.layers} 層` : ""}${model.head_count && model.head_count_kv ? ` · GQA ${model.head_count_kv}/${model.head_count}` : ""}</b></span>` : ""}
+          ${model.size_mb ? `<span class="engine-chip"><em>KV cache 8K</em><b>f16 ${est.kv_f16_8k_mb || 0} MB / q8_0 ${est.kv_q8_8k_mb || 0} MB</b></span>` : ""}
+          ${est.total_at_recommended_mb ? `<span class="engine-chip"><em>建議總需求</em><b>${est.total_at_recommended_mb} MB</b></span>` : ""}
+          <span class="engine-chip"><em>llama.cpp</em><b>${esc(llama.found ? (llama.version || "已安裝") : "找不到執行檔")}</b></span>
+        </div>
+        ${showRec ? `<div class="engine-reason"><b>${esc(mode)}</b> · 建議 ctx ${rec.ctx_size}、${rec.gpu_layers >= 900 ? "全部層" : `${rec.gpu_layers} 層`} 卸載到 GPU、KV cache ${esc(rec.cache_type_k || "f16")}、${rec.threads} 執行緒、Flash Attention ${esc(rec.flash_attn || "auto")}</div>
+        <div class="engine-fit" style="margin-top:10px">
+          <span class="engine-chip"><em>-ngl</em><b>${rec.gpu_layers}</b></span>
+          <span class="engine-chip"><em>ctx</em><b>${rec.ctx_size}</b></span>
+          <span class="engine-chip"><em>-t / -tb</em><b>${rec.threads} / ${rec.threads_batch}</b></span>
+          <span class="engine-chip"><em>-b / -ub</em><b>${rec.batch_size} / ${rec.ubatch_size}</b></span>
+          <span class="engine-chip"><em>-fa</em><b>${esc(rec.flash_attn || "auto")}</b></span>
+          <span class="engine-chip"><em>-ctk / -ctv</em><b>${esc(rec.cache_type_k || "f16")}</b></span>
+        </div>` : ""}
+        <div class="engine-actions">
+          <button class="button primary small" data-action="optimize-engine" ${state.busy ? "disabled" : ""}>套用最佳化設定</button>
+          <button class="button small" data-action="benchmark-engine" ${state.busy || state.generating ? "disabled" : ""}>引擎基準測試</button>
+          <button class="button small" data-action="refresh-engine" ${state.busy ? "disabled" : ""}>重新偵測硬體</button>
+        </div>
+        ${stats ? `<div class="engine-stats">
+          <div class="engine-stat"><span>生成速度 · ${esc(stats.label || "推論")}</span><strong>${Number(stats.eval_tokens_per_sec || 0).toFixed(1)} <small>tok/s</small></strong></div>
+          <div class="engine-stat"><span>提示詞處理</span><strong>${Number(stats.prompt_tokens_per_sec || 0).toFixed(1)} <small>tok/s</small></strong><small>${Number(stats.prompt_tokens || 0) ? `${Number(stats.prompt_tokens)} tokens` : "llama.cpp 計時"}</small></div>
+          <div class="engine-stat"><span>推論模式</span><strong style="font-size:12.5px">${esc(stats.mode || "—")}</strong></div>
+          <div class="engine-stat"><span>總耗時</span><strong>${(Number(stats.duration_ms || 0) / 1000).toFixed(1)} <small>秒</small></strong>${Number(stats.eval_tokens || 0) ? `<small>${Number(stats.eval_tokens)} tokens</small>` : ""}</div>
+        </div>
+        <div class="engine-meter-sub" style="margin-top:8px">最近一次推論：${stats.at ? esc(new Date(stats.at * 1000).toLocaleString("zh-TW")) : "—"}</div>` : `<div class="engine-reason" style="color:#b9abc0">尚無推論紀錄；生成一章或執行「引擎基準測試」後，這裡會顯示實測速度。</div>`}
+        ${tips.length ? `<ul class="engine-tips">${tips.map(tip => `<li>${esc(tip)}</li>`).join("")}</ul>` : ""}
+      </section>`;
     }
 
     function integrationsPage() {
@@ -1672,92 +2767,28 @@
       const rp = state.settings.repeat_penalty ?? 1.1;
       const topP = state.settings.top_p ?? 0.92;
       const vaultLooksLikeApp = /\\Programs\\Obsidian/i.test(vault) || /\/Programs\/Obsidian/i.test(vault);
-      const aiStatus = state.aiStatus || {};
-      const activeEngine = aiStatus.engine || state.settings.ai_engine || "gemini";
-      const isGemini = activeEngine === "gemini";
-      const geminiModel = aiStatus.model || state.settings.gemini_model || "gemini-helium";
-      const geminiConfigured = Boolean(aiStatus.configured);
-      const availableModels = Array.isArray(aiStatus.available_models) && aiStatus.available_models.length
-        ? aiStatus.available_models
-        : [
-            { id: "gemini-helium", label: "Gemini Helium（均衡高速，推薦）" },
-            { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite（極速低成本）" },
-          ];
-      const routing = Array.isArray(aiStatus.routing) && aiStatus.routing.length
-        ? aiStatus.routing
-        : [
-            { role_id: "chief_editor", department: "企劃部", title: "總編", model: geminiModel, thinking_level: "medium", purpose: "卷綱／章綱規劃與 3 條劇情走向推演（JSON 結構化）" },
-            { role_id: "lead_writer", department: "創作部", title: "主筆", model: geminiModel, thinking_level: "low", purpose: "場景撰寫與局部段落重寫（低延遲、流暢節奏）" },
-            { role_id: "harsh_editor", department: "品管部", title: "毒舌責編", model: geminiModel, thinking_level: "high", purpose: "深度退修單審稿、連續性查核與複核（高推理 + JSON Schema）" },
-            { role_id: "lore_keeper", department: "資料部", title: "設定師", model: "gemini-3.5-flash-lite", thinking_level: "minimal", purpose: "快速提取新設定並附原文依據（低成本 + JSON Schema）" },
-          ];
-      const thinkLabel = level => ({
-        minimal: "極低（極速）",
-        low: "低（流暢）",
-        medium: "中（平衡）",
-        high: "高（嚴審）",
-      }[level] || level);
-      const testRes = state.aiTestResult;
+      const threads = state.settings.threads ?? "";
+      const threadsBatch = state.settings.threads_batch ?? "";
+      const batchSize = state.settings.batch_size ?? "";
+      const ubatchSize = state.settings.ubatch_size ?? "";
+      const flashAttn = state.settings.flash_attn || "auto";
+      const cacheK = state.settings.cache_type_k || "auto";
+      const cacheV = state.settings.cache_type_v || "auto";
+      const engineSelect = (id, value, options) => `<select id="${id}" class="select-input">${options.map(([val, label]) => `<option value="${val}" ${String(value) === String(val) ? "selected" : ""}>${label}</option>`).join("")}</select>`;
 
       return heading(
-        "AI Engine · 模型與硬體",
-        "雙引擎 AI 調度中心。",
-        "預設啟用伺服器端 Gemini 部門級路由，依企劃、主筆、責編、設定師配置不同思考深度與結構化輸出；亦保留本機 GGUF 模式隨時切換。"
+        "Local AI · 模型與硬體",
+        "模型留在本機，資料留在本機。",
+        "AI 生成引擎會偵測 CPU、GPU 與系統記憶體，估算模型與 KV cache 用量，統籌最佳化本機 GGUF 推論參數。"
       ) +
-      `<section class="card integration-card" style="margin-bottom:16px">
-        <div class="integration-heading" style="justify-content:space-between;flex-wrap:wrap">
-          <div style="display:flex;align-items:center;gap:11px">
-            <div class="integration-mark" style="background:var(--plum-soft);color:var(--plum)">✦</div>
-            <div>
-              <h2>AI 引擎總控台</h2>
-              <p>老闆升級方案：告別單一 4B 模型換皮，改用部門級模型路由與嚴格 JSON Schema</p>
-            </div>
-          </div>
-          <span class="badge ${aiStatus.ready ? "final" : "review"}">${isGemini ? (geminiConfigured ? "Gemini 伺服器端已就緒" : "待設定 GEMINI_API_KEY") : (model ? "本機 GGUF 已就緒" : "尚未載入 GGUF")}</span>
-        </div>
-        <div class="gen-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
-          <label class="field">目前啟用引擎
-            <select id="ai-engine" class="select-input">
-              <option value="gemini" ${isGemini ? "selected" : ""}>雲端 Gemini 雙層路由引擎（推薦）</option>
-              <option value="local" ${!isGemini ? "selected" : ""}>本機 GGUF（llama-cli）</option>
-            </select>
-          </label>
-          <label class="field">Gemini 主力模型
-            <select id="gemini-model" class="select-input">
-              ${availableModels.map(m => `<option value="${esc(m.id)}" ${geminiModel === m.id ? "selected" : ""}>${esc(m.label || m.id)}</option>`).join("")}
-            </select>
-          </label>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
-          <button class="button small" data-action="save-ai-engine">儲存引擎設定</button>
-          <button class="button secondary small" data-action="test-ai-engine">測試 AI 引擎連線</button>
-        </div>
-        ${testRes ? `<div class="integration-note ${testRes.ok ? "" : "warn"}" style="margin-top:12px">${testRes.ok ? `<strong>連線測試成功：</strong>引擎 <code>${esc(testRes.engine)}</code> · 模型 <code>${esc(testRes.model)}</code> · 延遲 <b>${esc(String(testRes.latency_ms))} ms</b> · 回覆：${esc(testRes.reply || "OK")}` : `<strong>連線測試未通過：</strong>${esc(testRes.error || "未知錯誤")}`}</div>` : ""}
-        ${state.lastAiRun ? `<div class="integration-note" style="margin-top:8px"><strong>最近一次產線執行：</strong>${esc(state.lastAiRun.label)} · <code>${esc(state.lastAiRun.model)}</code>${state.lastAiRun.thinking_level ? ` · 思考深度 <code>${esc(state.lastAiRun.thinking_level)}</code>` : ""}${Number.isFinite(state.lastAiRun.latency_ms) ? ` · 耗時 <b>${esc((state.lastAiRun.latency_ms / 1000).toFixed(1))}s</b>` : ""} · ${esc(state.lastAiRun.at)}</div>` : ""}
-        <div style="margin-top:16px">
-          <div class="tiny-label" style="margin-bottom:8px">部門級模型路由與思考深度（Gemini 模式生效）</div>
-          <div style="display:grid;gap:8px">
-            ${routing.map(r => `<div class="model-row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
-              <div class="model-row-info" style="min-width:200px">
-                <div class="model-row-name">${esc(r.department)} · ${esc(r.title)}</div>
-                <div style="color:var(--muted);font-size:11px;margin-top:2px">${esc(r.purpose)}</div>
-              </div>
-              <div class="chip-row" style="margin-left:auto">
-                <span class="badge plum">${esc(r.model)}</span>
-                <span class="badge ${r.thinking_level === "high" ? "high" : r.thinking_level === "medium" ? "medium" : "final"}">思考深度：${esc(thinkLabel(r.thinking_level))}</span>
-              </div>
-            </div>`).join("")}
-          </div>
-        </div>
-        <div class="integration-note"><b>老闆檢討與升級重點：</b>① <b>不再全廠共用單顆小模型</b>：責編改用高推理深度嚴抓邏輯矛盾，設定師改用極速輕量模型降本提速。② <b>嚴格結構化輸出</b>：劇情推演、退修單、設定提取全面啟用 JSON Schema，杜絕格式解析失敗與空回傳。③ <b>金鑰安全由伺服器端託管</b>：雲端連線透過後端 <code>GEMINI_API_KEY</code> 環境變數運作，前端無須輸入或存放金鑰。</div>
-      </section>
-      <div class="grid integration-grid">
+      enginePanel() +
+      `<div class="grid integration-grid">
         <section class="card integration-card">
-          <div class="integration-heading"><div class="integration-mark">◈</div><div><h2>GGUF 本機模型（選用）</h2><p>自動掃描 models/ 資料夾，點擊即可切換</p></div></div>
+          <div class="integration-heading"><div class="integration-mark">◈</div><div><h2>GGUF 本機模型</h2><p>自動掃描 models/ 資料夾，點擊即可切換</p></div></div>
           <div class="model-drop">
             <div>
               <strong>${model ? esc(model.split(/[\\/]/).pop()) : "尚未選擇本機模型"}</strong>
-              <span>${model ? "目前啟用中 · 推論時交由 llama-cli 載入" : "建議優先選用 4B Q4_K_M / Q6_K（小於 4.2GB）"}</span>
+              <span>${model ? "目前啟用中 · 引擎已偵測 GPU／VRAM／KV cache 需求" : "引擎會依 GPU VRAM 自動估算可完整載入的模型與 ctx"}</span>
             </div>
           </div>
           ${state.models.length ? `
@@ -1765,10 +2796,15 @@
               ${state.models.map(m => {
                 const isActive = model && (model === m.path || model.endsWith(m.name));
                 const tooBig = m.size > 4.6 * 1024 * 1024 * 1024;
+                const engineFits = isActive && state.engine?.model?.exists && state.engine?.model?.size_mb
+                  ? !!state.engine.estimate?.fits_full_gpu : null;
+                const sizeBadge = isActive && engineFits !== null
+                  ? `<span class="badge ${engineFits ? "final" : "review"}">${engineFits ? "引擎判定：可全 GPU" : "引擎判定：混合卸載"}</span>`
+                  : `<span class="badge ${tooBig ? "review" : "final"}">${tooBig ? "偏大・建議混合卸載" : "適合 8GB"}</span>`;
                 return `<div class="model-row ${isActive ? "active" : ""}">
                   <div class="model-row-info">
                     <div class="model-row-name" title="${esc(m.name)}">${esc(m.name)}</div>
-                    <div class="model-row-meta"><span>${formatSize(m.size)}</span><span class="badge ${tooBig ? "review" : "final"}">${tooBig ? "偏大・建議 ctx 4K" : "適合 8GB"}</span></div>
+                    <div class="model-row-meta"><span>${formatSize(m.size)}</span>${sizeBadge}</div>
                   </div>
                   <button class="button ${isActive ? "secondary" : ""} xs" data-select-model="${esc(m.path)}" ${isActive ? "disabled" : ""}>${isActive ? "使用中" : "選用"}</button>
                 </div>`;
@@ -1795,6 +2831,14 @@
             <label class="field">Repeat Penalty<input id="repeat-penalty" class="text-input" type="number" step="0.05" min="0.8" max="2.0" value="${esc(String(rp))}"></label>
             <label class="field">Top-p<input id="top-p" class="text-input" type="number" step="0.01" min="0.1" max="1.0" value="${esc(String(topP))}"></label>
           <label class="field">參考前文章節數（防止崩盤）<input id="context-previous-chapters" class="text-input" type="number" min="1" max="20" value="${esc(String(state.settings.context_previous_chapters ?? 3))}"></label>
+            <div class="runtime-advanced-title">AI 生成引擎進階參數（留白＝自動；可用上方「套用最佳化設定」一鍵填入）</div>
+            <label class="field">CPU 執行緒 -t（0＝自動）<input id="engine-threads" class="text-input" type="number" min="0" max="64" placeholder="自動" value="${esc(String(threads))}"></label>
+            <label class="field">Batch 執行緒 -tb（0＝自動）<input id="engine-threads-batch" class="text-input" type="number" min="0" max="64" placeholder="自動" value="${esc(String(threadsBatch))}"></label>
+            <label class="field">Batch size -b<input id="engine-batch-size" class="text-input" type="number" min="32" max="8192" placeholder="自動" value="${esc(String(batchSize))}"></label>
+            <label class="field">Ubatch size -ub<input id="engine-ubatch-size" class="text-input" type="number" min="32" max="2048" placeholder="自動" value="${esc(String(ubatchSize))}"></label>
+            <label class="field">Flash Attention -fa${engineSelect("engine-flash-attn", flashAttn, [["auto", "auto（引擎決定）"], ["on", "on（開啟）"], ["off", "off（關閉）"]])}</label>
+            <label class="field">KV cache K -ctk${engineSelect("engine-cache-type-k", cacheK, [["auto", "auto（f16）"], ["f16", "f16"], ["q8_0", "q8_0（省一半 VRAM）"], ["q4_0", "q4_0（最省）"]])}</label>
+            <label class="field">KV cache V -ctv${engineSelect("engine-cache-type-v", cacheV, [["auto", "auto（f16）"], ["f16", "f16"], ["q8_0", "q8_0（省一半 VRAM）"], ["q4_0", "q4_0（最省）"]])}</label>
           </div>
           <div style="display:flex;gap:8px;margin-top:12px"><button class="button small" data-action="save-runtime">儲存推論設定</button></div>
         </section>
@@ -1929,6 +2973,17 @@
         const check = el.dataset.ticketToggle === "all";
         document.querySelectorAll("#review-record [data-ticket-id]").forEach(box => { if (!box.disabled) box.checked = check; });
       }));
+      document.querySelectorAll("[data-panel-id]").forEach(el => el.addEventListener("change", () => {
+        if (state.busy) { el.checked = !el.checked; return; }
+        const cid = state.reviewChapterId || state.selected;
+        if (!cid) return;
+        const ids = [...document.querySelectorAll("[data-panel-id]")].filter(box => box.checked).map(box => box.dataset.panelId);
+        state.panelSelection[cid] = ids;
+        document.querySelectorAll("[data-panel-id]").forEach(box => box.closest(".juror")?.classList.toggle("selected", box.checked));
+        const countEl = document.getElementById("panel-count");
+        if (countEl) countEl.textContent = String(ids.length);
+        document.querySelectorAll('[data-action="review-panel"], [data-action="review-recheck"]').forEach(btn => { btn.disabled = ids.length < 2; });
+      }));
       document.querySelectorAll("[data-goal-preset]").forEach(el => el.addEventListener("click", () => {
         const input = document.getElementById("goal-daily");
         if (input) { input.value = el.dataset.goalPreset; input.focus(); }
@@ -1963,6 +3018,15 @@
         if (hint) hint.innerHTML = roleHintHtml(tpl.skill);
         toast(`已套用範本「${tpl.label}」。`);
       }));
+      document.querySelectorAll("[data-brief-auto]").forEach(el => el.addEventListener("click", () => {
+        if (!state.selected) return;
+        const text = outlineAutoBrief(state.selected);
+        if (!text) return toast("這章還沒有可套用的大綱；請先到「三級大綱」填寫。", true);
+        const briefEl = document.getElementById("story-brief");
+        if (briefEl) briefEl.value = text;
+        state.briefs[state.selected] = text;
+        toast("已由三級大綱帶入故事構想。");
+      }));
       document.querySelectorAll("[data-bible-tpl]").forEach(el => el.addEventListener("click", () => {
         const box = document.getElementById("bible-text");
         if (!box) return;
@@ -1975,6 +3039,16 @@
         box.value += snippets[el.dataset.bibleTpl] || "";
         box.focus();
       }));
+      const bibleBuilderEl = document.getElementById("bible-builder");
+      if (bibleBuilderEl) {
+        bibleBuilderEl.addEventListener("click", (event) => { handleBuilderClick(event).catch(error => toast(error.message || "草稿操作失敗", true)); });
+        document.getElementById("bible-hero-name")?.addEventListener("input", (event) => {
+          bibleBuilder.hero = event.target.value;
+          persistBibleBuilder();
+          const preview = document.getElementById("builder-preview");
+          if (preview) preview.value = composeBibleMarkdown();
+        });
+      }
       document.querySelectorAll("[data-select-model]").forEach(el => el.addEventListener("click", () => quickSelectModel(el.dataset.selectModel, el)));
       document.querySelectorAll("[data-preset]").forEach(el => el.addEventListener("click", () => applyPreset(el.dataset.preset)));
       document.querySelectorAll("[data-action]").forEach(el => el.addEventListener("click", () => runAction(el.dataset.action, el)));
@@ -2272,8 +3346,8 @@
         if (action === "apply-lore") return await applyLore(button, id);
         if (action === "dismiss-lore") return await dismissLore(button, id);
 
-        // 讀稿室：退修單 → 局部重寫 → 複核
-        if (action === "review-tickets") return await reviewTickets(button);
+        // 讀稿室：陪審團審稿 → 局部重寫 → 陪審團複核
+        if (action === "review-panel" || action === "review-tickets") return await reviewPanel(button);
         if (action === "review-revise") return await reviewRevise(button);
         if (action === "review-recheck") return await reviewRecheck(button);
         if (action === "review-revise-review") return await reviewReviseReview(button);
@@ -2327,9 +3401,10 @@
         if (action === "install-skills") return await installSkills(button);
 
         if (action === "load-model") return await loadModel(button);
-        if (action === "save-ai-engine") return await saveAiEngineSettings(button);
-        if (action === "test-ai-engine") return await testAiEngine(button);
         if (action === "save-runtime") return await saveRuntimeSettings(button);
+        if (action === "refresh-engine") return await refreshEngine(button);
+        if (action === "optimize-engine") return await optimizeEngine(button);
+        if (action === "benchmark-engine") return await benchmarkEngine(button);
         if (action === "connect-vault") return await connectVault(button);
         if (action === "list-notes") return await listNotes();
         if (action === "export-vault") return await exportVault();
@@ -2341,7 +3416,7 @@
 
     function beginBusy(button, label) {
       if (state.busy) {
-        toast("AI 引擎正在處理中，請稍候。", true);
+        toast("本機模型正在忙碌中，請稍候。", true);
         return false;
       }
       state.busy = true;
@@ -2456,7 +3531,7 @@
         state.outline.chapters = state.outline.chapters || {};
         state.outline.chapters[chapterId] = result.outline;
         render();
-        toast("章綱已儲存，主筆生成時會自動引用。");
+        toast("章綱已儲存；生成時會自動引用卷綱、章綱、拍板走向與場景細綱。");
       } finally {
         if (button.isConnected) button.disabled = false;
       }
@@ -2470,6 +3545,14 @@
       if (!payload.goal && !payload.turn && !payload.obstacle) return toast("請至少先填寫章節目標、阻礙或轉折，總編才有依據審核鉤子。", true);
       if (!beginBusy(button, "總編審核鉤子中")) return;
       try {
+        // 先存檔，讓後端注入的卷綱與章綱和畫面上一致。
+        const draftSaved = await api(`/api/outline/chapter/${encodeURIComponent(chapterId)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        state.outline.chapters = state.outline.chapters || {};
+        state.outline.chapters[chapterId] = draftSaved.outline;
         const beatText = payload.beats.map(beat => `${beat.done ? "（已完成）" : ""}${beat.text}`).join("；") || "（未填）";
         const result = await api("/api/generate", {
           method: "POST",
@@ -2506,19 +3589,20 @@
       const chapter = chapterById(chapterId);
       if (!chapter) return toast("請先建立章節。", true);
       const payload = outlineFormPayload(chapterId);
-      const parts = [];
-      if (payload.goal) parts.push(`章節目標：${payload.goal}`);
-      if (payload.obstacle) parts.push(`阻礙：${payload.obstacle}`);
-      if (payload.turn) parts.push(`轉折：${payload.turn}`);
-      if (payload.cost) parts.push(`代價：${payload.cost}`);
-      if (payload.hook) parts.push(`章尾鉤子：${payload.hook}`);
-      if (payload.beats.length) parts.push(`場景細綱：${payload.beats.map(beat => beat.text).join("；")}`);
       if (!beginBusy(button, "總編推演劇情中")) return;
       try {
+        // 先把畫面上的章綱（含所屬卷）存檔，讓總編用同一份最新大綱推演，避免讀到舊資料。
+        const saved = await api(`/api/outline/chapter/${encodeURIComponent(chapterId)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        state.outline.chapters = state.outline.chapters || {};
+        state.outline.chapters[chapterId] = saved.outline;
         const result = await api("/api/plot/options", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chapter_id: chapterId, brief: parts.join("\n"), context: outlineContextFor(chapterId), language: state.language }),
+          body: JSON.stringify({ chapter_id: chapterId, brief: "", context: outlineContextFor(chapterId), language: state.language }),
         });
         const options = result.options || [];
         if (!options.length) throw new Error("總編沒有回傳可用的劇情走向，請再試一次。");
@@ -2538,9 +3622,14 @@
         const result = await api("/api/plot/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chapter_id: chapterId, option_id: optionId }) });
         state.outline.chapters = state.outline.chapters || {};
         state.outline.chapters[chapterId] = result.outline;
-        state.briefs[chapterId] = outlineOptionBrief(result.chosen_option);
+        // 已拍板走向由後端注入生成；故事構想只在空的或先前也是拍板草稿時才覆寫，保留老闆手寫的指示。
+        const currentBrief = String(state.briefs[chapterId] || "").trim();
+        const keptManual = Boolean(currentBrief) && !currentBrief.startsWith("【已拍板劇情走向】");
+        if (!keptManual) state.briefs[chapterId] = outlineOptionBrief(result.chosen_option);
         render();
-        toast(`已拍板「${result.chosen_option.title}」，走向已帶入寫作台的故事構想。`);
+        toast(keptManual
+          ? `已拍板「${result.chosen_option.title}」，生成時會自動採用；你原本的故事構想已保留。`
+          : `已拍板「${result.chosen_option.title}」，走向已帶入寫作台的故事構想。`);
       } finally {
         endBusy(button);
       }
@@ -2559,7 +3648,7 @@
     }
 
     // ---------------------------------------------------------------------
-    // 讀稿室：毒舌責編退修單 → 主筆局部重寫 → 毒舌責編複核
+    // 讀稿室：4–5 組專業視角陪審團 → 主筆局部重寫 → 陪審團複核
     // ---------------------------------------------------------------------
     function reviewTarget() {
       const targetId = state.reviewChapterId || state.selected;
@@ -2567,11 +3656,36 @@
       if (!saved) return null;
       return { saved, id: saved.id, title: saved.title, body: chapterDraftBody(saved) };
     }
-    async function requestTickets(target, round) {
-      const result = await api("/api/review/tickets", {
+    function panelNames(ids) {
+      return reviewPanelMembers()
+        .filter(member => ids.includes(member.id))
+        .map(member => `${member.name}（${panelLensLabel(member)}）`)
+        .join("、");
+    }
+    function panelToast(record, prefix) {
+      const panel = Array.isArray(record.panel) ? record.panel : [];
+      const okCount = panel.filter(report => report.ok).length;
+      const high = (record.tickets || []).filter(ticket => ticket.severity === "high").length;
+      if (record.verdict === "pass") {
+        return `${prefix}通過（綜合 ${record.score} 分）${record.golden_three ? "・黃金三章過關" : ""}，可以進入定稿。`;
+      }
+      return `${prefix}完成（綜合 ${record.score} 分）：${okCount} 組完成審稿、${record.tickets.length} 個退修點${high ? `（${high} 嚴重）` : ""}。`;
+    }
+    function setReviewProgress(text) {
+      state.review = text;
+      const el = document.getElementById("review-progress");
+      if (el) {
+        el.style.display = "";
+        el.textContent = text;
+      }
+      const jury = document.querySelector(".jury-panel");
+      if (jury) jury.classList.toggle("working", Boolean(text));
+    }
+    async function requestPanel(target, round, reviewerIds) {
+      const result = await api("/api/review/panel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chapter_id: target.id, content: target.body, round, language: document.getElementById("review-language")?.value || state.language }),
+        body: JSON.stringify({ chapter_id: target.id, content: target.body, round, language: document.getElementById("review-language")?.value || state.language, reviewer_ids: reviewerIds }),
       });
       state.reviewsLatest = { ...(state.reviewsLatest || {}), [target.id]: result.record };
       if (result.review_summary) state.reviewSummary = result.review_summary;
@@ -2601,16 +3715,32 @@
       };
       if (result.record) state.reviewsLatest = { ...(state.reviewsLatest || {}), [target.id]: result.record };
     }
-    async function reviewTickets(button) {
+    function reviewPanelIdsOrToast(target) {
+      const ids = panelSelectedIds(target.id);
+      if (ids.length < 2) {
+        toast("陪審團至少需要 2 組（建議 4–5 組）；請在陪審團席勾選成員。", true);
+        return null;
+      }
+      return ids;
+    }
+    async function reviewPanel(button) {
       const target = reviewTarget();
       if (!target) return toast("請先建立並選取一個章節。", true);
       if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
-      if (!beginBusy(button, "毒舌責編審稿中")) return;
+      const ids = reviewPanelIdsOrToast(target);
+      if (!ids) return;
+      const golden = goldenChapterIds().includes(target.id);
+      if (!beginBusy(button, `陪審團 ${ids.length} 組審稿中`)) return;
+      setReviewProgress(`【陪審團 ${ids.length} 組${golden ? "・黃金三章" : ""}初審中】${panelNames(ids)}\n各組用自己的專業視角與溫度依序獨立審稿，約需 2–4 分鐘，請稍候…`);
       try {
-        const record = await requestTickets(target, 1);
+        const record = await requestPanel(target, 1, ids);
         state.review = reviewRecordText(record);
         render();
-        toast(record.verdict === "pass" ? `初審通過（${record.score} 分），可以出貨。` : `退修單已產出（${record.score} 分，${record.tickets.length} 個退修點）。`);
+        toast(panelToast(record, golden ? "黃金三章陪審" : "陪審團初審"));
+      } catch (error) {
+        state.review = `⚠ 陪審團審稿中斷：${error.message || "發生錯誤"}（原稿與先前紀錄未受影響，可稍後重試。）`;
+        render();
+        toast(error.message || "陪審團審稿中斷；原稿保持不變。", true);
       } finally {
         endBusy(button);
       }
@@ -2620,7 +3750,7 @@
       if (!target) return toast("請先建立並選取一個章節。", true);
       if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
       const record = latestReview(target.id);
-      if (!record) return toast("這章還沒有退修單，請先按「產生退修單」。", true);
+      if (!record) return toast("這章還沒有評審團紀錄，請先按「召開評審團」。", true);
       const resolved = record.resolved_ids || [];
       const ticketIds = [...document.querySelectorAll("#review-record [data-ticket-id]")]
         .filter(box => !box.disabled && box.checked)
@@ -2637,9 +3767,9 @@
         applyRevisionFromResponse(target, result);
         const changes = result.changes || [];
         const skipped = result.skipped || [];
-        const changeText = changes.map(change => `第 ${change.paragraph_index + 1} 段（退修點 ${change.ticket_ids.map(id => `#${id}`).join("、")}）：\n${change.before}\n→ ${change.after}`).join("\n\n");
+        const changeText = changes.map(change => `第 ${change.paragraph_index + 1} 段（${change.ticket_ids?.length ? `退修點 ${change.ticket_ids.map(id => `#${id}`).join("、")}` : "員工口頭禪外洩自動清除"}）：\n${change.before}\n→ ${change.after}`).join("\n\n");
         const skippedText = skipped.length ? `\n\n略過 ${skipped.length} 項：${skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；")}` : "";
-        state.review = `【局部重寫完成】修改 ${changes.length} 段（退修點 ${(result.applied_ticket_ids || []).map(id => `#${id}`).join("、")}）${skippedText}\n\n${changeText}\n\n修訂稿已放入寫作台草稿，原稿尚未覆寫；可接著按「複核修訂稿」，或到寫作台確認後按「儲存稿件」。`;
+        state.review = `【局部重寫完成】修改 ${changes.length} 段${(result.applied_ticket_ids || []).length ? `（退修點 ${(result.applied_ticket_ids || []).map(id => `#${id}`).join("、")}）` : "（含員工口頭禪外洩自動清除）"}${skippedText}\n\n${changeText}\n\n修訂稿已放入寫作台草稿，原稿尚未覆寫；可接著按「複核修訂稿」，或到寫作台確認後按「儲存稿件」。`;
         render();
         toast(`局部重寫完成（修改 ${changes.length} 段${skipped.length ? `，略過 ${skipped.length} 項` : ""}）；修訂稿已進草稿。`);
       } finally {
@@ -2650,15 +3780,22 @@
       const target = reviewTarget();
       if (!target) return toast("請先建立並選取一個章節。", true);
       if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
+      const ids = reviewPanelIdsOrToast(target);
+      if (!ids) return;
       const previous = latestReview(target.id);
       const round = Math.min(3, Math.max(2, (previous?.round || 1) + 1));
-      if (!beginBusy(button, "毒舌責編複核中")) return;
+      if (!beginBusy(button, `陪審團複核中（${ids.length} 組）`)) return;
+      setReviewProgress(`【陪審團複核・第 ${round} 輪】${panelNames(ids)}\n原班人馬只確認上一輪自己的退修點是否真的解決，已解決不再重列，約需 2–4 分鐘…`);
       try {
-        const record = await requestTickets(target, round);
+        const record = await requestPanel(target, round, ids);
         state.review = reviewRecordText(record);
         render();
         const unresolved = (record.tickets || []).filter(ticket => !(record.resolved_ids || []).includes(ticket.id));
-        toast(record.verdict === "pass" ? `複核通過（${record.score} 分），可以出貨。` : `複核完成（${record.score} 分）：還有 ${unresolved.length} 個退修點待處理。`);
+        toast(record.verdict === "pass" ? panelToast(record, "陪審團複核") : `複核完成（綜合 ${record.score} 分）：還有 ${unresolved.length} 個退修點待處理。`);
+      } catch (error) {
+        state.review = `⚠ 陪審團複核中斷：${error.message || "發生錯誤"}（原稿與先前紀錄未受影響，可稍後重試。）`;
+        render();
+        toast(error.message || "陪審團複核中斷；原稿保持不變。", true);
       } finally {
         endBusy(button);
       }
@@ -2667,26 +3804,24 @@
       const target = reviewTarget();
       if (!target) return toast("請先建立並選取一個章節。", true);
       if (!target.body.trim()) return toast("章節目前沒有內容，請先生成或寫下初稿。", true);
-      if (!beginBusy(button, "退修單流程")) return;
+      const ids = reviewPanelIdsOrToast(target);
+      if (!ids) return;
+      if (!beginBusy(button, "陪審團流程")) return toast("本機模型正在忙碌中，請稍候。", true);
       const lines = [];
-      const progress = () => {
-        state.review = lines.join("\n\n");
-        const el = document.getElementById("review-progress");
-        if (el) { el.style.display = ""; el.textContent = state.review; }
-      };
+      const progress = () => setReviewProgress(lines.join("\n\n"));
       let stage1 = null;
       try {
-        startGenTimer(button, "① 毒舌責編開退修單");
-        lines.push("① 毒舌責編審稿中…");
+        startGenTimer(button, `① 陪審團 ${ids.length} 組初審`);
+        lines.push(`① 陪審團 ${ids.length} 組獨立審稿中…\n${panelNames(ids)}\n各組用自己的專業視角依序審稿，約需 2–4 分鐘。`);
         progress();
-        stage1 = await requestTickets(target, 1);
+        stage1 = await requestPanel(target, 1, ids);
         lines[0] = reviewRecordText(stage1);
         progress();
         const unresolved1 = (stage1.tickets || []).filter(ticket => !(stage1.resolved_ids || []).includes(ticket.id));
         if (stage1.verdict === "pass" || !unresolved1.length) {
-          state.review = `${reviewRecordText(stage1)}\n\n✓ 初審通過，流程自動停下（不浪費後續算力）。`;
+          state.review = `${reviewRecordText(stage1)}\n\n✓ 初審過關，流程自動停下（不浪費後續算力）。`;
           render();
-          toast("初審通過，可出貨；未進行後續改稿。");
+          toast(stage1.golden_three ? "黃金三章陪審通過，可出貨；未進行後續改稿。" : "陪審團初審通過，可出貨；未進行後續改稿。");
           return;
         }
 
@@ -2701,26 +3836,26 @@
         applyRevisionFromResponse(target, revise);
         const changed = revise.changes || [];
         const skipped = revise.skipped || [];
-        lines.push(`✓ 局部重寫：修改 ${changed.length} 段（退修點 ${(revise.applied_ticket_ids || []).map(id => `#${id}`).join("、")}）${skipped.length ? `，略過 ${skipped.length} 項：${skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；")}` : ""}`);
+        lines.push(`✓ 局部重寫：修改 ${changed.length} 段${(revise.applied_ticket_ids || []).length ? `（退修點 ${(revise.applied_ticket_ids || []).map(id => `#${id}`).join("、")}）` : "（含員工口頭禪外洩自動清除）"}${skipped.length ? `，略過 ${skipped.length} 項：${skipped.map(item => `#${item.ticket_id ?? "?"} ${item.reason || ""}`).join("；")}` : ""}`);
         changed.forEach(change => lines.push(`・第 ${change.paragraph_index + 1} 段\n${change.before}\n→ ${change.after}`));
         progress();
 
         const round = Math.min(3, Math.max(2, (stage1.round || 1) + 1));
         const recheckTarget = { ...target, body: stripChapterHeading(revise.revision) };
-        startGenTimer(button, "③ 毒舌責編複核修訂稿");
-        lines.push(`③ 毒舌責編複核修訂稿（第 ${round} 輪）中…`);
+        startGenTimer(button, `③ 陪審團 ${ids.length} 組複核`);
+        lines.push(`③ 陪審團複核修訂稿（第 ${round} 輪）中…\n原班人馬只確認自己的退修點是否已解決，約需 2–4 分鐘。`);
         progress();
-        const finalRecord = await requestTickets(recheckTarget, round);
+        const finalRecord = await requestPanel(recheckTarget, round, ids);
         const unresolved2 = (finalRecord.tickets || []).filter(ticket => !(finalRecord.resolved_ids || []).includes(ticket.id));
         lines.push(reviewRecordText(finalRecord));
         const verdictLine = finalRecord.verdict === "pass"
-          ? `✓ 複核通過（${finalRecord.score} 分）：修訂稿已放入寫作台草稿，原稿尚未覆寫；請到寫作台確認後按「儲存稿件」，不滿意也可按「還原生成前」。`
-          : `⚠ 複核仍有 ${unresolved2.length} 個退修點待處理（${finalRecord.score} 分）：修訂稿已放入寫作台草稿，原稿尚未覆寫；可回讀稿室再勾選局部重寫，或到寫作台手動修稿後儲存。`;
+          ? `✓ 複核通過（綜合 ${finalRecord.score} 分${finalRecord.golden_three ? "・黃金三章過關" : ""}）：修訂稿已放入寫作台草稿，原稿尚未覆寫；請到寫作台確認後按「儲存稿件」，不滿意也可按「還原生成前」。`
+          : `⚠ 複核仍有 ${unresolved2.length} 個退修點待處理（綜合 ${finalRecord.score} 分）：修訂稿已放入寫作台草稿，原稿尚未覆寫；可回讀稿室再勾選局部重寫，或到寫作台手動修稿後儲存。`;
         state.review = `${lines.join("\n\n")}\n\n${verdictLine}`;
         render();
-        toast(finalRecord.verdict === "pass" ? "退修單 → 局部重寫 → 複核完成，複核通過！" : `流程完成（${finalRecord.score} 分）；複核仍有 ${unresolved2.length} 個退修點。`);
+        toast(finalRecord.verdict === "pass" ? "陪審團 → 局部重寫 → 複核完成，複核通過！" : `流程完成（綜合 ${finalRecord.score} 分）；複核仍有 ${unresolved2.length} 個退修點。`);
       } catch (error) {
-        const kept = stage1 ? "\n\n（第一輪退修單已保存，原稿未受影響。）" : "";
+        const kept = stage1 ? "\n\n（第一輪陪審團紀錄已保存，原稿未受影響。）" : "";
         state.review = `${lines.length ? `${lines.join("\n\n")}\n\n` : ""}⚠ 流程中斷：${error.message || "發生錯誤"}${kept}`;
         render();
         toast(error.message || "工作流程中斷；原稿保持不變。", true);
@@ -3006,7 +4141,7 @@
       }
     }
     async function installSkills(button) {
-      if (state.busy) return toast("AI 引擎正在處理中，請稍候。", true);
+      if (state.busy) return toast("本機模型正在忙碌中，請稍候。", true);
       button.disabled = true;
       try {
         const result = await api("/api/skills/install", { method: "POST" });
@@ -3084,14 +4219,28 @@
       }
     }
 
+    async function persistBible(bible, message = "故事聖經已儲存，後續生成會自動引用。") {
+      await api("/api/bible", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bible }) });
+      state.bible = bible;
+      render();
+      toast(message);
+    }
+
     async function saveBible(event) {
       event.preventDefault();
       const bible = document.getElementById("bible-text")?.value || "";
       try {
-        await api("/api/bible", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bible }) });
-        state.bible = bible;
-        render();
-        toast("故事聖經已儲存，後續生成會自動引用。");
+        await persistBible(bible);
+      } catch (error) {
+        toast(error.message || "儲存失敗", true);
+      }
+    }
+
+    async function saveBuilderDraft() {
+      const next = applyBuilderDraft(false);
+      if (next === null) return;
+      try {
+        await persistBible(next, "已套用快速設定並儲存故事聖經，後續生成會自動引用。");
       } catch (error) {
         toast(error.message || "儲存失敗", true);
       }
@@ -3143,19 +4292,25 @@
       captureEditor();
       const chapterId = state.selected;
       const title = document.getElementById("chapter-title")?.value.trim();
-      const brief = document.getElementById("story-brief")?.value.trim();
+      const briefEl = document.getElementById("story-brief");
+      let brief = briefEl?.value.trim() || "";
       const prevBody = document.getElementById("chapter-content")?.value || "";
       if (!chapterId || !title) return toast("請先建立章節並填入標題。", true);
-      if (!brief) return toast("請先輸入故事構想或點上方快速指令。", true);
+      // 故事構想留空時，直接沿用三級大綱（已拍板走向優先；後端也會注入同一份大綱）。
+      if (!brief) {
+        brief = outlineAutoBrief(chapterId);
+        if (brief && briefEl) briefEl.value = brief;
+      }
+      if (!brief) return toast("請先輸入故事構想、點快速指令，或先到「三級大綱」填好本章章綱。", true);
       const mode = document.getElementById("gen-mode")?.value || state.genMode;
       const context = buildGenerationContext(prevBody, true);
       const skillId = document.getElementById("skill-select").value;
       const roleMeta = roleForSkill(skillId);
       state.briefs[chapterId] = brief;
-      if (state.busy) return toast("AI 引擎正在處理中，請稍候。", true);
+      if (state.busy) return toast("本機模型正在忙碌中，請稍候。", true);
       state.busy = true;
       button.disabled = true;
-      startGenTimer(button, state.aiStatus?.engine === "local" ? "本機模型生成中" : "AI 引擎撰寫中");
+      startGenTimer(button, "本機模型生成中");
       try {
         const result = await api("/api/generate", {
           method: "POST",
@@ -3184,9 +4339,8 @@
           content: `# ${title}\n\n${nextBody}`,
           words: countWords(nextBody),
         };
-        const metaSuffix = recordAiMeta("章節生成", result.meta);
         if (state.page === "write" && state.selected === chapterId) render();
-        toast(`初稿已生成${metaSuffix}（若不滿意可點「還原生成前」）。`);
+        toast("初稿已生成（若不滿意可點「還原生成前」）。");
       } finally {
         state.busy = false;
         stopGenTimer();
@@ -3229,48 +4383,64 @@
       }
     }
 
-    async function saveAiEngineSettings(button) {
-      const aiEngineEl = document.getElementById("ai-engine");
-      const geminiModelEl = document.getElementById("gemini-model");
-      const payload = {
-        ai_engine: aiEngineEl?.value === "local" ? "local" : "gemini",
-        gemini_model: geminiModelEl?.value || "gemini-helium",
-      };
-      button.disabled = true;
+    async function refreshEngine(button) {
+      if (button) button.disabled = true;
       try {
-        const result = await api("/api/settings/runtime", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
-        });
-        state.settings = { ...state.settings, ...(result.settings || {}) };
-        state.aiStatus = result.ai_status || state.aiStatus;
-        state.aiTestResult = null;
+        state.engine = await api("/api/engine");
         render();
-        toast(payload.ai_engine === "gemini" ? `已切換至雲端 Gemini 引擎（${payload.gemini_model}）。` : "已切換至本機 GGUF 引擎模式。");
+        toast("已重新偵測 AI 生成引擎與硬體。");
       } catch (error) {
-        toast(error.message || "儲存 AI 引擎設定失敗", true);
-      } finally {
-        if (button && button.isConnected) button.disabled = false;
+        toast(error.message || "引擎偵測失敗", true);
+        if (button) button.disabled = false;
       }
     }
 
-    async function testAiEngine(button) {
-      if (!beginBusy(button, "測試中")) return;
+    async function optimizeEngine(button) {
+      if (state.busy || state.generating) return toast("本機模型忙碌中，請稍候。", true);
+      button.disabled = true;
       try {
-        const result = await api("/api/ai/test", { method: "POST" });
-        state.aiTestResult = { ok: true, ...result };
-        toast(`連線成功：${result.model}（${result.latency_ms} ms）`);
-      } catch (error) {
-        state.aiTestResult = { ok: false, error: error.message || "連線測試失敗" };
-        toast(error.message || "AI 引擎連線測試失敗", true);
-      } finally {
-        endBusy(button);
+        const engine = await api("/api/engine");
+        state.engine = engine;
+        const rec = engine.estimate?.recommended;
+        if (!rec || !rec.ctx_size) throw new Error("引擎尚未產生建議設定，請確認模型與 GPU 狀態。");
+        const result = await api("/api/settings/runtime", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec),
+        });
+        state.settings = { ...state.settings, ...(result.settings || {}) };
+        state.engine = await api("/api/engine").catch(() => state.engine);
         render();
+        toast(`已套用引擎最佳化：ctx ${rec.ctx_size}、GPU 層 ${rec.gpu_layers}、KV cache ${rec.cache_type_k}、${rec.threads} 執行緒。`);
+      } catch (error) {
+        toast(error.message || "套用最佳化失敗", true);
+        if (button) button.disabled = false;
+      }
+    }
+
+    async function benchmarkEngine(button) {
+      if (state.busy || state.generating) return toast("本機模型忙碌中，請稍候。", true);
+      button.disabled = true;
+      button.textContent = "引擎測試中…";
+      state.busy = true;
+      try {
+        const result = await api("/api/engine/benchmark", { method: "POST" });
+        state.busy = false;
+        const stats = result.stats || {};
+        state.engine = await api("/api/engine").catch(() => state.engine);
+        render();
+        toast(`引擎測試完成：生成 ${Number(stats.eval_tokens_per_sec || 0).toFixed(1)} tok/s、提示詞 ${Number(stats.prompt_tokens_per_sec || 0).toFixed(1)} tok/s。`);
+      } catch (error) {
+        state.busy = false;
+        toast(error.message || "引擎基準測試失敗", true);
+        button.disabled = false;
+        button.textContent = "引擎基準測試";
       }
     }
 
     async function saveRuntimeSettings(button) {
-      const aiEngineEl = document.getElementById("ai-engine");
-      const geminiModelEl = document.getElementById("gemini-model");
+      const numOrZero = (id) => {
+        const raw = document.getElementById(id)?.value;
+        return raw === undefined || raw === "" ? 0 : (Number(raw) || 0);
+      };
       const payload = {
         llama_cli_path: document.getElementById("llama-cli-path")?.value.trim() || "",
         gpu_layers: Number(document.getElementById("gpu-layers")?.value ?? 999),
@@ -3279,8 +4449,13 @@
         repeat_penalty: Number(document.getElementById("repeat-penalty")?.value ?? 1.1),
         top_p: Number(document.getElementById("top-p")?.value ?? 0.92),
         context_previous_chapters: Math.max(1, Number(document.getElementById("context-previous-chapters")?.value ?? 3) || 3),
-        ...(aiEngineEl ? { ai_engine: aiEngineEl.value === "local" ? "local" : "gemini" } : {}),
-        ...(geminiModelEl ? { gemini_model: geminiModelEl.value || "gemini-helium" } : {}),
+        threads: numOrZero("engine-threads"),
+        threads_batch: numOrZero("engine-threads-batch"),
+        batch_size: numOrZero("engine-batch-size"),
+        ubatch_size: numOrZero("engine-ubatch-size"),
+        flash_attn: document.getElementById("engine-flash-attn")?.value || "auto",
+        cache_type_k: document.getElementById("engine-cache-type-k")?.value || "auto",
+        cache_type_v: document.getElementById("engine-cache-type-v")?.value || "auto",
       };
       button.disabled = true;
       try {
@@ -3288,13 +4463,12 @@
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
         });
         state.settings = { ...state.settings, ...(result.settings || {}) };
-        state.aiStatus = result.ai_status || state.aiStatus;
+        state.engine = await api("/api/engine").catch(() => state.engine);
         render();
         toast("推論設定已儲存。");
       } catch (error) {
         toast(error.message || "儲存推論設定失敗", true);
-      } finally {
-        if (button && button.isConnected) button.disabled = false;
+        button.disabled = false;
       }
     }
 

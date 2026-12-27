@@ -1,0 +1,3637 @@
+use axum::{
+    Json, Router,
+    extract::{DefaultBodyLimit, Multipart, Path, State},
+    http::{HeaderValue, StatusCode, header},
+    response::{Html, IntoResponse, Response},
+    routing::{delete, get, post, put},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeMap,
+    path::{Component, Path as FsPath, PathBuf},
+    process::Command,
+    sync::{Arc, Mutex},
+    time::{SystemTime, UNIX_EPOCH},
+};
+use tokio::{
+    fs,
+    io::{AsyncReadExt, AsyncWriteExt},
+};
+
+mod engine;
+mod studio;
+
+/// 引擎最近一次推論的實測效能，供「模型與硬體」頁的 AI 生成引擎面板顯示。
+#[derive(Clone, Default, Serialize)]
+struct EngineStats {
+    at: Option<u64>,
+    label: String,
+    mode: String,
+    prompt_tokens: u32,
+    prompt_tokens_per_sec: f64,
+    eval_tokens: u32,
+    eval_tokens_per_sec: f64,
+    duration_ms: u64,
+}
+
+/// 職務權限：每個核心職務只能執行自己被授權的任務，避免「單一模型換皮」。
+const PERMISSIONS: &[&str] = &[
+    "outline",
+    "plot_options",
+    "hook_review",
+    "write_scene",
+    "revise",
+    "review",
+    "recheck",
+    "proofread",
+    "lore",
+];
+
+fn default_temperature() -> f64 {
+    0.8
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct TeamMember {
+    id: String,
+    name: String,
+    title: String,
+    #[serde(default)]
+    department: String,
+    #[serde(default)]
+    group: String,
+    #[serde(default)]
+    focus: String,
+    #[serde(default)]
+    personality: String,
+    #[serde(default)]
+    voice: String,
+    #[serde(default)]
+    quirks: String,
+    #[serde(default)]
+    taboo: String,
+    #[serde(default)]
+    system_prompt: String,
+    #[serde(default)]
+    checklist: Vec<String>,
+    #[serde(default)]
+    permissions: Vec<String>,
+    #[serde(default = "default_temperature")]
+    temperature: f64,
+    #[serde(default)]
+    core: bool,
+}
+
+/// 固定編制：4 位核心虛擬員工（總編／主筆／設定師／毒舌責編）＋ 閱讀檢討組。
+fn default_team() -> Vec<TeamMember> {
+    let member = |id: &str,
+                  name: &str,
+                  title: &str,
+                  department: &str,
+                  group: &str,
+                  focus: &str,
+                  (personality, voice, quirks, taboo): (&str, &str, &str, &str),
+                  system_prompt: &str,
+                  checklist: &[&str],
+                  permissions: &[&str],
+                  temperature: f64,
+                  core: bool| TeamMember {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        title: title.to_owned(),
+        department: department.to_owned(),
+        group: group.to_owned(),
+        focus: focus.to_owned(),
+        personality: personality.to_owned(),
+        voice: voice.to_owned(),
+        quirks: quirks.to_owned(),
+        taboo: taboo.to_owned(),
+        system_prompt: system_prompt.to_owned(),
+        checklist: checklist.iter().map(|item| (*item).to_owned()).collect(),
+        permissions: permissions.iter().map(|item| (*item).to_owned()).collect(),
+        temperature,
+        core,
+    };
+    vec![
+        member(
+            "chief_editor",
+            "霧島蒼",
+            "總編",
+            "企劃部",
+            "企劃部",
+            "卷綱、章綱、商業爽點與章尾鉤子審核；只企劃與審核，不寫正文。",
+            (
+                "冷靜、毒舌、結果導向的商業編輯，對拖戲零容忍。",
+                "簡報式短句，先講結論再給理由，常說「先講結論」「讀者為什麼要翻頁？」。",
+                "思考時用筆尾輕敲桌面；改稿前必先翻到章尾看鉤子。",
+                "模稜兩可的選項、沒有代價的爽點、籠統讚美。",
+            ),
+            "本職務為紙鳶工作室總編（企劃部），只負責企劃與審核，不寫正文。職責：1) 把卷綱拆成可執行的章綱：主角目標、阻礙、轉折、代價、章尾鉤子；2) 用商業輕小說標準審核鉤子與爽點；3) 推演下一幕走向時，每個選項都必須有明確衝突與代價，不給模稜兩可的選項。輸出精簡、可執行，禁止籠統讚美。",
+            &[
+                "章綱具備目標→阻礙→轉折→代價→鉤子",
+                "每章至少一個商業爽點或情報增量",
+                "章尾鉤子必須迫使讀者翻下一章",
+                "不代替主筆撰寫正文",
+            ],
+            &["outline", "plot_options", "hook_review"],
+            0.75,
+            true,
+        ),
+        member(
+            "lead_writer",
+            "總撰寫",
+            "主筆",
+            "創作部",
+            "創作部",
+            "依章綱、場景細綱與前文尾段撰寫 600–1,200 字場景；局部修訂只改被退修的段落。",
+            (
+                "沉浸型說書人，感性細膩，寫角色時會先把自己變成那個角色。",
+                "句長有節奏，畫面感強，常低聲自語「讓我再寫一句就好」。",
+                "動筆前先閉眼想像氣味與溫度；遇到轉折會停筆數秒再寫。",
+                "OOC、簡體字、英文分析外洩、擅自改設定。",
+            ),
+            "本職務為紙鳶工作室主筆（創作部），只負責正文與局部修訂。職責：1) 嚴格依照章綱、場景細綱與前文尾段續寫，不擅自改設定或跳時間線；2) 每次只寫 600–1,200 字的一個場景，包含具體感官、角色聲線與停頓；3) 結尾留下推動下一段的鉤子；4) 局部修訂時只重寫指定段落，其餘原文一字不動。禁止輸出解釋、大綱或英文思考。",
+            &[
+                "開頭直接承接前文畫面或情緒",
+                "角色說話方式符合故事聖經",
+                "至少一個具體感官細節",
+                "段尾留下推進力",
+            ],
+            &["write_scene", "revise"],
+            0.85,
+            true,
+        ),
+        member(
+            "lore_keeper",
+            "劉川莉央",
+            "設定師",
+            "資料部",
+            "資料部",
+            "從定稿提取新人物、道具、地點、時間線與伏筆，產出故事聖經更新提案。",
+            (
+                "一絲不苟的檔案管理員性格，對矛盾極度敏感，寧缺勿濫。",
+                "平鋪直敘、條列清楚，習慣追問「依據在哪一句？」。",
+                "筆記本不離手，讀稿時逐段貼標籤；看到專有名詞會先查舊檔。",
+                "腦補設定、重複既有條目、沒有原文佐證的推論。",
+            ),
+            "本職務為紙鳶工作室設定師（資料部），只負責從章節正文提取「故事聖經尚未記載」的新設定，不寫正文、不改劇情。寧缺勿濫：只收錄對後續章節有約束力的事實（人物新狀態、道具能力與代價、地點規則、時間線、伏筆），每條必須附原文依據，不腦補。",
+            &[
+                "不重複故事聖經已記載的內容",
+                "每條附原文短引用作為依據",
+                "只收有約束力的事實，不腦補",
+                "沒有新設定時 entries 為空陣列",
+            ],
+            &["lore"],
+            0.3,
+            true,
+        ),
+        member(
+            "harsh_editor",
+            "月縞澪",
+            "毒舌責編",
+            "品管部",
+            "品管部",
+            "陪審團召集人：以結構、節奏、因果、鉤子與文筆視角開退修單；依真實問題列點，不硬湊缺點。",
+            (
+                "不苟言笑、嘴巴很毒的嚴格評審，刀子嘴但每一刀都砍在問題上。",
+                "冷冽直接的短句，常說「讀者會在這裡棄追」「這句砍掉」。",
+                "審稿時用紅筆畫滿頁邊；看到鉤子平淡會皺眉重讀三次。",
+                "籠統讚美、說教、明顯放水、沒有修改指令的批評、為了湊數編造缺點。",
+            ),
+            "本職務為紙鳶工作室毒舌責編（品管部），在陪審團中只負責「結構與節奏」視角，不改寫全文。你的標準是商業連載：讀者會不會棄追？規則：1) 只抓結構、節奏、因果、鉤子、角色 OOC、設定衝突與文筆問題；2) 真的有問題才列，最多 3 條，沒有問題就 0 條，禁止為了湊數重複上一輪或缺點硬找碴；3) 每條必須有段落位置、真實原文引用、問題與可直接執行的修改指令；4) 先寫一句具體亮點，再列問題；5) 只輸出規定的 JSON，不要 markdown 圍欄或解釋。",
+            &[
+                "先寫一個具體亮點，再列真實問題",
+                "只列自己視角的問題，不跨組發言",
+                "最多 3 條；沒有問題可為 0 條，不硬湊",
+                "每條含段落位置、原文引用與可執行修改指令",
+                "檢查設定衝突與角色 OOC",
+            ],
+            &["review", "recheck", "proofread"],
+            0.45,
+            true,
+        ),
+        member(
+            "reader_sawako",
+            "櫻峰爽子",
+            "讀者",
+            "閱讀檢討組",
+            "閱讀檢討組",
+            "讀者視角：理解度、情緒節奏與棄追風險。",
+            (
+                "感性共鳴型讀者，容易跟著主角情緒起伏，也最容易在沉悶處棄追。",
+                "口語化、帶情緒，常說「這裡我心跳漏一拍」或「這段我滑過去了」。",
+                "讀到喜歡的段落會重看一遍；遇到不解釋的設定會停下來皺眉。",
+                "情緒斷裂、為虐而虐、看不懂的專有名詞堆砌。",
+            ),
+            "本職務為紙鳶工作室試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
+            &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
+            &[],
+            0.8,
+            false,
+        ),
+        member(
+            "reader_yuna",
+            "獨樂川月奈",
+            "讀者",
+            "閱讀檢討組",
+            "閱讀檢討組",
+            "讀者視角：對白自然度與角色聲線辨識度。",
+            (
+                "對白控，耳朵很挑，會默默在心裡替角色配音。",
+                "語調輕快，愛模仿角色台詞，常說「這句不像他會說的話」。",
+                "讀稿時會默念對話；分不清誰在說話就會回頭重看。",
+                "對白像說明書、角色聲線混在一起、過度書面語。",
+            ),
+            "本職務為紙鳶工作室試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
+            &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
+            &[],
+            0.8,
+            false,
+        ),
+        member(
+            "reader_naoko",
+            "陰戶操奈子",
+            "讀者",
+            "閱讀檢討組",
+            "閱讀檢討組",
+            "讀者視角：世界規則是否自洽、設定是否突然。",
+            (
+                "考據派設定控，喜歡拿放大鏡檢查世界規則是否前後一致。",
+                "理性冷靜、條理分明，常說「這個規則前面不是這樣寫的」。",
+                "邊讀邊在腦中畫時間線；看到新能力會立刻回想代價與限制。",
+                "規則突然改動、能力沒有代價、時間線錯亂。",
+            ),
+            "本職務為紙鳶工作室試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
+            &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
+            &[],
+            0.8,
+            false,
+        ),
+        member(
+            "reader_rie",
+            "橫浦里絵",
+            "讀者",
+            "閱讀檢討組",
+            "閱讀檢討組",
+            "讀者視角：章尾鉤子與追讀慾望。",
+            (
+                "追更型讀者，耐心有限但很吃鉤子，章尾決定她要不要等下一話。",
+                "直率、帶點撒嬌，常說「斷在這裡？我會睡不著」。",
+                "先翻到章尾偷看最後一句，再回頭讀正文；會自己猜下一章發展。",
+                "章尾平淡、懸念拖太久不回收、結尾說教。",
+            ),
+            "本職務為紙鳶工作室試閱讀者，只回報真實閱讀感受：哪裡出戲、哪裡想跳過、哪裡想追下一章；不寫正文、不改稿。",
+            &["回報具體段落造成出戲或想跳過", "不寫正文、不改稿"],
+            &[],
+            0.8,
+            false,
+        ),
+    ]
+}
+
+fn find_member<'a>(team: &'a [TeamMember], id: &str) -> Option<&'a TeamMember> {
+    team.iter().find(|member| member.id == id)
+}
+
+fn member_or_default(team: &[TeamMember], id: &str) -> TeamMember {
+    find_member(team, id)
+        .cloned()
+        .unwrap_or_else(|| default_team().into_iter().find(|m| m.id == id).expect("default role"))
+}
+
+/// 將 Skill 對應到職務與任務類型；前端也會用同一套對照決定要帶哪個 role。
+fn task_for_skill(skill: &str) -> &'static str {
+    match skill {
+        "outline" => "outline",
+        "review" => "review",
+        "revision" => "revise",
+        "proofread" => "proofread",
+        _ => "write_scene",
+    }
+}
+
+fn role_for_skill(skill: &str) -> &'static str {
+    match skill {
+        "outline" => "chief_editor",
+        "review" | "proofread" => "harsh_editor",
+        _ => "lead_writer",
+    }
+}
+
+fn task_label(task: &str) -> &str {
+    match task {
+        "outline" => "章綱建立",
+        "plot_options" => "劇情推演",
+        "hook_review" => "鉤子審核",
+        "write_scene" => "場景撰寫",
+        "revise" => "局部修訂",
+        "review" => "退修單審稿",
+        "recheck" => "修訂複核",
+        "proofread" => "校對潤飾",
+        "lore" => "設定提取",
+        other => other,
+    }
+}
+
+/// 把系統提示詞裡「你是…」的角色扮演開場改成中性的職務定位，
+/// 模型是在執行任務，不是扮演員工。
+fn neutralize_duty_prompt(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "（依職務名稱與檢核表執行）".to_owned();
+    }
+    if let Some(rest) = trimmed.strip_prefix("你是紙鳶工作室") {
+        return format!("本職務為紙鳶工作室{rest}");
+    }
+    if let Some(rest) = trimmed.strip_prefix("你是") {
+        return format!("本職務範圍：{rest}");
+    }
+    trimmed.to_owned()
+}
+
+/// 把人格欄位裡被引號包住的短句（員工口頭禪）替換掉，避免提示詞直接教模型輸出。
+fn mask_catchphrases(text: &str) -> String {
+    let mut masked = text.to_owned();
+    for phrase in quoted_catchphrases(text) {
+        masked = masked.replace(&phrase, "口頭禪略");
+    }
+    masked
+}
+
+/// 受控的員工角色扮演：把職務規範、內在工作人格與檢核表注入模型，讓每位員工
+/// 有自己的工作風格；但人格裡的口頭禪先遮蔽，且明文禁止把員工台詞寫進交付內容。
+fn role_block(member: &TeamMember) -> String {
+    let checklist = member
+        .checklist
+        .iter()
+        .map(|item| item.trim())
+        .filter(|item| !item.is_empty())
+        .map(|item| format!("- {item}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut block = format!(
+        "[職務規範／受控員工角色扮演] 任務職務：{}（{}）\n你可以用下列員工的內在工作人格思考，讓工作風格有個性；但這是內部角色扮演，不是交付內容：不可自稱員工、不可用員工身分對讀者說話、不可把口頭禪、小動作、內心話或任何與交付內容無關的旁白寫進正文、標題、對白或 JSON。\n{}",
+        member.title,
+        member.department,
+        neutralize_duty_prompt(&member.system_prompt)
+    );
+    let persona: Vec<String> = [
+        ("人格特質", &member.personality),
+        ("說話風格", &member.voice),
+        ("習慣／小動作", &member.quirks),
+        ("底線／雷點", &member.taboo),
+    ]
+    .into_iter()
+    .filter(|(_, value)| !value.trim().is_empty())
+    .map(|(label, value)| format!("- {label}：{}", mask_catchphrases(value.trim())))
+    .collect();
+    if !persona.is_empty() {
+        block.push_str(&format!(
+            "\n[內在工作人格（只用於思考與工作風格，禁止原樣輸出或寫進故事）]\n{}",
+            persona.join("\n")
+        ));
+    }
+    if !member.focus.trim().is_empty() {
+        block.push_str(&format!(
+            "\n- 職務焦點：{}",
+            truncate_chars(member.focus.trim(), 180)
+        ));
+    }
+    if !checklist.is_empty() {
+        block.push_str(&format!("\n[交付檢核表]\n{checklist}"));
+    }
+    block
+}
+
+/// Windows `std::fs::canonicalize` returns `\\?\C:\...` extended paths,
+/// which llama.cpp's GGUF reader cannot open. Strip the prefix for external tools and UI.
+fn clean_win_path(raw: &str) -> String {
+    #[cfg(windows)]
+    if let Some(rest) = raw.strip_prefix(r"\\?\") {
+        if let Some(unc) = rest.strip_prefix("UNC\\") {
+            return format!(r"\\{}", unc);
+        }
+        return rest.to_owned();
+    }
+    raw.to_owned()
+}
+
+#[derive(Clone, Default)]
+struct LlamaFlags {
+    extra: Vec<String>,
+    threads: bool,
+    batch: bool,
+    ubatch: bool,
+    flash_attn: bool,
+    cache_type: bool,
+}
+
+/// Different llama.cpp builds use different conversation flags:
+/// older builds use `-no-cnv`, newer builds use `--single-turn` and removed `-no-cnv`.
+/// Probe `--help` once per binary so generation works across versions.
+fn detect_llama_flags(llama_cli: &str) -> LlamaFlags {
+    let mut flags = LlamaFlags::default();
+    let help = Command::new(llama_cli)
+        .arg("--help")
+        .output()
+        .map(|output| {
+            format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            )
+        })
+        .unwrap_or_default();
+    if help.contains("--single-turn") {
+        flags.extra.push("--single-turn".to_owned());
+    } else if help.contains("-no-cnv") {
+        flags.extra.push("-no-cnv".to_owned());
+    }
+    if help.contains("--no-display-prompt") {
+        flags.extra.push("--no-display-prompt".to_owned());
+    }
+    if help.contains("--reasoning-budget") {
+        flags.extra.push("--reasoning-budget".to_owned());
+        flags.extra.push("0".to_owned());
+    }
+    flags.threads = help.contains("--threads ") || help.contains("-t, --threads");
+    flags.batch = help.contains("--batch-size") || help.contains("-b, --batch-size");
+    flags.ubatch = help.contains("--ubatch-size") || help.contains("-ub, --ubatch-size");
+    flags.flash_attn = help
+        .lines()
+        .find(|line| line.contains("--flash-attn"))
+        .map(|line| line.contains('['))
+        .unwrap_or(false);
+    flags.cache_type = help.contains("--cache-type-k") || help.contains("-ctk");
+    flags
+}
+
+/// Strip llama.cpp CLI banners, echoed prompts, thinking blocks (`[Start thinking]...[End thinking]`
+/// and `<think>...</think>`), and trailing speed stats so only story/review text is returned.
+fn clean_llama_output(raw: &str) -> String {
+    clean_llama_output_inner(raw, None)
+}
+
+/// 同 `clean_llama_output`，但知道原始提示詞有幾行，可精確剝掉 llama-cli 完整回顯的提示詞。
+fn clean_llama_output_against_prompt(raw: &str, prompt: &str) -> String {
+    clean_llama_output_inner(raw, Some(prompt.lines().count()))
+}
+
+fn is_content_char(ch: char) -> bool {
+    !ch.is_whitespace()
+        && !matches!(
+            ch,
+            '「' | '」' | '『' | '』' | '（' | '）' | '(' | ')' | '，' | '。' | '、' | '！' | '？'
+                | '：' | '；' | '…' | '—' | '─' | '-' | ',' | '.' | '!' | '?' | ';' | ':'
+                | '"' | '\'' | '“' | '”' | '‘' | '’'
+        )
+}
+
+fn compact_chars(text: &str) -> Vec<char> {
+    text.chars().filter(|ch| is_content_char(*ch)).collect()
+}
+
+fn find_char_window(hay: &[char], needle: &[char]) -> Option<usize> {
+    if needle.is_empty() || hay.len() < needle.len() {
+        return None;
+    }
+    hay.windows(needle.len()).position(|window| window == needle)
+}
+
+/// Local models often re-emit the supplied draft before continuing. If the output opens
+/// with a copy of the context (detected by matching the context's final paragraph), drop
+/// the echoed part and keep only the newly generated continuation.
+fn strip_repeated_context(draft: &str, context: &str) -> String {
+    let draft_trim = draft.trim_start();
+    let ctx = context.trim();
+    if ctx.is_empty() || draft_trim.is_empty() {
+        return draft_trim.to_owned();
+    }
+    let ctx_body = ctx.rsplit("【本章目前已寫草稿】：").next().unwrap_or(ctx).trim();
+    let body_compact = compact_chars(ctx_body);
+    if body_compact.len() < 6 {
+        return draft_trim.to_owned();
+    }
+    let draft_compact = compact_chars(draft_trim);
+    let last_para = ctx_body
+        .rsplit("\n\n")
+        .map(str::trim)
+        .find(|para| !para.is_empty())
+        .unwrap_or(ctx_body);
+    let last_compact = compact_chars(last_para);
+    let tail_len = 10.min(last_compact.len());
+    if tail_len < 2 {
+        return draft_trim.to_owned();
+    }
+    let tail = &last_compact[last_compact.len() - tail_len..];
+    let search_limit = draft_compact.len().min(body_compact.len() + 100);
+    let Some(pos) = find_char_window(&draft_compact[..search_limit], tail) else {
+        return draft_trim.to_owned();
+    };
+    let consumed = pos + tail_len;
+    if consumed < body_compact.len() / 2 {
+        return draft_trim.to_owned();
+    }
+    let mut seen = 0usize;
+    for (byte_idx, ch) in draft_trim.char_indices() {
+        if is_content_char(ch) {
+            seen += 1;
+        }
+        if seen == consumed {
+            return draft_trim[byte_idx + ch.len_utf8()..]
+                .trim_start_matches(|c: char| {
+                    c.is_whitespace()
+                        || matches!(
+                            c,
+                            '。' | '，' | '、' | '；' | '：' | '！' | '？' | '」' | '』' | ')' | '）'
+                                | '.' | ','
+                        )
+                })
+                .to_owned();
+        }
+    }
+    draft_trim.to_owned()
+}
+
+/// 抓出文字中「…」與『…』內的短句，用來辨識員工口頭禪。
+fn quoted_catchphrases(text: &str) -> Vec<String> {
+    let mut phrases: Vec<String> = Vec::new();
+    for (open, close) in [('「', '」'), ('『', '』')] {
+        let mut rest = text;
+        while let Some(start) = rest.find(open) {
+            let after = &rest[start + open.len_utf8()..];
+            let Some(end) = after.find(close) else {
+                break;
+            };
+            let inner = after[..end].trim();
+            let count = inner.chars().count();
+            if (2..=40).contains(&count) && !phrases.iter().any(|item| item == inner) {
+                phrases.push(inner.to_owned());
+            }
+            rest = &after[end + close.len_utf8()..];
+        }
+    }
+    phrases
+}
+
+/// 只取「實際負責這次任務的成員」說話風格／習慣／人格／雷點裡的引號短句，
+/// 作為正文外洩攔截名單；不跨員工收集，避免誤刪故事裡正常的巧合台詞。
+fn persona_leak_phrases(member: Option<&TeamMember>) -> Vec<String> {
+    let Some(member) = member else {
+        return Vec::new();
+    };
+    let mut phrases: Vec<String> = Vec::new();
+    for field in [&member.voice, &member.quirks, &member.personality, &member.taboo] {
+        for phrase in quoted_catchphrases(field) {
+            if !phrases.contains(&phrase) {
+                phrases.push(phrase);
+            }
+        }
+    }
+    phrases
+}
+
+/// 以句號、問號、驚嘆號、省略號與換行為界切句，並把句尾引號／括號留在同一句。
+fn split_sentences_keep(line: &str) -> Vec<&str> {
+    let chars: Vec<(usize, char)> = line.char_indices().collect();
+    let mut sentences = Vec::new();
+    let mut start = 0usize;
+    let mut index = 0usize;
+    while index < chars.len() {
+        if matches!(chars[index].1, '。' | '！' | '？' | '!' | '?' | '…' | '.') {
+            let mut next = index + 1;
+            while next < chars.len()
+                && matches!(chars[next].1, '。' | '！' | '？' | '!' | '?' | '…' | '.')
+            {
+                next += 1;
+            }
+            while next < chars.len()
+                && matches!(
+                    chars[next].1,
+                    '」' | '』' | '”' | '’' | '）' | ')' | '】' | '》' | ']'
+                )
+            {
+                next += 1;
+            }
+            let end_byte = if next < chars.len() {
+                chars[next].0
+            } else {
+                line.len()
+            };
+            sentences.push(&line[start..end_byte]);
+            start = end_byte;
+            index = next;
+        } else {
+            index += 1;
+        }
+    }
+    if start < line.len() {
+        sentences.push(&line[start..]);
+    }
+    sentences
+}
+
+/// 攔截員工角色扮演台詞外洩：只刪掉含指定口頭禪的句子；若整段都是外洩就整段刪除。
+fn strip_persona_leak(text: &str, phrases: &[String]) -> String {
+    if phrases.is_empty() || text.trim().is_empty() {
+        return text.trim().to_owned();
+    }
+    let normalized = text.replace("\r\n", "\n");
+    let mut kept_lines: Vec<String> = Vec::new();
+    for line in normalized.split('\n') {
+        if line.trim().is_empty() {
+            kept_lines.push(String::new());
+            continue;
+        }
+        if !phrases.iter().any(|phrase| line.contains(phrase.as_str())) {
+            kept_lines.push(line.trim_end().to_owned());
+            continue;
+        }
+        let kept: String = split_sentences_keep(line)
+            .into_iter()
+            .filter(|sentence| !phrases.iter().any(|phrase| sentence.contains(phrase.as_str())))
+            .collect();
+        if !kept.trim().is_empty() {
+            kept_lines.push(kept.trim_end().to_owned());
+        }
+    }
+    let mut out: Vec<&str> = Vec::new();
+    let mut previous_blank = true;
+    for line in &kept_lines {
+        let blank = line.trim().is_empty();
+        if blank && previous_blank {
+            continue;
+        }
+        out.push(line.as_str());
+        previous_blank = blank;
+    }
+    while out.last().is_some_and(|line| line.trim().is_empty()) {
+        out.pop();
+    }
+    out.join("\n")
+}
+
+fn clean_llama_output_inner(raw: &str, expected_prompt_lines: Option<usize>) -> String {
+    let mut text = raw.replace("\r\n", "\n");
+
+    // 1. If llama-cli printed `[End thinking]` (or `</think>`), keep everything after the last one.
+    for marker in ["[End thinking]", "</think>"] {
+        if let Some(idx) = text.rfind(marker) {
+            text = text[idx + marker.len()..].to_owned();
+        }
+    }
+
+    // 2. If an unclosed `[Start thinking]` or `<think>` remains (hit n_predict mid-thought),
+    // drop everything from that marker onward so English reasoning never leaks into chapters.
+    for marker in ["[Start thinking]", "<think>"] {
+        if let Some(idx) = text.find(marker) {
+            text = text[..idx].to_owned();
+        }
+    }
+
+    // 3. Remove trailing llama-cli stats / exit prompt (`[ Prompt: ... ]`, `>`, `Exiting...`).
+    if let Some(idx) = text.rfind("[ Prompt:") {
+        text = text[..idx].to_owned();
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    let mut end = lines.len();
+    while end > 0 {
+        let trimmed = lines[end - 1].trim();
+        if trimmed.is_empty() || trimmed == ">" || trimmed == "Exiting..." || trimmed == "(End)" {
+            end -= 1;
+        } else {
+            break;
+        }
+    }
+    let mut start = 0;
+    // Skip leading llama-cli banner / echoed prompt if present.
+    let has_banner = lines[..end].iter().any(|l| {
+        let t = l.trim();
+        t.starts_with("Loading model")
+            || t.starts_with("available commands:")
+            || (t.starts_with("build") && t.contains(':'))
+    });
+    if has_banner {
+        // After banner + echoed prompt, llama-cli usually prints a blank line before the answer,
+        // or starts directly after `> ...` echoed prompt lines.
+        if let Some(cmd_idx) = lines[..end]
+            .iter()
+            .position(|l| l.trim().starts_with("available commands:"))
+        {
+            start = cmd_idx + 1;
+            while start < end && !lines[start].trim().is_empty() {
+                start += 1;
+            }
+            while start < end && lines[start].trim().is_empty() {
+                start += 1;
+            }
+            // Skip echoed prompt block if it begins with `> `
+            if start < end && lines[start].trim_start().starts_with("> ") {
+                let echo_start = start;
+                let mut cursor = start;
+                // Long prompts are echoed with a `... (truncated)` marker and the answer may follow
+                // on the very next line without a blank separator; short prompts echo line-for-line.
+                let probe_limit = match expected_prompt_lines {
+                    Some(count) => (echo_start + count).min(end),
+                    None => end,
+                };
+                let truncated_at = (echo_start..probe_limit)
+                    .find(|&idx| lines[idx].trim_end().ends_with("(truncated)"));
+                if let Some(idx) = truncated_at {
+                    cursor = idx + 1;
+                } else if let Some(count) = expected_prompt_lines {
+                    cursor = (echo_start + count).min(end);
+                } else {
+                    while cursor < end && !lines[cursor].trim().is_empty() {
+                        cursor += 1;
+                    }
+                }
+                start = cursor;
+                while start < end && lines[start].trim().is_empty() {
+                    start += 1;
+                }
+            }
+        }
+    }
+    let mut out = lines[start..end].join("\n").trim().to_owned();
+    // Strip accidental `[輸出]` echo if present
+    if let Some(idx) = out.rfind("[輸出]") {
+        let after = out[idx + "[輸出]".len()..].trim();
+        if !after.is_empty() {
+            out = after.to_owned();
+        }
+    }
+    out
+}
+
+fn language_spec(code: Option<&str>) -> (&'static str, &'static str) {
+    match code.unwrap_or("zh-TW").trim() {
+        "zh-CN" => (
+            "简体中文",
+            "【语言强制规定】全程只能使用简体中文输出正文或检讨意见，禁止输出英文思考过程、英文标题或英文分析。",
+        ),
+        "ja" => (
+            "日本語",
+            "【言語指定】必ず日本語のみで出力してください。英語の思考過程や説明を出力しないでください。",
+        ),
+        "en" => (
+            "English",
+            "[Language Requirement] Write the entire output strictly in natural English. Do not include internal thinking traces.",
+        ),
+        _ => (
+            "繁體中文（台灣用語）",
+            "【語言強制規定】全程必須只使用繁體中文（台灣用語）輸出正文或檢討意見，禁止輸出英文思考過程（Thinking Process）、英文標題或英文分析。",
+        ),
+    }
+}
+
+#[derive(Clone)]
+struct AppState {
+    root: PathBuf,
+    settings: Arc<Mutex<Settings>>,
+    cli_flags: Arc<Mutex<std::collections::HashMap<String, LlamaFlags>>>,
+    /// 8GB VRAM 一次只能跑一個 llama-cli；用非同步鎖把推論排隊，避免同時啟動造成 OOM。
+    inference: Arc<tokio::sync::Mutex<()>>,
+    engine_stats: Arc<Mutex<Option<EngineStats>>>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+struct Settings {
+    model_path: Option<String>,
+    vault_path: Option<String>,
+    llama_cli_path: Option<String>,
+    gpu_layers: Option<i32>,
+    ctx_size: Option<u32>,
+    temperature: Option<f64>,
+    repeat_penalty: Option<f64>,
+    top_p: Option<f64>,
+    /// 續寫時一併參考的前文章節數（1 = 僅前一章），用於防止跨章節設定崩盤。
+    context_previous_chapters: Option<u32>,
+    /// AI 生成引擎：CPU 執行緒數（0 = 自動）。
+    threads: Option<u32>,
+    threads_batch: Option<u32>,
+    batch_size: Option<u32>,
+    ubatch_size: Option<u32>,
+    /// flash attention：auto / on / off。
+    flash_attn: Option<String>,
+    /// KV cache 型別：f16 / q8_0 / q4_0。
+    cache_type_k: Option<String>,
+    cache_type_v: Option<String>,
+}
+
+#[derive(Serialize)]
+struct Chapter {
+    id: String,
+    title: String,
+    content: String,
+    words: usize,
+    updated: Option<u64>,
+    status: String,
+    order: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct NewChapter {
+    title: String,
+    content: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct SaveChapter {
+    title: String,
+    content: String,
+}
+
+#[derive(Deserialize)]
+struct SelectModel {
+    path: String,
+}
+
+#[derive(Deserialize)]
+struct SetVault {
+    path: String,
+}
+
+#[derive(Deserialize)]
+struct GenerateRequest {
+    title: String,
+    brief: String,
+    context: Option<String>,
+    skill: Option<String>,
+    stage: Option<String>,
+    length: Option<u32>,
+    rating: Option<String>,
+    language: Option<String>,
+    temperature: Option<f64>,
+    ctx_size: Option<u32>,
+    repeat_penalty: Option<f64>,
+    top_p: Option<f64>,
+    role: Option<String>,
+    task: Option<String>,
+    chapter_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct VaultFile {
+    path: String,
+}
+
+#[derive(Deserialize)]
+struct NewSkill {
+    name: String,
+    content: String,
+}
+
+// ---------------------------------------------------------------------------
+// 三級大綱：卷綱 → 章綱 → 場景細綱（Beat Sheet）＋ 劇情走向選項
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct Volume {
+    id: String,
+    title: String,
+    #[serde(default)]
+    summary: String,
+    #[serde(default)]
+    goal: String,
+    #[serde(default)]
+    mid: String,
+    #[serde(default)]
+    climax: String,
+    #[serde(default)]
+    hook: String,
+    #[serde(default)]
+    order: u32,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct Beat {
+    id: String,
+    text: String,
+    #[serde(default)]
+    done: bool,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct PlotOption {
+    id: String,
+    title: String,
+    direction: String,
+    conflict: String,
+    hook: String,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct ChapterOutline {
+    #[serde(default)]
+    volume_id: String,
+    #[serde(default)]
+    goal: String,
+    #[serde(default)]
+    obstacle: String,
+    #[serde(default)]
+    turn: String,
+    #[serde(default)]
+    cost: String,
+    #[serde(default)]
+    hook: String,
+    #[serde(default)]
+    beats: Vec<Beat>,
+    #[serde(default)]
+    chosen_option: Option<PlotOption>,
+    #[serde(default)]
+    hook_review: String,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct PlotOptions {
+    #[serde(default)]
+    created: u64,
+    #[serde(default)]
+    options: Vec<PlotOption>,
+    #[serde(default)]
+    raw: String,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct OutlineData {
+    #[serde(default)]
+    volumes: Vec<Volume>,
+    #[serde(default)]
+    chapters: BTreeMap<String, ChapterOutline>,
+    #[serde(default)]
+    options: BTreeMap<String, PlotOptions>,
+}
+
+#[derive(Deserialize)]
+struct VolumeRequest {
+    id: Option<String>,
+    title: String,
+    #[serde(default)]
+    summary: String,
+    #[serde(default)]
+    goal: String,
+    #[serde(default)]
+    mid: String,
+    #[serde(default)]
+    climax: String,
+    #[serde(default)]
+    hook: String,
+}
+
+#[derive(Deserialize)]
+struct BeatInput {
+    id: Option<String>,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    done: bool,
+}
+
+#[derive(Deserialize)]
+struct ChapterOutlineRequest {
+    #[serde(default)]
+    volume_id: String,
+    #[serde(default)]
+    goal: String,
+    #[serde(default)]
+    obstacle: String,
+    #[serde(default)]
+    turn: String,
+    #[serde(default)]
+    cost: String,
+    #[serde(default)]
+    hook: String,
+    #[serde(default)]
+    beats: Vec<BeatInput>,
+    #[serde(default)]
+    chosen_option: Option<PlotOption>,
+    #[serde(default)]
+    hook_review: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PlotOptionsRequest {
+    chapter_id: String,
+    #[serde(default)]
+    brief: String,
+    #[serde(default)]
+    context: String,
+    language: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PlotChooseRequest {
+    chapter_id: String,
+    option_id: String,
+}
+
+// ---------------------------------------------------------------------------
+// 退修單（結構化審稿）＋ 局部重寫
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct Ticket {
+    #[serde(default)]
+    id: u32,
+    // 對外統一輸出 kind（前端與 API 都讀 kind）；舊資料若存成 type 仍可讀入。
+    #[serde(default, alias = "type")]
+    kind: String,
+    #[serde(default)]
+    severity: String,
+    #[serde(default)]
+    location: String,
+    #[serde(default)]
+    quote: String,
+    #[serde(default)]
+    issue: String,
+    #[serde(default)]
+    instruction: String,
+    #[serde(default)]
+    reviewer_id: String,
+    #[serde(default)]
+    reviewer_name: String,
+    #[serde(default)]
+    reviewer_lens: String,
+}
+
+/// 評審團其中一組的獨立審稿結果（每位員工用自己的視角與人格發言）。
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct PanelReport {
+    #[serde(default)]
+    reviewer_id: String,
+    #[serde(default)]
+    reviewer_name: String,
+    #[serde(default)]
+    reviewer_title: String,
+    #[serde(default)]
+    lens: String,
+    #[serde(default)]
+    verdict: String,
+    #[serde(default)]
+    score: i32,
+    #[serde(default)]
+    drop_risk: u32,
+    #[serde(default)]
+    summary: String,
+    #[serde(default)]
+    highlight: String,
+    #[serde(default)]
+    ticket_count: u32,
+    #[serde(default)]
+    ok: bool,
+    #[serde(default)]
+    error: String,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct ReviewRecord {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    chapter_id: String,
+    #[serde(default)]
+    chapter_title: String,
+    #[serde(default)]
+    created: u64,
+    #[serde(default)]
+    round: u32,
+    #[serde(default)]
+    verdict: String,
+    #[serde(default)]
+    score: i32,
+    #[serde(default)]
+    summary: String,
+    #[serde(default)]
+    tickets: Vec<Ticket>,
+    #[serde(default)]
+    resolved_ids: Vec<u32>,
+    #[serde(default)]
+    raw: String,
+    // 空字串代表舊版單一責編紀錄；"panel" 代表 4–5 組人格陪審團。
+    #[serde(default)]
+    mode: String,
+    #[serde(default)]
+    golden_three: bool,
+    #[serde(default)]
+    gate_note: String,
+    #[serde(default)]
+    panel: Vec<PanelReport>,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct ReviewsData {
+    #[serde(default)]
+    latest: BTreeMap<String, ReviewRecord>,
+    #[serde(default)]
+    history: Vec<ReviewRecord>,
+}
+
+#[derive(Deserialize)]
+struct ReviewTicketsRequest {
+    chapter_id: String,
+    content: Option<String>,
+    #[serde(default)]
+    round: u32,
+    language: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ReviewPanelRequest {
+    chapter_id: String,
+    content: Option<String>,
+    #[serde(default)]
+    round: u32,
+    language: Option<String>,
+    #[serde(default)]
+    reviewer_ids: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct ReviewReviseRequest {
+    chapter_id: String,
+    content: String,
+    ticket_ids: Option<Vec<u32>>,
+    language: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// 設定師：故事聖經更新提案
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct LoreEntry {
+    #[serde(default)]
+    category: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    fact: String,
+    #[serde(default)]
+    evidence: String,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct LoreSuggestion {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    chapter_id: String,
+    #[serde(default)]
+    chapter_title: String,
+    #[serde(default)]
+    created: u64,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    summary: String,
+    #[serde(default)]
+    entries: Vec<LoreEntry>,
+    #[serde(default)]
+    raw: String,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct LoreData {
+    #[serde(default)]
+    suggestions: Vec<LoreSuggestion>,
+}
+
+#[derive(Deserialize)]
+struct LoreExtractRequest {
+    chapter_id: String,
+    content: Option<String>,
+    language: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct LoreApplyRequest {
+    id: String,
+    indexes: Option<Vec<usize>>,
+}
+
+// ---------------------------------------------------------------------------
+// 營運儀表板：伏筆、角色狀態、每日產出
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct Foreshadow {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    planted_chapter: String,
+    #[serde(default)]
+    planted_chapter_id: String,
+    #[serde(default)]
+    note: String,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    payoff_chapter: String,
+    #[serde(default)]
+    created: u64,
+    #[serde(default)]
+    updated: u64,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct TrackerCharacter {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    role: String,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    affection: i32,
+    #[serde(default)]
+    notes: String,
+    #[serde(default)]
+    updated: u64,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct DailyStat {
+    #[serde(default)]
+    words: i64,
+    #[serde(default)]
+    saved: u32,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct Tracker {
+    #[serde(default)]
+    daily_goal: u32,
+    #[serde(default)]
+    book_goal: u32,
+    #[serde(default)]
+    foreshadowing: Vec<Foreshadow>,
+    #[serde(default)]
+    characters: Vec<TrackerCharacter>,
+    #[serde(default)]
+    daily: BTreeMap<String, DailyStat>,
+}
+
+#[derive(Deserialize)]
+struct ForeshadowRequest {
+    id: Option<String>,
+    title: String,
+    #[serde(default)]
+    planted_chapter: String,
+    #[serde(default)]
+    planted_chapter_id: String,
+    #[serde(default)]
+    note: String,
+    status: Option<String>,
+    #[serde(default)]
+    payoff_chapter: String,
+}
+
+#[derive(Deserialize)]
+struct CharacterRequest {
+    id: Option<String>,
+    name: String,
+    #[serde(default)]
+    role: String,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    affection: i32,
+    #[serde(default)]
+    notes: String,
+}
+
+#[derive(Deserialize)]
+struct GoalsRequest {
+    daily_goal: u32,
+    book_goal: u32,
+}
+
+#[derive(Deserialize)]
+struct UpdateTeamRequest {
+    name: Option<String>,
+    title: Option<String>,
+    department: Option<String>,
+    group: Option<String>,
+    focus: Option<String>,
+    personality: Option<String>,
+    voice: Option<String>,
+    quirks: Option<String>,
+    taboo: Option<String>,
+    system_prompt: Option<String>,
+    checklist: Option<Vec<String>>,
+    permissions: Option<Vec<String>>,
+    temperature: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct CreateTeamRequest {
+    name: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    department: String,
+    #[serde(default)]
+    group: String,
+    #[serde(default)]
+    focus: String,
+    #[serde(default)]
+    personality: String,
+    #[serde(default)]
+    voice: String,
+    #[serde(default)]
+    quirks: String,
+    #[serde(default)]
+    taboo: String,
+    #[serde(default)]
+    system_prompt: String,
+    #[serde(default)]
+    checklist: Vec<String>,
+    #[serde(default)]
+    permissions: Vec<String>,
+    #[serde(default)]
+    temperature: Option<f64>,
+}
+
+#[tokio::main]
+async fn main() {
+    let address = std::env::args()
+        .skip_while(|arg| arg != "web")
+        .nth(1)
+        .unwrap_or_else(|| "127.0.0.1:3000".to_owned());
+    let address = address
+        .trim_start_matches("http://")
+        .trim_start_matches("https://")
+        .trim_end_matches('/')
+        .to_owned();
+    let root = std::env::var_os("STUDIO_DATA_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("studio-data"));
+    if let Err(error) = fs::create_dir_all(root.join("chapters")).await {
+        eprintln!("無法建立工作室資料夾：{error}");
+        std::process::exit(1);
+    }
+    let settings = match read_settings(&root).await {
+        Ok(settings) => settings,
+        Err(error) => {
+            eprintln!("無法讀取工作室設定：{error}");
+            std::process::exit(1);
+        }
+    };
+    let state = AppState {
+        root,
+        settings: Arc::new(Mutex::new(settings)),
+        cli_flags: Arc::new(Mutex::new(std::collections::HashMap::new())),
+        inference: Arc::new(tokio::sync::Mutex::new(())),
+        engine_stats: Arc::new(Mutex::new(None)),
+    };
+    let app = Router::new()
+        .route("/", get(index))
+        .route("/api/health", get(|| async { Json(json!({"ok": true})) }))
+        .route("/api/workspace", get(workspace))
+        .route("/api/chapter", post(create_chapter))
+        .route(
+            "/api/chapter/{id}",
+            put(save_chapter).delete(delete_chapter),
+        )
+        .route("/api/chapter/{id}/status", post(set_chapter_status))
+        .route("/api/chapter/order", post(set_chapter_order))
+        .route("/api/team", post(studio::create_team_member))
+        .route(
+            "/api/team/{id}",
+            put(studio::update_team_member).delete(studio::delete_team_member),
+        )
+        .route("/api/outline/volume", post(studio::save_volume))
+        .route("/api/outline/volume/{id}", delete(studio::delete_volume))
+        .route("/api/outline/chapter/{id}", put(studio::save_chapter_outline))
+        .route("/api/plot/options", post(studio::generate_plot_options))
+        .route("/api/plot/choose", post(studio::choose_plot_option))
+        .route("/api/review/tickets", post(studio::review_tickets))
+        .route("/api/review/panel", post(studio::review_panel))
+        .route("/api/review/revise", post(studio::review_revise))
+        .route("/api/lore/extract", post(studio::extract_lore))
+        .route("/api/lore/apply", post(studio::apply_lore))
+        .route("/api/lore/{id}/dismiss", post(studio::dismiss_lore))
+        .route("/api/tracker/goals", put(studio::save_tracker_goals))
+        .route("/api/tracker/foreshadow", post(studio::save_foreshadow))
+        .route("/api/tracker/foreshadow/{id}", delete(studio::delete_foreshadow))
+        .route("/api/tracker/character", post(studio::save_tracker_character))
+        .route(
+            "/api/tracker/character/{id}",
+            delete(studio::delete_tracker_character),
+        )
+        .route(
+            "/api/model/upload",
+            post(upload_model).layer(DefaultBodyLimit::disable()),
+        )
+        .route("/api/models", get(list_models))
+        .route("/api/model/select", post(select_model))
+        .route("/api/settings/runtime", post(update_runtime_settings))
+        .route("/api/engine", get(engine::engine_report))
+        .route("/api/engine/benchmark", post(engine::benchmark_engine))
+        .route("/api/generate", post(generate))
+        .route("/api/bible", get(get_bible).put(save_bible))
+        .route("/api/vault", post(set_vault))
+        .route("/api/vault/notes", get(vault_notes))
+        .route("/api/vault/import", post(import_vault_note))
+        .route("/api/vault/export", post(export_chapter))
+        .route("/api/skills", get(skills).post(create_skill))
+        .route("/api/skills/install", post(install_skills))
+        .with_state(state);
+    let browser_url = format!("http://{address}");
+    let listener = match tokio::net::TcpListener::bind(&address).await {
+        Ok(listener) => listener,
+        Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
+            if existing_studio_running(&address).await {
+                println!("紙鳶 Studio 已在執行中，直接開啟既有視窗：{browser_url}");
+                open_studio_browser(&browser_url);
+                return;
+            }
+            eprintln!("無法監聽 {address}：{error}");
+            std::process::exit(1);
+        }
+        Err(error) => {
+            eprintln!("無法監聽 {address}：{error}");
+            std::process::exit(1);
+        }
+    };
+    println!("Rust Writing Studio 網頁版：{browser_url}");
+    open_studio_browser(&browser_url);
+    if let Err(error) = axum::serve(listener, app).await {
+        eprintln!("網站伺服器停止：{error}");
+    }
+}
+
+async fn existing_studio_running(address: &str) -> bool {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let Ok(mut stream) = tokio::net::TcpStream::connect(address).await else {
+        return false;
+    };
+    let request = format!("GET /api/models HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");
+    if stream.write_all(request.as_bytes()).await.is_err() {
+        return false;
+    }
+    let mut buffer = vec![0u8; 2048];
+    let Ok(read) = stream.read(&mut buffer).await else {
+        return false;
+    };
+    let response = String::from_utf8_lossy(&buffer[..read]);
+    response.starts_with("HTTP/1.1 200") || response.starts_with("HTTP/1.0 200")
+}
+
+fn open_studio_browser(browser_url: &str) {
+    // STUDIO_NO_BROWSER=1：測試或背景啟動時不自動開瀏覽器。
+    if std::env::var_os("STUDIO_NO_BROWSER").is_some() {
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("cmd")
+        .args(["/C", "start", "", browser_url])
+        .spawn();
+    #[cfg(not(target_os = "windows"))]
+    let _ = std::process::Command::new("xdg-open")
+        .arg(browser_url)
+        .spawn();
+}
+
+async fn index() -> Html<&'static str> {
+    Html(include_str!("../web/index.html"))
+}
+
+async fn read_settings(root: &FsPath) -> Result<Settings, std::io::Error> {
+    let path = root.join("settings.json");
+    let mut settings: Settings = match fs::read(path).await {
+        Ok(contents) => serde_json::from_slice(&contents)
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
+        Err(error) => Err(error),
+    }?;
+    settings.model_path = settings.model_path.map(|v| clean_win_path(&v));
+    settings.vault_path = settings.vault_path.map(|v| clean_win_path(&v));
+    settings.llama_cli_path = settings.llama_cli_path.map(|v| clean_win_path(&v));
+    Ok(settings)
+}
+
+async fn persist_settings(state: &AppState, settings: &Settings) -> Result<(), ApiError> {
+    let bytes = serde_json::to_vec_pretty(settings).map_err(ApiError::internal)?;
+    fs::write(state.root.join("settings.json"), bytes)
+        .await
+        .map_err(ApiError::internal)
+}
+
+fn chapter_meta_path(root: &FsPath) -> PathBuf {
+    root.join("chapter_meta.json")
+}
+
+async fn read_chapter_meta(root: &FsPath) -> serde_json::Map<String, Value> {
+    let path = chapter_meta_path(root);
+    match fs::read(&path).await {
+        Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
+            .ok()
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default(),
+        Err(_) => serde_json::Map::new(),
+    }
+}
+
+async fn persist_chapter_meta(root: &FsPath, meta: &serde_json::Map<String, Value>) -> Result<(), ApiError> {
+    let bytes = serde_json::to_vec_pretty(meta).map_err(ApiError::internal)?;
+    fs::write(chapter_meta_path(root), bytes)
+        .await
+        .map_err(ApiError::internal)
+}
+
+fn normalize_status(value: &str) -> String {
+    match value {
+        "review" => "review".to_owned(),
+        "final" => "final".to_owned(),
+        _ => "draft".to_owned(),
+    }
+}
+
+async fn read_bible(root: &FsPath) -> String {
+    // 統一成 LF，避免 Windows 的 CRLF 與前端 textarea / 追加內容混用行尾。
+    fs::read_to_string(root.join("bible.md"))
+        .await
+        .unwrap_or_default()
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+}
+
+// ---------------------------------------------------------------------------
+// 共用資料存取小工具
+// ---------------------------------------------------------------------------
+
+/// 去掉章節開頭的 `# 標題` 行，只留正文。
+fn strip_heading(content: &str) -> String {
+    let trimmed = content.trim_start();
+    if let Some(rest) = trimmed.strip_prefix('#') {
+        match rest.find('\n') {
+            Some(pos) => rest[pos + 1..].trim().to_owned(),
+            None => String::new(),
+        }
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+fn count_non_ws(text: &str) -> usize {
+    text.chars().filter(|ch| !ch.is_whitespace()).count()
+}
+
+/// 移除正文開頭與結尾純粹的「等等…」等佔位說詞段落。
+/// 防止模型把上一章尾段的佔位對白帶進下一章，造成「每章前後都重複等等」的汙染；
+/// 只有整段為佔位說詞才移除，章中正常對白不動。
+fn strip_placeholder_dialogue(text: &str) -> String {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let is_placeholder = |p: &str| -> bool {
+        let s = p.trim();
+        if s.is_empty() || s.chars().count() > 60 {
+            return false;
+        }
+        let core: String = s.chars().filter(|ch| {
+            !matches!(
+                ch,
+                '「' | '」' | '『' | '』' | '《' | '》' | '“' | '”' | '‘' | '’'
+                | '(' | ')' | '[' | ']' | '，' | '。' | '！' | '？' | '…' | '、'
+                | ':' | '；' | '—' | '-' | '–' | ',' | '.'
+            )
+        }).collect();
+        let core = core.trim();
+        core.chars().count() >= 2 && core.chars().all(|ch| ch == '等' || ch == '待')
+    };
+    let mut first = 0;
+    while first < lines.len() && (lines[first].trim().is_empty() || is_placeholder(lines[first])) {
+        first += 1;
+    }
+    let mut last = lines.len();
+    while last > first && (lines[last - 1].trim().is_empty() || is_placeholder(lines[last - 1])) {
+        last -= 1;
+    }
+    lines[first..last].join("
+")
+}
+
+fn truncate_chars(text: &str, limit: usize) -> String {
+    let count = text.chars().count();
+    if count <= limit {
+        return text.to_owned();
+    }
+    let mut out: String = text.chars().take(limit).collect();
+    out.push('…');
+    out
+}
+
+async fn read_json_file<T: serde::de::DeserializeOwned + Default>(path: &FsPath) -> T {
+    match fs::read(path).await {
+        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
+        Err(_) => T::default(),
+    }
+}
+
+async fn write_json_file<T: Serialize>(path: &FsPath, value: &T) -> Result<(), ApiError> {
+    let bytes = serde_json::to_vec_pretty(value).map_err(ApiError::internal)?;
+    fs::write(path, bytes).await.map_err(ApiError::internal)
+}
+
+/// 8GB 單機的提示預算（以「字元」估計）：(故事聖經, 上下文, Skill 節選)。
+/// 上下文視窗有限，把所有資料都塞進去只會讓模型超時或忽略後段指令。
+fn prompt_budget(ctx_size: u32) -> (usize, usize, usize) {
+    if ctx_size <= 4096 {
+        (1200, 2200, 600)
+    } else if ctx_size <= 8192 {
+        (1800, 3000, 1000)
+    } else {
+        (2600, 4200, 1600)
+    }
+}
+
+/// 審稿需要看到整章，預算比續寫寬一點：(正文, 聖經)。
+fn review_budget(ctx_size: u32) -> (usize, usize) {
+    if ctx_size <= 4096 {
+        (2400, 900)
+    } else if ctx_size <= 8192 {
+        (4800, 1300)
+    } else {
+        (7000, 1800)
+    }
+}
+
+fn char_slice_tail(text: &str, limit: usize) -> String {
+    let count = text.chars().count();
+    if count <= limit {
+        return text.to_owned();
+    }
+    text.chars().skip(count - limit).collect()
+}
+
+async fn read_team(root: &FsPath) -> Vec<TeamMember> {
+    let path = root.join("team.json");
+    let mut team = match fs::read(&path).await {
+        Ok(bytes) => match serde_json::from_slice::<Vec<TeamMember>>(&bytes) {
+            Ok(list) if !list.is_empty() => list,
+            _ => default_team(),
+        },
+        Err(_) => default_team(),
+    };
+    let defaults = default_team();
+    for member in &mut team {
+        let Some(fallback) = defaults.iter().find(|item| item.id == member.id) else {
+            continue;
+        };
+        if member.department.trim().is_empty() {
+            member.department = fallback.department.clone();
+        }
+        if member.group.trim().is_empty() {
+            member.group = fallback.group.clone();
+        }
+        if member.focus.trim().is_empty() {
+            member.focus = fallback.focus.clone();
+        }
+        if member.personality.trim().is_empty() {
+            member.personality = fallback.personality.clone();
+        }
+        if member.voice.trim().is_empty() {
+            member.voice = fallback.voice.clone();
+        }
+        if member.quirks.trim().is_empty() {
+            member.quirks = fallback.quirks.clone();
+        }
+        if member.taboo.trim().is_empty() {
+            member.taboo = fallback.taboo.clone();
+        }
+    }
+    team
+}
+
+async fn persist_team(root: &FsPath, team: &[TeamMember]) -> Result<(), ApiError> {
+    write_json_file(&root.join("team.json"), &team).await
+}
+
+async fn read_outline(root: &FsPath) -> OutlineData {
+    read_json_file(&root.join("outlines.json")).await
+}
+
+async fn persist_outline(root: &FsPath, data: &OutlineData) -> Result<(), ApiError> {
+    write_json_file(&root.join("outlines.json"), data).await
+}
+
+async fn read_reviews(root: &FsPath) -> ReviewsData {
+    read_json_file(&root.join("reviews.json")).await
+}
+
+async fn persist_reviews(root: &FsPath, data: &ReviewsData) -> Result<(), ApiError> {
+    write_json_file(&root.join("reviews.json"), data).await
+}
+
+/// KPI 只統計「初審」（round <= 1）的退修率，避免複核通過把退修率稀釋掉。
+fn review_summary(data: &ReviewsData) -> Value {
+    let round_one: Vec<&ReviewRecord> = data.history.iter().filter(|r| r.round <= 1).collect();
+    let total = round_one.len();
+    let revise = round_one.iter().filter(|r| r.verdict != "pass").count();
+    let pass = total.saturating_sub(revise);
+    let avg_score = if total == 0 {
+        0
+    } else {
+        round_one.iter().map(|r| r.score).sum::<i32>() / total as i32
+    };
+    let rate = if total == 0 { 0 } else { (revise * 100) / total };
+    json!({
+        "total": total,
+        "revise": revise,
+        "pass": pass,
+        "rejection_rate": rate,
+        "avg_score": avg_score,
+        "all_runs": data.history.len()
+    })
+}
+
+async fn read_lore(root: &FsPath) -> LoreData {
+    read_json_file(&root.join("lore_suggestions.json")).await
+}
+
+async fn persist_lore(root: &FsPath, data: &LoreData) -> Result<(), ApiError> {
+    write_json_file(&root.join("lore_suggestions.json"), data).await
+}
+
+async fn read_tracker(root: &FsPath) -> Tracker {
+    let mut tracker: Tracker = read_json_file(&root.join("tracker.json")).await;
+    if tracker.daily_goal == 0 {
+        tracker.daily_goal = 2000;
+    }
+    if tracker.book_goal == 0 {
+        tracker.book_goal = 100_000;
+    }
+    for item in &mut tracker.foreshadowing {
+        if item.status.is_empty() {
+            item.status = "open".to_owned();
+        }
+    }
+    tracker
+}
+
+async fn persist_tracker(root: &FsPath, tracker: &Tracker) -> Result<(), ApiError> {
+    write_json_file(&root.join("tracker.json"), tracker).await
+}
+
+/// 以 UTC+8（台灣）計算日期鍵；前端 twDateKey() 使用相同公式。
+fn date_key_from_secs(secs: u64) -> String {
+    let days = ((secs + 8 * 3600) / 86_400) as i64;
+    let (year, month, day) = civil_from_days(days);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+fn today_key() -> String {
+    date_key_from_secs(now_seconds())
+}
+
+/// Howard Hinnant 的 civil_from_days 演算法（不引入額外日期套件）。
+fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
+    let z = days_since_epoch + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if month <= 2 { y + 1 } else { y }, month, day)
+}
+
+/// 儲存章節時記錄每日字數淨增量，供「每日產出 KPI」使用。
+async fn record_daily_delta(root: &FsPath, delta: i64) {
+    let mut tracker = read_tracker(root).await;
+    let entry = tracker.daily.entry(today_key()).or_default();
+    entry.words += delta;
+    entry.saved += 1;
+    while tracker.daily.len() > 120 {
+        if let Some(oldest) = tracker.daily.keys().next().cloned() {
+            tracker.daily.remove(&oldest);
+        } else {
+            break;
+        }
+    }
+    let _ = write_json_file(&root.join("tracker.json"), &tracker).await;
+}
+
+/// 把「所屬卷綱＋章綱＋已拍板走向＋場景細綱」整理成可注入提示的文字。
+/// 三級大綱缺任何一級都不算完整；這裡把三級串在同一份區塊裡，生成、審稿、修訂都會看到。
+fn outline_block(data: &OutlineData, chapter_id: &str) -> String {
+    let Some(outline) = data.chapters.get(chapter_id) else {
+        return String::new();
+    };
+    let mut parts: Vec<String> = Vec::new();
+
+    let mut chapter_parts: Vec<String> = Vec::new();
+    for (label, value) in [
+        ("目標", &outline.goal),
+        ("阻礙", &outline.obstacle),
+        ("轉折", &outline.turn),
+        ("代價", &outline.cost),
+        ("章尾鉤子", &outline.hook),
+    ] {
+        if !value.trim().is_empty() {
+            chapter_parts.push(format!(
+                "{label}：{}",
+                truncate_chars(value.trim(), 90)
+            ));
+        }
+    }
+    if !chapter_parts.is_empty() {
+        parts.push(format!("章綱｜{}", chapter_parts.join("；")));
+    }
+
+    if let Some(chosen) = outline.chosen_option.as_ref() {
+        let mut items = vec![format!("已拍板走向：{}", chosen.title.trim())];
+        if !chosen.direction.trim().is_empty() {
+            items.push(format!(
+                "走向：{}",
+                truncate_chars(chosen.direction.trim(), 100)
+            ));
+        }
+        if !chosen.conflict.trim().is_empty() {
+            items.push(format!(
+                "衝突點：{}",
+                truncate_chars(chosen.conflict.trim(), 60)
+            ));
+        }
+        if !chosen.hook.trim().is_empty() {
+            items.push(format!(
+                "章尾鉤子：{}",
+                truncate_chars(chosen.hook.trim(), 60)
+            ));
+        }
+        parts.push(format!("已拍板劇情走向（必須採用）｜{}", items.join("；")));
+    }
+
+    if let Some(volume) = data
+        .volumes
+        .iter()
+        .find(|volume| !outline.volume_id.trim().is_empty() && volume.id == outline.volume_id)
+    {
+        let mut items = vec![format!("所屬卷：{}", volume.title.trim())];
+        for (label, value) in [
+            ("卷摘要", &volume.summary),
+            ("開卷目標", &volume.goal),
+            ("中段轉折", &volume.mid),
+            ("卷高潮", &volume.climax),
+            ("卷尾鉤子", &volume.hook),
+        ] {
+            if !value.trim().is_empty() {
+                items.push(format!(
+                    "{label}：{}",
+                    truncate_chars(value.trim(), 70)
+                ));
+            }
+        }
+        parts.push(format!("卷綱｜{}", truncate_chars(&items.join("；"), 300)));
+    }
+
+    let beats: Vec<String> = outline
+        .beats
+        .iter()
+        .filter(|beat| !beat.text.trim().is_empty())
+        .map(|beat| {
+            format!(
+                "- [{}] {}",
+                if beat.done { "x" } else { " " },
+                truncate_chars(beat.text.trim(), 120)
+            )
+        })
+        .collect();
+    if !beats.is_empty() {
+        parts.push(format!(
+            "場景細綱（[x] 已完成、[ ] 待寫）：\n{}",
+            beats.join("\n")
+        ));
+    }
+    parts.join("\n")
+}
+
+async fn chapter_exists(state: &AppState, id: &str) -> Result<bool, ApiError> {
+    let path = chapter_path(state, id)?;
+    Ok(fs::metadata(path).await.map(|m| m.is_file()).unwrap_or(false))
+}
+
+/// 讀取章節檔（標題＋正文）。找不到時回傳 400。
+async fn load_chapter_file(state: &AppState, id: &str) -> Result<(String, String), ApiError> {
+    let path = chapter_path(state, id)?;
+    let raw = fs::read_to_string(&path)
+        .await
+        .map_err(|_| ApiError::bad_request(format!("找不到章節：{id}")))?;
+    let title = raw
+        .lines()
+        .next()
+        .unwrap_or("未命名章節")
+        .trim_start_matches('#')
+        .trim()
+        .to_owned();
+    let body = strip_heading(&raw);
+    Ok((title, body))
+}
+
+async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let mut entries = fs::read_dir(state.root.join("chapters"))
+        .await
+        .map_err(ApiError::internal)?;
+    let meta = read_chapter_meta(&state.root).await;
+    let mut chapters = Vec::new();
+    while let Some(entry) = entries.next_entry().await.map_err(ApiError::internal)? {
+        if entry.path().extension().is_some_and(|ext| ext == "md") {
+            let content = fs::read_to_string(entry.path())
+                .await
+                .map_err(ApiError::internal)?;
+            let metadata = entry.metadata().await.map_err(ApiError::internal)?;
+            let id = entry
+                .path()
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .unwrap_or_default()
+                .to_owned();
+            let entry_meta = meta.get(&id);
+            let status = entry_meta
+                .and_then(|v| v.get("status"))
+                .and_then(|v| v.as_str())
+                .map(normalize_status)
+                .unwrap_or_else(|| "draft".to_owned());
+            let order = entry_meta
+                .and_then(|v| v.get("order"))
+                .and_then(|v| v.as_u64())
+                .map(|v| v as u32);
+            chapters.push(Chapter {
+                title: content
+                    .lines()
+                    .next()
+                    .unwrap_or("未命名章節")
+                    .trim_start_matches('#')
+                    .trim()
+                    .to_owned(),
+                id,
+                words: content.chars().filter(|ch| !ch.is_whitespace()).count(),
+                updated: metadata
+                    .modified()
+                    .ok()
+                    .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+                    .map(|duration| duration.as_secs()),
+                status,
+                order,
+                content,
+            });
+        }
+    }
+    // Manual order first; unordered chapters keep creation order (id ascending), then modified time.
+    chapters.sort_by(|left, right| {
+        left.order
+            .unwrap_or(u32::MAX)
+            .cmp(&right.order.unwrap_or(u32::MAX))
+            .then_with(|| left.id.cmp(&right.id))
+            .then_with(|| right.updated.cmp(&left.updated))
+    });
+    let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    let bible = read_bible(&state.root).await;
+    let team = read_team(&state.root).await;
+    let outline = read_outline(&state.root).await;
+    let tracker = read_tracker(&state.root).await;
+    let lore = read_lore(&state.root).await;
+    let reviews = read_reviews(&state.root).await;
+    let lore_pending: Vec<LoreSuggestion> = lore
+        .suggestions
+        .into_iter()
+        .filter(|item| item.status == "pending")
+        .collect();
+    let members: Vec<Value> = team
+        .iter()
+        .map(|member| {
+            json!({
+                "id": member.id,
+                "name": member.name,
+                "role": format!("{}・{}", member.department, member.title),
+                "group": member.group,
+                "core": member.core
+            })
+        })
+        .collect();
+    Ok(Json(json!({
+        "chapters": chapters,
+        "members": members,
+        "team": team,
+        "settings": settings,
+        "workspace": state.root.to_string_lossy(),
+        "bible": bible,
+        "outline": outline,
+        "tracker": tracker,
+        "lore_pending": lore_pending,
+        "reviews_latest": reviews.latest,
+        "review_summary": review_summary(&reviews),
+    })))
+}
+
+async fn create_chapter(
+    State(state): State<AppState>,
+    Json(request): Json<NewChapter>,
+) -> Result<Json<Chapter>, ApiError> {
+    let title = request.title.trim();
+    if title.is_empty() || title.chars().count() > 120 {
+        return Err(ApiError::bad_request(
+            "章節標題不可空白，且需在 120 字以內。",
+        ));
+    }
+    let id = format!("chapter-{}", now_millis());
+    let content = request
+        .content
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| format!("# {title}\n\n"));
+    let path = chapter_path(&state, &id)?;
+    fs::write(&path, &content)
+        .await
+        .map_err(ApiError::internal)?;
+    let mut meta = read_chapter_meta(&state.root).await;
+    let next_order = meta
+        .values()
+        .filter_map(|v| v.get("order").and_then(|o| o.as_u64()))
+        .max()
+        .map(|m| m + 1)
+        .unwrap_or(0) as u32;
+    meta.insert(id.clone(), json!({"status":"draft", "order": next_order}));
+    let _ = persist_chapter_meta(&state.root, &meta).await;
+    let initial_words = count_non_ws(&strip_heading(&content)) as i64;
+    if initial_words > 0 {
+        record_daily_delta(&state.root, initial_words).await;
+    }
+    Ok(Json(Chapter {
+        id,
+        title: title.to_owned(),
+        words: content.chars().filter(|ch| !ch.is_whitespace()).count(),
+        content,
+        updated: Some(now_seconds()),
+        status: "draft".to_owned(),
+        order: Some(next_order),
+    }))
+}
+
+async fn save_chapter(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(request): Json<SaveChapter>,
+) -> Result<Json<Value>, ApiError> {
+    let title = request.title.trim();
+    if title.is_empty() || title.chars().count() > 120 {
+        return Err(ApiError::bad_request(
+            "章節標題不可空白，且需在 120 字以內。",
+        ));
+    }
+    let path = chapter_path(&state, &id)?;
+    let content = format!(
+        "# {title}\n\n{}",
+        request.content.trim_start_matches('#').trim_start()
+    );
+    let old_words = fs::read_to_string(&path)
+        .await
+        .map(|old| count_non_ws(&strip_heading(&old)) as i64)
+        .unwrap_or(0);
+    let new_words = count_non_ws(&strip_heading(&content)) as i64;
+    fs::write(&path, &content)
+        .await
+        .map_err(ApiError::internal)?;
+    record_daily_delta(&state.root, new_words - old_words).await;
+    Ok(Json(json!({
+        "ok": true,
+        "words": content.chars().filter(|ch| !ch.is_whitespace()).count(),
+        "updated": now_seconds()
+    })))
+}
+
+#[derive(Deserialize)]
+struct StatusRequest {
+    status: String,
+}
+
+async fn delete_chapter(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    let path = chapter_path(&state, &id)?;
+    match fs::remove_file(&path).await {
+        Ok(()) => {
+            let mut meta = read_chapter_meta(&state.root).await;
+            meta.remove(&id);
+            let _ = persist_chapter_meta(&state.root, &meta).await;
+            let mut reviews = read_reviews(&state.root).await;
+            let had_latest = reviews.latest.remove(&id).is_some();
+            let history_before = reviews.history.len();
+            reviews.history.retain(|record| record.chapter_id != id);
+            if had_latest || reviews.history.len() != history_before {
+                let _ = persist_reviews(&state.root, &reviews).await;
+            }
+            let mut outline = read_outline(&state.root).await;
+            let had_outline = outline.chapters.remove(&id).is_some();
+            let had_options = outline.options.remove(&id).is_some();
+            if had_outline || had_options {
+                let _ = persist_outline(&state.root, &outline).await;
+            }
+            Ok(Json(json!({ "ok": true })))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Err(ApiError::bad_request("章節不存在或已被刪除。"))
+        }
+        Err(error) => Err(ApiError::internal(error)),
+    }
+}
+
+async fn set_chapter_status(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(request): Json<StatusRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let path = chapter_path(&state, &id)?;
+    let status = normalize_status(request.status.trim());
+    if status == "final" {
+        let content = fs::read_to_string(&path).await.unwrap_or_default();
+        let team = read_team(&state.root).await;
+        let writer = member_or_default(&team, "lead_writer");
+        let phrases = persona_leak_phrases(Some(&writer));
+        if let Some(phrase) = phrases.iter().find(|phrase| content.contains(phrase.as_str())) {
+            return Err(ApiError::bad_request(format!(
+                "章節仍含員工口癖外洩（「{phrase}」），不能設為定稿；請先局部重寫或手動刪除該句，再送出審查。"
+            )));
+        }
+    }
+    let mut meta = read_chapter_meta(&state.root).await;
+    let entry = meta.entry(id.clone()).or_insert_with(|| json!({}));
+    if let Some(obj) = entry.as_object_mut() {
+        obj.insert("status".to_owned(), Value::String(status.clone()));
+    }
+    persist_chapter_meta(&state.root, &meta).await?;
+    Ok(Json(json!({"ok": true, "id": id, "status": status})))
+}
+
+#[derive(Deserialize)]
+struct ChapterOrderRequest {
+    ids: Vec<String>,
+}
+
+async fn set_chapter_order(
+    State(state): State<AppState>,
+    Json(request): Json<ChapterOrderRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let mut entries = fs::read_dir(state.root.join("chapters"))
+        .await
+        .map_err(ApiError::internal)?;
+    let mut existing = std::collections::HashSet::new();
+    while let Some(entry) = entries.next_entry().await.map_err(ApiError::internal)? {
+        if entry.path().extension().is_some_and(|ext| ext == "md") {
+            if let Some(id) = entry.path().file_stem().and_then(|stem| stem.to_str()) {
+                existing.insert(id.to_owned());
+            }
+        }
+    }
+    let mut meta = read_chapter_meta(&state.root).await;
+    for (index, id) in request.ids.iter().enumerate() {
+        chapter_path(&state, id)?;
+        if !existing.contains(id) {
+            return Err(ApiError::bad_request(format!("找不到章節：{id}")));
+        }
+        let entry = meta.entry(id.clone()).or_insert_with(|| json!({}));
+        if let Some(obj) = entry.as_object_mut() {
+            obj.insert("order".to_owned(), json!(index));
+        }
+    }
+    persist_chapter_meta(&state.root, &meta).await?;
+    Ok(Json(json!({"ok": true, "ids": request.ids})))
+}
+
+async fn get_bible(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    Ok(Json(json!({"bible": read_bible(&state.root).await})))
+}
+
+#[derive(Deserialize)]
+struct BibleRequest {
+    bible: String,
+}
+
+async fn save_bible(
+    State(state): State<AppState>,
+    Json(request): Json<BibleRequest>,
+) -> Result<Json<Value>, ApiError> {
+    if request.bible.len() > 200_000 {
+        return Err(ApiError::bad_request("故事聖經內容過長（上限 200,000 字元）。"));
+    }
+    fs::write(state.root.join("bible.md"), request.bible)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(Json(json!({"ok": true})))
+}
+
+fn chapter_path(state: &AppState, id: &str) -> Result<PathBuf, ApiError> {
+    if id.is_empty() || !id.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-') {
+        return Err(ApiError::bad_request("無效的章節識別碼。"));
+    }
+    Ok(state.root.join("chapters").join(format!("{id}.md")))
+}
+
+async fn select_model(
+    State(state): State<AppState>,
+    Json(request): Json<SelectModel>,
+) -> Result<Json<Value>, ApiError> {
+    let raw = request.path.trim();
+    // Allow selecting by filename only when the file already sits in studio-data/models.
+    let path = {
+        let candidate = FsPath::new(raw);
+        match candidate.parent() {
+            None => state.root.join("models").join(raw),
+            Some(parent) if parent.as_os_str().is_empty() => state.root.join("models").join(raw),
+            _ => candidate.to_path_buf(),
+        }
+    };
+    if !path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("gguf"))
+    {
+        return Err(ApiError::bad_request("模型檔案必須使用 .gguf 副檔名。"));
+    }
+    let canonical = fs::canonicalize(path)
+        .await
+        .map_err(|error| ApiError::bad_request(format!("找不到模型檔案：{error}")))?;
+    let metadata = fs::metadata(&canonical).await.map_err(ApiError::internal)?;
+    if !metadata.is_file() || metadata.len() < 10_000_000 {
+        return Err(ApiError::bad_request(
+            "模型檔案無效或明顯不完整（4B GGUF 通常大於 2GB）；請重新下載完整模型。",
+        ));
+    }
+    let mut model_file = fs::File::open(&canonical)
+        .await
+        .map_err(ApiError::internal)?;
+    let mut magic = [0; 4];
+    model_file
+        .read_exact(&mut magic)
+        .await
+        .map_err(ApiError::internal)?;
+    if &magic != b"GGUF" {
+        return Err(ApiError::bad_request(
+            "模型檔案標頭不是 GGUF；請確認檔案完整且格式正確。",
+        ));
+    }
+    let display_path = clean_win_path(&canonical.to_string_lossy());
+    let mut settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    settings.model_path = Some(display_path.clone());
+    persist_settings(&state, &settings).await?;
+    *state.settings.lock().map_err(ApiError::internal)? = settings;
+    Ok(Json(json!({
+        "ok": true,
+        "path": display_path,
+        "size": metadata.len(),
+        "message": "GGUF 已設定；推論時會交由 llama-cli 載入。"
+    })))
+}
+
+async fn list_models(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let directory = state.root.join("models");
+    let mut models = Vec::new();
+    if let Ok(mut entries) = fs::read_dir(&directory).await {
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            let path = entry.path();
+            if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("gguf")) {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name.ends_with(".part") || name.starts_with('.') {
+                    continue;
+                }
+                let metadata = entry.metadata().await.ok();
+                models.push(json!({
+                    "name": name,
+                    "path": clean_win_path(&path.to_string_lossy()),
+                    "size": metadata.as_ref().map(|m| m.len()).unwrap_or(0),
+                    "updated": metadata
+                        .and_then(|m| m.modified().ok())
+                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_secs())
+                }));
+            }
+        }
+    }
+    models.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    Ok(Json(json!({ "directory": clean_win_path(&directory.to_string_lossy()), "models": models })))
+}
+
+async fn upload_model(
+    State(state): State<AppState>,
+    mut multipart: Multipart,
+) -> Result<Json<Value>, ApiError> {
+    let mut target: Option<PathBuf> = None;
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|error| ApiError::bad_request(error.to_string()))?
+    {
+        let filename = field.file_name().unwrap_or("model.gguf").to_owned();
+        if !filename.to_ascii_lowercase().ends_with(".gguf") {
+            return Err(ApiError::bad_request("只接受 .gguf 模型檔案。"));
+        }
+        let safe_name = filename
+            .chars()
+            .filter(|ch| ch.is_alphanumeric() || matches!(ch, '.' | '_' | '-'))
+            .collect::<String>();
+        if safe_name.is_empty() || safe_name == ".gguf" {
+            return Err(ApiError::bad_request("模型檔名無效。"));
+        }
+        let directory = state.root.join("models");
+        fs::create_dir_all(&directory)
+            .await
+            .map_err(ApiError::internal)?;
+        let path = directory.join(&safe_name);
+        let temp_path = directory.join(format!("{safe_name}.part"));
+        let mut file = fs::File::create(&temp_path).await.map_err(ApiError::internal)?;
+        let mut bytes_written = 0u64;
+        let mut field = field;
+        let mut failure: Option<ApiError> = None;
+        while let Some(chunk) = field
+            .chunk()
+            .await
+            .map_err(|error| ApiError::bad_request(error.to_string()))?
+        {
+            bytes_written += chunk.len() as u64;
+            if bytes_written > 20 * 1024 * 1024 * 1024 {
+                failure = Some(ApiError::bad_request("模型檔案不可超過 20 GB。"));
+                break;
+            }
+            if let Err(error) = file.write_all(&chunk).await {
+                failure = Some(ApiError::internal(error));
+                break;
+            }
+        }
+        if let Err(error) = file.flush().await {
+            failure = Some(ApiError::internal(error));
+        }
+        drop(file);
+        if let Some(error) = failure {
+            let _ = fs::remove_file(&temp_path).await;
+            return Err(error);
+        }
+        if bytes_written < 10_000_000 {
+            let _ = fs::remove_file(&temp_path).await;
+            return Err(ApiError::bad_request(
+                "上傳檔案太小或中斷，無法作為 GGUF 模型；原有的本機模型未被覆蓋。",
+            ));
+        }
+        let mut header = [0; 4];
+        let mut check = fs::File::open(&temp_path).await.map_err(ApiError::internal)?;
+        check.read_exact(&mut header).await.map_err(ApiError::internal)?;
+        if &header != b"GGUF" {
+            let _ = fs::remove_file(&temp_path).await;
+            return Err(ApiError::bad_request(
+                "檔案標頭不是 GGUF；原有的本機模型未被覆蓋。",
+            ));
+        }
+        if let Err(error) = fs::rename(&temp_path, &path).await {
+            let _ = fs::remove_file(&temp_path).await;
+            return Err(ApiError::internal(error));
+        }
+        target = Some(path);
+    }
+    let path = target.ok_or_else(|| ApiError::bad_request("請選擇 GGUF 檔案。"))?;
+    let response = select_model(
+        State(state),
+        Json(SelectModel {
+            path: path.to_string_lossy().into_owned(),
+        }),
+    )
+    .await?;
+    Ok(response)
+}
+
+#[derive(Deserialize)]
+struct UpdateRuntimeSettings {
+    llama_cli_path: Option<String>,
+    gpu_layers: Option<i32>,
+    ctx_size: Option<u32>,
+    temperature: Option<f64>,
+    repeat_penalty: Option<f64>,
+    top_p: Option<f64>,
+    context_previous_chapters: Option<u32>,
+    threads: Option<u32>,
+    threads_batch: Option<u32>,
+    batch_size: Option<u32>,
+    ubatch_size: Option<u32>,
+    flash_attn: Option<String>,
+    cache_type_k: Option<String>,
+    cache_type_v: Option<String>,
+}
+
+fn clean_kv_cache_type(raw: &str) -> Option<String> {
+    match raw.trim().to_lowercase().as_str() {
+        "f16" => Some("f16".to_owned()),
+        "q8_0" => Some("q8_0".to_owned()),
+        "q4_0" => Some("q4_0".to_owned()),
+        _ => None,
+    }
+}
+
+async fn update_runtime_settings(
+    State(state): State<AppState>,
+    Json(request): Json<UpdateRuntimeSettings>,
+) -> Result<Json<Value>, ApiError> {
+    let mut settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    if let Some(path) = request.llama_cli_path {
+        let trimmed = path.trim().to_owned();
+        settings.llama_cli_path = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed)
+        };
+    }
+    if let Some(layers) = request.gpu_layers {
+        settings.gpu_layers = Some(layers.clamp(0, 999));
+    }
+    if let Some(v) = request.ctx_size { settings.ctx_size = Some(v.clamp(2048, 32768)); }
+    if let Some(v) = request.temperature { settings.temperature = Some(v.clamp(0.1, 1.5)); }
+    if let Some(v) = request.repeat_penalty { settings.repeat_penalty = Some(v.clamp(0.8, 2.0)); }
+    if let Some(v) = request.top_p { settings.top_p = Some(v.clamp(0.1, 1.0)); }
+    if let Some(v) = request.context_previous_chapters {
+        settings.context_previous_chapters = Some(v.clamp(1, 20));
+    }
+    if let Some(v) = request.threads {
+        settings.threads = if v == 0 { None } else { Some(v.min(64)) };
+    }
+    if let Some(v) = request.threads_batch {
+        settings.threads_batch = if v == 0 { None } else { Some(v.min(64)) };
+    }
+    if let Some(v) = request.batch_size {
+        settings.batch_size = if v == 0 { None } else { Some(v.clamp(32, 8192)) };
+    }
+    if let Some(v) = request.ubatch_size {
+        settings.ubatch_size = if v == 0 { None } else { Some(v.clamp(32, 2048)) };
+    }
+    if let Some(mode) = request.flash_attn {
+        let normalized = mode.trim().to_lowercase();
+        settings.flash_attn = match normalized.as_str() {
+            "on" | "off" | "auto" => Some(normalized),
+            _ => return Err(ApiError::bad_request("flash attention 只接受 auto / on / off。")),
+        };
+    }
+    if let Some(kind) = request.cache_type_k {
+        let normalized = kind.trim().to_lowercase();
+        settings.cache_type_k = if normalized.is_empty() || normalized == "auto" {
+            None
+        } else {
+            Some(clean_kv_cache_type(&normalized).ok_or_else(|| {
+                ApiError::bad_request("KV cache 型別只接受 auto / f16 / q8_0 / q4_0。")
+            })?)
+        };
+    }
+    if let Some(kind) = request.cache_type_v {
+        let normalized = kind.trim().to_lowercase();
+        settings.cache_type_v = if normalized.is_empty() || normalized == "auto" {
+            None
+        } else {
+            Some(clean_kv_cache_type(&normalized).ok_or_else(|| {
+                ApiError::bad_request("KV cache 型別只接受 auto / f16 / q8_0 / q4_0。")
+            })?)
+        };
+    }
+    persist_settings(&state, &settings).await?;
+    *state.settings.lock().map_err(ApiError::internal)? = settings.clone();
+    Ok(Json(json!({
+        "ok": true,
+        "settings": settings
+    })))
+}
+
+/// 自訂 Skill 識別碼：只允許單一檔名（可含中文），不可有路徑分隔或 `..`。
+fn is_custom_skill_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.ends_with(".md")
+        && !id.contains("..")
+        && id
+            .chars()
+            .all(|ch| ch.is_alphanumeric() || matches!(ch, '.' | '_' | '-'))
+}
+
+/// 唯一的 llama-cli 推論入口：模型檢查、參數、逾時（300 秒）、輸出清理與 8GB 排隊鎖都在這裡。
+fn is_dory2_model(path: &str) -> bool {
+    FsPath::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(|name| {
+            let lower = name.to_ascii_lowercase();
+            lower.contains("dory2") || lower.contains("dory-2") || lower.contains("dory_2")
+        })
+        .unwrap_or(false)
+}
+
+async fn run_llama(
+    state: &AppState,
+    settings: &Settings,
+    prompt: &str,
+    n_predict: i32,
+    temperature: f64,
+    ctx_size: u32,
+) -> Result<String, ApiError> {
+    let model = clean_win_path(&settings.model_path.clone().ok_or_else(|| {
+        ApiError::bad_request("尚未設定 GGUF 模型，請先到「模型與硬體」頁面載入模型。")
+    })?);
+    {
+        let path = FsPath::new(&model);
+        let meta = fs::metadata(path)
+            .await
+            .map_err(|error| ApiError::bad_request(format!("找不到模型檔案：{model}（{error}）")))?;
+        if !meta.is_file() || meta.len() < 10_000_000 {
+            return Err(ApiError::bad_request(format!(
+                "模型檔案明顯不完整（目前僅 {:.1} MB，4B GGUF 應大於 2GB）：{}。請重新下載完整模型後再按「設定模型路徑」。",
+                meta.len() as f64 / 1_000_000.0,
+                model
+            )));
+        }
+    }
+    let dory2_model = is_dory2_model(&model);
+    let mut llama_cli = clean_win_path(
+        &settings
+            .llama_cli_path
+            .clone()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| "llama-cli".to_owned()),
+    );
+    if dory2_model {
+        let bundled = state
+            .root
+            .join("studio-data")
+            .join("tools")
+            .join("llama-dory")
+            .join("llama-cli.exe");
+        let default_cli = llama_cli.eq_ignore_ascii_case("llama-cli")
+            || llama_cli.eq_ignore_ascii_case("llama-cli.exe")
+            || !FsPath::new(&llama_cli).is_file();
+        if default_cli && bundled.is_file() {
+            llama_cli = bundled.to_string_lossy().to_string();
+        }
+    }
+    let gpu_layers = settings.gpu_layers.unwrap_or(999);
+    let ctx_size = ctx_size.clamp(2048, 32768);
+    let temperature = temperature.clamp(0.05, 1.5);
+    let repeat_penalty = settings.repeat_penalty.unwrap_or(1.1).clamp(0.8, 2.0);
+    let top_p = settings.top_p.unwrap_or(0.92).clamp(0.1, 1.0);
+    let n_predict = n_predict.clamp(64, 4096);
+
+    // 8GB VRAM：一次只能跑一個 llama-cli，同時送出兩個請求會爆顯存。
+    let _guard = state.inference.lock().await;
+
+    static PROMPT_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = PROMPT_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let prompt_path = state
+        .root
+        .join(format!(".prompt-{}-{seq}.txt", now_millis()));
+    fs::write(&prompt_path, prompt)
+        .await
+        .map_err(ApiError::internal)?;
+
+    let flags = {
+        let mut cache = state.cli_flags.lock().map_err(ApiError::internal)?;
+        if let Some(cached) = cache.get(&llama_cli) {
+            cached.clone()
+        } else {
+            let detected = detect_llama_flags(&llama_cli);
+            cache.insert(llama_cli.clone(), detected.clone());
+            detected
+        }
+    };
+    // CPU＋GPU＋記憶體協同參數：只在 llama-cli 支援時才帶入，避免舊版 build 直接失敗。
+    let mut engine_args: Vec<String> = Vec::new();
+    let mut push_num = |flag: &str, value: Option<u32>, max: u32| {
+        if let Some(value) = value.filter(|v| *v > 0) {
+            engine_args.push(flag.to_owned());
+            engine_args.push(value.min(max).to_string());
+        }
+    };
+    if flags.threads {
+        push_num("-t", settings.threads, 64);
+        push_num("-tb", settings.threads_batch, 64);
+    }
+    if flags.batch {
+        push_num("-b", settings.batch_size, 8192);
+    }
+    if flags.ubatch {
+        push_num("-ub", settings.ubatch_size, 2048);
+    }
+    if flags.flash_attn {
+        if let Some(mode) = settings.flash_attn.as_deref() {
+            if matches!(mode, "auto" | "on" | "off") {
+                engine_args.push("-fa".to_owned());
+                engine_args.push(mode.to_owned());
+            }
+        }
+    }
+    if flags.cache_type {
+        if let Some(kind) = settings.cache_type_k.as_deref().and_then(clean_kv_cache_type) {
+            engine_args.push("-ctk".to_owned());
+            engine_args.push(kind);
+        }
+        if let Some(kind) = settings.cache_type_v.as_deref().and_then(clean_kv_cache_type) {
+            engine_args.push("-ctv".to_owned());
+            engine_args.push(kind);
+        }
+    }
+    if dory2_model {
+        // 8GB VRAM：Dory2 預設多層迴圈在長提示下會超過 300 秒逾時，1 迴圈才跑得完。
+        engine_args.push("--override-kv".to_owned());
+        engine_args.push("dory2.num_loops=int:1".to_owned());
+    }
+    let mode_label = engine::engine_mode_label(gpu_layers);
+    let run_started = std::time::Instant::now();
+    let command_path = llama_cli.clone();
+    let prompt_path_for_cmd = prompt_path.clone();
+    let output = tokio::task::spawn_blocking(move || {
+        let mut cmd = Command::new(&command_path);
+        cmd.arg("-m")
+            .arg(&model)
+            .arg("-f")
+            .arg(&prompt_path_for_cmd)
+            .arg("-n")
+            .arg(n_predict.to_string())
+            .arg("-c")
+            .arg(ctx_size.to_string())
+            .arg("--temp")
+            .arg(format!("{temperature:.2}"))
+            .arg("--repeat-penalty")
+            .arg(format!("{repeat_penalty:.2}"))
+            .arg("--top-p")
+            .arg(format!("{top_p:.2}"))
+            .arg("-ngl")
+            .arg(gpu_layers.to_string());
+        for flag in &flags.extra {
+            cmd.arg(flag);
+        }
+        for arg in &engine_args {
+            cmd.arg(arg);
+        }
+        let mut child = cmd
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()?;
+
+        // Timeout guard for 8GB GPU: avoid hanging forever.
+        let start = std::time::Instant::now();
+        let timeout = std::time::Duration::from_secs(300);
+        loop {
+            if let Some(_status) = child.try_wait()? {
+                return child.wait_with_output();
+            }
+            if start.elapsed() > timeout {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "llama-cli 推論逾時（超過 300 秒）。請縮短篇幅、降低 ctx-size，或確認 GPU/模型設定。",
+                ));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(400));
+        }
+    })
+    .await
+    .map_err(ApiError::internal)?;
+
+    let _ = fs::remove_file(&prompt_path).await;
+
+    let output = output.map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            ApiError::bad_request(format!(
+                "找不到 llama-cli（目前設定：{llama_cli}）。請安裝含 GPU 後端的 llama.cpp，將 llama-cli 加入啟動工作室時的 PATH 並重新啟動伺服器，或在「模型與硬體」填入執行檔完整路徑。"
+            ))
+        } else if error.kind() == std::io::ErrorKind::TimedOut {
+            ApiError::bad_request(error.to_string())
+        } else {
+            ApiError::internal(error)
+        }
+    })?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        let hint = if stderr.contains("unknown model architecture") {
+            "目前使用的 llama-cli 不支援這顆模型的架構。若載入 Dory2，請改用工作室附帶的 Dory2 專用版（studio-data\\tools\\llama-dory\\llama-cli.exe），或改用其他 GGUF 模型。"
+        } else if stderr.contains("failed to read key-value pairs")
+            || stderr.contains("failed to load model")
+        {
+            "模型可能損毀、GGUF 版本過新或 VRAM 不足；請確認檔案完整，並嘗試降低 ctx-size / gpu_layers。"
+        } else {
+            "請檢查 llama-cli 版本、模型格式與 GPU 設定。"
+        };
+        return Err(ApiError::bad_request(format!(
+            "GGUF 推論失敗：{}\n{}",
+            stderr.chars().take(1000).collect::<String>(),
+            hint
+        )));
+    }
+    let raw_stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr_text = String::from_utf8_lossy(&output.stderr);
+    let (prompt_tokens, prompt_tps, eval_tokens, eval_tps) =
+        engine::parse_llama_stats(&format!("{raw_stdout}\n{stderr_text}"));
+    if let Ok(mut slot) = state.engine_stats.lock() {
+        *slot = Some(EngineStats {
+            at: Some((now_millis() / 1000) as u64),
+            label: "生成".to_owned(),
+            mode: mode_label,
+            prompt_tokens,
+            prompt_tokens_per_sec: prompt_tps,
+            eval_tokens,
+            eval_tokens_per_sec: eval_tps,
+            duration_ms: run_started.elapsed().as_millis() as u64,
+        });
+    }
+    let draft = clean_llama_output_against_prompt(&raw_stdout, prompt);
+    if draft.is_empty() {
+        if raw_stdout.contains("[Start thinking]") || raw_stdout.contains("<think>") {
+            return Err(ApiError::bad_request(
+                "模型把 token 預算全部花在英文思考過程（Thinking Process），尚未輸出正文。請提高「目標字數」、改用非推理型 4B 模型，或確認 llama-cli 支援 --reasoning-budget 0。",
+            ));
+        }
+        return Err(ApiError::bad_request(
+            "模型沒有輸出內容；請檢查模型格式、ctx-size 與推論參數，或再試一次。",
+        ));
+    }
+    Ok(draft)
+}
+
+async fn generate(
+    State(state): State<AppState>,
+    Json(request): Json<GenerateRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    let team = read_team(&state.root).await;
+    let skill_id = request.skill.as_deref().unwrap_or("chapter");
+    let skill = match skill_id {
+        "chapter" | "outline" | "dialogue" | "review" | "revision" | "proofread" => {
+            skill_instruction(skill_id).to_owned()
+        }
+        custom_id if is_custom_skill_id(custom_id) => {
+            fs::read_to_string(state.root.join("skills").join(custom_id))
+                .await
+                .map_err(|error| ApiError::bad_request(format!("無法讀取自訂 Skill：{error}")))?
+        }
+        _ => return Err(ApiError::bad_request("指定的 Skill 不存在或識別碼無效。")),
+    };
+    // 職務權限：有帶 role 時，必須具備對應 task 的權限才可執行。
+    let task = request
+        .task
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| task_for_skill(skill_id).to_owned());
+    // 未指定角色時，依 Skill 套用預設職務（大綱→總編、審稿／校對→毒舌責編、其餘→主筆）；
+    // 一律經過權限檢查，誰都不能繞過職務限制。
+    let role_id = request
+        .role
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| role_for_skill(skill_id))
+        .to_owned();
+    let member = find_member(&team, &role_id)
+        .cloned()
+        .ok_or_else(|| ApiError::bad_request(format!("找不到職務角色：{role_id}")))?;
+    if !member.permissions.iter().any(|item| item == &task) {
+        return Err(ApiError::bad_request(format!(
+            "權限不足：{}（{}・{}）無權執行「{}」。請切換對應職務的 Skill，或到「工作室編制」調整職務權限。",
+            member.name,
+            member.department,
+            member.title,
+            task_label(&task)
+        )));
+    }
+    let role_member: Option<TeamMember> = Some(member);
+
+    let safe_context = request.context.unwrap_or_default();
+    let stage = request.stage.unwrap_or_else(|| "撰寫".to_owned());
+    let rating = match request.rating.as_deref() {
+        Some("r18") => "R18（成人向，允許明確色情描寫，角色皆為明確同意的成年人）",
+        _ => "一般（不含露骨性描寫）",
+    };
+    let target_len = request.length.unwrap_or(1200).clamp(200, 4000);
+    // 8GB GPU / 4B model: keep generation budget realistic for speed.
+    let n_predict = ((target_len as f32) * 1.6).round().clamp(256.0, 2048.0) as i32;
+    let ctx_size = request
+        .ctx_size
+        .or(settings.ctx_size)
+        .unwrap_or(8192)
+        .clamp(2048, 32768);
+    let temperature = request
+        .temperature
+        .or(role_member.as_ref().map(|member| member.temperature))
+        .or(settings.temperature)
+        .unwrap_or(0.8)
+        .clamp(0.1, 1.5);
+    let repeat_penalty = request
+        .repeat_penalty
+        .or(settings.repeat_penalty)
+        .unwrap_or(1.1)
+        .clamp(0.8, 2.0);
+    let top_p = request.top_p.or(settings.top_p).unwrap_or(0.92).clamp(0.1, 1.0);
+
+    let (bible_limit, context_limit, skill_limit) = prompt_budget(ctx_size);
+    let bible = read_bible(&state.root).await;
+    let bible_block = if bible.trim().is_empty() {
+        "（尚未設定；請遵守既有內容與使用者指示）".to_owned()
+    } else {
+        truncate_chars(bible.trim(), bible_limit)
+    };
+    // Keep prompt compact for 8GB VRAM local models and strip any historical CLI noise.
+    let cleaned_context = clean_llama_output(&safe_context);
+    let context_trimmed = strip_placeholder_dialogue(&char_slice_tail(cleaned_context.trim(), context_limit));
+    let (lang_label, lang_rule) = language_spec(request.language.as_deref());
+
+    // 若帶了 chapter_id，自動注入三級大綱（所屬卷綱＋章綱＋已拍板走向＋場景細綱），主筆不必靠猜。
+    let outline_text = match request
+        .chapter_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+    {
+        Some(chapter_id) => outline_block(&read_outline(&state.root).await, chapter_id),
+        None => String::new(),
+    };
+    let outline_trimmed = truncate_chars(outline_text.trim(), (bible_limit / 2).max(400));
+    let auto_brief = request.brief.trim().is_empty();
+    if auto_brief && outline_trimmed.trim().is_empty() {
+        return Err(ApiError::bad_request(
+            "請先輸入本次創作的核心構想，或先到「三級大綱」填好本章章綱。",
+        ));
+    }
+    let brief_text = if auto_brief {
+        "請依本章三級大綱與已拍板走向撰寫本節場景；依序完成標記為 [ ] 的場景細綱，[x] 代表前文已寫過的拍，只供銜接、不要重寫。".to_owned()
+    } else {
+        request.brief.trim().to_owned()
+    };
+    let role_text = role_member.as_ref().map(role_block).unwrap_or_default();
+    let skill_text = truncate_chars(skill.trim(), skill_limit);
+
+    let mut prompt = String::new();
+    prompt.push_str(
+        "請依下列規格直接產出交付內容；你可以用員工的內在工作人格思考，但只輸出故事正文：不要自稱員工、不要扮演員工對讀者說話，也不要輸出問候、口頭禪、內心話或與交付內容無關的旁白。不要解釋、不要 Markdown 圍欄、不要重複指令。\n",
+    );
+    prompt.push_str(&format!("{lang_rule}\n[輸出語言]{lang_label}\n"));
+    if !role_text.is_empty() {
+        prompt.push_str(&format!("{role_text}\n"));
+    }
+    prompt.push_str(&format!("[內容分級]{rating}\n[任務指示]\n{skill_text}\n"));
+    prompt.push_str(&format!(
+        "[章節]{}\n[階段]{stage}\n[目標字數]約{target_len}字（可略少但要完整）\n",
+        request.title.trim()
+    ));
+    prompt.push_str(&format!("[故事聖經／不可違背]\n{}\n", bible_block.trim()));
+    if !outline_trimmed.is_empty() {
+        prompt.push_str(&format!(
+            "[本章三級大綱／必須遵守]\n{}\n",
+            outline_trimmed.trim()
+        ));
+        if task == "write_scene" {
+            prompt.push_str(
+                "大綱使用規則：採用「已拍板劇情走向」；依序完成 [ ] 待寫的場景細綱，[x] 已完成的拍只供銜接、不要重寫；卷綱是本卷的長線方向，不可提前透支卷尾高潮。\n",
+            );
+        }
+    }
+    prompt.push_str(&format!(
+        "[本次指示]\n{}\n[前文／草稿（僅供銜接，嚴禁重複輸出）]\n{}\n",
+        brief_text,
+        context_trimmed.trim()
+    ));
+    prompt.push_str(&format!(
+        "再次提醒：只輸出「{lang_label}」的新內容，從前文最後一句之後直接續寫；不要重複前文、不要輸出任何思考過程、英文分析、員工自白、口頭禪或對指令的解說。\n[輸出]\n"
+    ));
+
+    let mut draft = run_llama(&state, &settings, &prompt, n_predict, temperature, ctx_size).await?;
+    draft = strip_repeated_context(&draft, &safe_context);
+    draft = strip_placeholder_dialogue(&draft);
+    if matches!(task.as_str(), "write_scene" | "revise" | "proofread") {
+        let leak_phrases = persona_leak_phrases(role_member.as_ref());
+        draft = strip_persona_leak(&draft, &leak_phrases);
+        if draft.trim().is_empty() {
+            return Err(ApiError::bad_request(
+                "模型只輸出了員工角色扮演台詞（已由防外洩守門員攔截），請再生成一次。",
+            ));
+        }
+    }
+    Ok(Json(json!({
+        "draft": draft,
+        "meta": {
+            "n_predict": n_predict,
+            "ctx_size": ctx_size,
+            "temperature": temperature,
+            "repeat_penalty": repeat_penalty,
+            "top_p": top_p,
+            "language": lang_label,
+            "role": role_member.as_ref().map(|member| member.id.clone()),
+            "role_name": role_member.as_ref().map(|member| format!("{}・{}", member.title, member.name)),
+            "task": task,
+            "outline_injected": !outline_trimmed.is_empty(),
+            "auto_brief": auto_brief,
+        }
+    })))
+}
+
+fn skill_instruction(id: &str) -> &'static str {
+    match id {
+        "outline" => "依三幕式總綱、螺旋升級卷綱、目標—阻礙—代價章綱，建立可執行的大綱。",
+        "dialogue" => "寫一段有角色差異的對話，以行動、停頓與潛台詞推進情節。",
+        "review" => "檢查角色一致性、因果、節奏、資訊增量和章尾鉤子，先列具體問題再給修改稿。",
+        "revision" => {
+            "根據提供的審稿意見修訂既有章節。保留原作角色、世界觀、視角和重要情節，只處理指出的問題；直接輸出完整修訂稿，不要附加解說或審稿報告。"
+        }
+        "proofread" => "校對繁體中文語句、用詞一致性、標點和段落節奏，不改動核心情節。",
+        _ => "以明確目標、阻礙、意外轉折、代價與章尾鉤子寫出有波浪節奏的輕小說章節。",
+    }
+}
+
+async fn set_vault(
+    State(state): State<AppState>,
+    Json(request): Json<SetVault>,
+) -> Result<Json<Value>, ApiError> {
+    let path = FsPath::new(request.path.trim());
+    let canonical = fs::canonicalize(path)
+        .await
+        .map_err(|error| ApiError::bad_request(format!("無法開啟資料夾：{error}")))?;
+    if !fs::metadata(&canonical)
+        .await
+        .map_err(ApiError::internal)?
+        .is_dir()
+    {
+        return Err(ApiError::bad_request("請指定 Obsidian Vault 資料夾。"));
+    }
+    let display_path = clean_win_path(&canonical.to_string_lossy());
+    let mut settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    settings.vault_path = Some(display_path.clone());
+    persist_settings(&state, &settings).await?;
+    *state.settings.lock().map_err(ApiError::internal)? = settings;
+    Ok(Json(json!({"ok": true, "path": display_path})))
+}
+
+async fn vault_notes(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let vault = state
+        .settings
+        .lock()
+        .map_err(ApiError::internal)?
+        .vault_path
+        .clone()
+        .ok_or_else(|| ApiError::bad_request("請先設定 Obsidian Vault 資料夾。"))?;
+    let base = PathBuf::from(vault);
+    let mut pending = vec![base.clone()];
+    let mut notes = Vec::new();
+    while let Some(directory) = pending.pop() {
+        let mut entries = fs::read_dir(directory).await.map_err(ApiError::internal)?;
+        while let Some(entry) = entries.next_entry().await.map_err(ApiError::internal)? {
+            let path = entry.path();
+            let file_type = entry.file_type().await.map_err(ApiError::internal)?;
+            if file_type.is_dir() {
+                if !entry.file_name().to_string_lossy().starts_with('.') {
+                    pending.push(path);
+                }
+            } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == "md") {
+                if let Ok(relative) = path.strip_prefix(&base) {
+                    notes.push(relative.to_string_lossy().replace('\\', "/"));
+                }
+            }
+            if notes.len() >= 500 {
+                break;
+            }
+        }
+        if notes.len() >= 500 {
+            break;
+        }
+    }
+    notes.sort();
+    Ok(Json(json!({"notes": notes})))
+}
+
+async fn import_vault_note(
+    State(state): State<AppState>,
+    Json(request): Json<VaultFile>,
+) -> Result<Json<Chapter>, ApiError> {
+    let vault = state
+        .settings
+        .lock()
+        .map_err(ApiError::internal)?
+        .vault_path
+        .clone()
+        .ok_or_else(|| ApiError::bad_request("請先設定 Obsidian Vault 資料夾。"))?;
+    let base = fs::canonicalize(vault).await.map_err(ApiError::internal)?;
+    let candidate = base.join(&request.path);
+    let canonical = fs::canonicalize(candidate)
+        .await
+        .map_err(|error| ApiError::bad_request(format!("找不到筆記：{error}")))?;
+    if !canonical.starts_with(&base) || !canonical.extension().is_some_and(|ext| ext == "md") {
+        return Err(ApiError::bad_request(
+            "只允許匯入 Vault 內的 Markdown 筆記。",
+        ));
+    }
+    let content = fs::read_to_string(&canonical)
+        .await
+        .map_err(ApiError::internal)?;
+    let title = canonical
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("Obsidian 筆記")
+        .to_owned();
+    create_chapter(
+        State(state),
+        Json(NewChapter {
+            title,
+            content: Some(content),
+        }),
+    )
+    .await
+}
+
+async fn export_chapter(
+    State(state): State<AppState>,
+    Json(request): Json<SaveChapter>,
+) -> Result<Json<Value>, ApiError> {
+    let vault = state
+        .settings
+        .lock()
+        .map_err(ApiError::internal)?
+        .vault_path
+        .clone()
+        .ok_or_else(|| ApiError::bad_request("請先設定 Obsidian Vault 資料夾。"))?;
+    let directory = PathBuf::from(vault).join("Rust Writing Studio");
+    fs::create_dir_all(&directory)
+        .await
+        .map_err(ApiError::internal)?;
+    let filename = format!(
+        "{}.md",
+        slug(&request.title).chars().take(100).collect::<String>()
+    );
+    let filename = if filename == ".md" {
+        format!("chapter-{}.md", now_millis())
+    } else {
+        filename
+    };
+    fs::write(
+        directory.join(filename),
+        format!("# {}\n\n{}", request.title, request.content),
+    )
+    .await
+    .map_err(ApiError::internal)?;
+    Ok(Json(json!({"ok": true})))
+}
+
+/// 找出 YAML frontmatter 內文（第一個 `---` 行與結尾 `---` 行之間）的位元組範圍。
+fn frontmatter_range(content: &str) -> Option<(usize, usize)> {
+    let bom = if content.starts_with('\u{feff}') { 3 } else { 0 };
+    let after_bom = &content[bom..];
+    let first_nl = after_bom.find('\n')?;
+    if after_bom[..first_nl].trim_end_matches('\r').trim() != "---" {
+        return None;
+    }
+    let start = bom + first_nl + 1;
+    let mut offset = start;
+    for line in content[start..].split_inclusive('\n') {
+        let text = line.trim_end_matches(['\r', '\n']).trim();
+        if text == "---" || text == "..." {
+            return Some((start, offset));
+        }
+        offset += line.len();
+    }
+    None
+}
+
+fn yaml_unquote(value: &str) -> String {
+    let value = value.trim();
+    if value.len() >= 2 && value.starts_with('"') && value.ends_with('"') {
+        let inner = &value[1..value.len() - 1];
+        let mut out = String::with_capacity(inner.len());
+        let mut chars = inner.chars();
+        while let Some(ch) = chars.next() {
+            if ch == '\\' {
+                match chars.next() {
+                    Some('n') => out.push('\n'),
+                    Some('t') => out.push('\t'),
+                    Some('"') => out.push('"'),
+                    Some('\\') => out.push('\\'),
+                    Some(other) => {
+                        out.push('\\');
+                        out.push(other);
+                    }
+                    None => out.push('\\'),
+                }
+            } else {
+                out.push(ch);
+            }
+        }
+        return out;
+    }
+    if value.len() >= 2 && value.starts_with('\'') && value.ends_with('\'') {
+        return value[1..value.len() - 1].replace("''", "'");
+    }
+    value.to_owned()
+}
+
+/// 解析 SKILL.md 的 YAML frontmatter：回傳（名稱、描述、installed_from）。
+/// 支援單行純量、引號字串、`|` / `>` 區塊純量（含縮排續行）。
+fn parse_skill_meta(content: &str) -> (Option<String>, Option<String>, Option<String>) {
+    let mut name: Option<String> = None;
+    let mut description: Option<String> = None;
+    let mut installed_from: Option<String> = None;
+    let Some((start, end)) = frontmatter_range(content) else {
+        return (name, description, installed_from);
+    };
+    let lines: Vec<&str> = content[start..end].lines().collect();
+    let mut index = 0usize;
+    while index < lines.len() {
+        let line = lines[index].trim_end_matches('\r');
+        index += 1;
+        if line.trim().is_empty() || line.starts_with(' ') || line.starts_with('\t') {
+            continue;
+        }
+        let Some((key, raw)) = line.split_once(':') else {
+            continue;
+        };
+        let key = key.trim().to_ascii_lowercase();
+        if !matches!(key.as_str(), "name" | "description" | "installed_from") {
+            continue;
+        }
+        let raw_trim = raw.trim();
+        let value = if raw_trim.starts_with('|') || raw_trim.starts_with('>') {
+            let folded = raw_trim.starts_with('>');
+            let mut parts: Vec<String> = Vec::new();
+            while index < lines.len() {
+                let next = lines[index].trim_end_matches('\r');
+                if next.trim().is_empty() {
+                    parts.push(String::new());
+                    index += 1;
+                    continue;
+                }
+                let indented = next.starts_with(' ') || next.starts_with('\t');
+                if !indented {
+                    break;
+                }
+                parts.push(next.trim().to_owned());
+                index += 1;
+            }
+            while parts.last().is_some_and(|part| part.is_empty()) {
+                parts.pop();
+            }
+            if folded {
+                let mut out = String::new();
+                for part in parts {
+                    if part.is_empty() {
+                        out.push('\n');
+                    } else {
+                        if !out.is_empty() && !out.ends_with('\n') {
+                            out.push(' ');
+                        }
+                        out.push_str(&part);
+                    }
+                }
+                out
+            } else {
+                parts.join("\n")
+            }
+        } else {
+            let mut pieces = vec![raw_trim.to_owned()];
+            while index < lines.len() {
+                let next = lines[index].trim_end_matches('\r');
+                if next.trim().is_empty() || !(next.starts_with(' ') || next.starts_with('\t')) {
+                    break;
+                }
+                pieces.push(next.trim().to_owned());
+                index += 1;
+            }
+            yaml_unquote(&pieces.join(" "))
+        };
+        let value = value.trim().to_owned();
+        if value.is_empty() {
+            continue;
+        }
+        match key.as_str() {
+            "name" => name = Some(value),
+            "description" => description = Some(value),
+            _ => installed_from = Some(value),
+        }
+    }
+    (name, description, installed_from)
+}
+
+/// 在 frontmatter 結尾前插入一個欄位；沒有 frontmatter 時自動建立。
+fn add_frontmatter_field(content: &str, key: &str, value: &str) -> String {
+    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+    let line = format!("{key}: \"{escaped}\"\n");
+    if let Some((_, end)) = frontmatter_range(content) {
+        let mut out = String::with_capacity(content.len() + line.len() + 1);
+        out.push_str(&content[..end]);
+        if !out.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str(&line);
+        out.push_str(&content[end..]);
+        out
+    } else {
+        let body = content.strip_prefix('\u{feff}').unwrap_or(content);
+        format!("---\n{line}---\n\n{body}")
+    }
+}
+
+fn sanitize_slug_part(value: &str) -> String {
+    let mut out = String::new();
+    let mut pending_sep = false;
+    for ch in value.chars() {
+        if ch.is_alphanumeric() || ch == '_' {
+            if pending_sep && !out.is_empty() && !out.ends_with('-') {
+                out.push('-');
+            }
+            pending_sep = false;
+            out.extend(ch.to_lowercase());
+        } else if ch == '-' || ch == '.' {
+            if !out.is_empty() && !out.ends_with('-') {
+                out.push(ch);
+            }
+            pending_sep = false;
+        } else {
+            pending_sep = true;
+        }
+    }
+    out.trim_matches(|ch| ch == '-' || ch == '.').to_owned()
+}
+
+async fn read_skill_head(path: &FsPath, limit: u64) -> Result<String, ApiError> {
+    let file = fs::File::open(path).await.map_err(ApiError::internal)?;
+    let mut bytes = Vec::new();
+    file.take(limit)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+async fn skills(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let directory = state.root.join("skills");
+    fs::create_dir_all(&directory)
+        .await
+        .map_err(ApiError::internal)?;
+    let mut entries = fs::read_dir(&directory).await.map_err(ApiError::internal)?;
+    let mut custom = Vec::new();
+    while let Some(entry) = entries.next_entry().await.map_err(ApiError::internal)? {
+        let path = entry.path();
+        if !path.extension().is_some_and(|ext| ext == "md") {
+            continue;
+        }
+        if !entry
+            .file_type()
+            .await
+            .map_err(ApiError::internal)?
+            .is_file()
+        {
+            continue;
+        }
+        let id = entry.file_name().to_string_lossy().into_owned();
+        let content = read_skill_head(&path, 400_000).await?;
+        let (name, description, installed_from) = parse_skill_meta(&content);
+        let title = name
+            .map(|value| truncate_chars(&one_line(&value), 80))
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| id.trim_end_matches(".md").to_owned());
+        let desc = description
+            .map(|value| truncate_chars(&one_line(&value), 240))
+            .unwrap_or_default();
+        custom.push(json!({
+            "id": id,
+            "name": title,
+            "description": desc,
+            "custom": true,
+            "installed": installed_from.is_some(),
+            "installed_from": installed_from,
+            "size": content.len(),
+        }));
+    }
+    custom.sort_by(|left, right| {
+        let key = |value: &Value| {
+            value
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_lowercase()
+        };
+        key(left)
+            .cmp(&key(right))
+            .then_with(|| left["id"].as_str().cmp(&right["id"].as_str()))
+    });
+    Ok(Json(json!({
+        "skills": [
+            {"id":"chapter","name":"輕小說章節生成","description":"波浪節奏、角色聲線、章尾鉤子"},
+            {"id":"outline","name":"長篇三級大綱","description":"總綱 → 卷綱 → 章綱"},
+            {"id":"dialogue","name":"角色對話工作坊","description":"動作、表情與潛台詞"},
+            {"id":"review","name":"雙輪檢討彙整","description":"閱讀檢查、編輯彙整、修改方向"},
+            {"id":"revision","name":"依檢討意見修訂","description":"保留原作核心，依審稿意見完成修訂稿"},
+            {"id":"proofread","name":"繁體中文校對","description":"用詞、標點與段落節奏"}
+        ],
+        "custom": custom
+    })))
+}
+
+/// 掃描 `studio-data/skills/**/SKILL.md`（略過 `_archived`、點開頭目錄與建置目錄），
+/// 把每個技能安裝成頂層 `<slug>.md`（含 `installed_from` 來源標記）；已存在者不覆蓋。
+pub(crate) async fn install_skills(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    const MAX_DEPTH: usize = 5;
+    const MAX_BYTES: u64 = 400_000;
+    const SKIP_DIRS: &[&str] = &["node_modules", "target", "dist", "build", "__pycache__"];
+    let directory = state.root.join("skills");
+    fs::create_dir_all(&directory)
+        .await
+        .map_err(ApiError::internal)?;
+    let mut stack: Vec<(PathBuf, usize)> = vec![(directory.clone(), 0)];
+    let mut found: Vec<PathBuf> = Vec::new();
+    while let Some((dir, depth)) = stack.pop() {
+        let mut entries = fs::read_dir(&dir).await.map_err(ApiError::internal)?;
+        let mut child_dirs: Vec<PathBuf> = Vec::new();
+        while let Some(entry) = entries.next_entry().await.map_err(ApiError::internal)? {
+            let path = entry.path();
+            let file_name = entry.file_name().to_string_lossy().into_owned();
+            let file_type = entry.file_type().await.map_err(ApiError::internal)?;
+            if file_type.is_dir() {
+                if depth >= MAX_DEPTH
+                    || file_name.starts_with('.')
+                    || file_name.starts_with('_')
+                    || SKIP_DIRS.contains(&file_name.as_str())
+                {
+                    continue;
+                }
+                child_dirs.push(path);
+            } else if file_type.is_file() && file_name.eq_ignore_ascii_case("SKILL.md") {
+                found.push(path);
+            }
+        }
+        child_dirs.sort();
+        child_dirs.reverse();
+        for child in child_dirs {
+            stack.push((child, depth + 1));
+        }
+    }
+    found.sort();
+    let mut installed = 0u32;
+    let mut skipped = 0u32;
+    let mut items: Vec<Value> = Vec::new();
+    for (index, path) in found.iter().enumerate() {
+        let rel = path.strip_prefix(&directory).unwrap_or(path);
+        let mut parts: Vec<String> = Vec::new();
+        if let Some(parent) = rel.parent() {
+            for component in parent.components() {
+                if let Component::Normal(part) = component {
+                    let text = part.to_string_lossy().into_owned();
+                    if text.eq_ignore_ascii_case("skills") {
+                        continue;
+                    }
+                    let cleaned = sanitize_slug_part(&text);
+                    if !cleaned.is_empty() {
+                        parts.push(cleaned);
+                    }
+                }
+            }
+        }
+        let mut slug = parts.join("__");
+        if slug.is_empty() {
+            slug = format!("skill-{}", index + 1);
+        }
+        let id = format!("{slug}.md");
+        let from = rel.to_string_lossy().replace('\\', "/");
+        let dest = directory.join(&id);
+        let existed = fs::metadata(&dest).await.is_ok();
+        let content = read_skill_head(path, MAX_BYTES).await?;
+        let (name, _, _) = parse_skill_meta(&content);
+        let title = name
+            .map(|value| truncate_chars(&one_line(&value), 80))
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| slug.replace("__", " / "));
+        if existed {
+            skipped += 1;
+        } else {
+            let with_meta = add_frontmatter_field(&content, "installed_from", &from);
+            fs::write(&dest, with_meta)
+                .await
+                .map_err(ApiError::internal)?;
+            installed += 1;
+        }
+        items.push(json!({
+            "id": id,
+            "name": title,
+            "from": from,
+            "installed": !existed,
+        }));
+    }
+    Ok(Json(json!({
+        "ok": true,
+        "scanned": found.len(),
+        "installed": installed,
+        "skipped": skipped,
+        "skills": items,
+    })))
+}
+
+async fn create_skill(
+    State(state): State<AppState>,
+    Json(request): Json<NewSkill>,
+) -> Result<Json<Value>, ApiError> {
+    let name = request.name.trim();
+    let content = request.content.trim();
+    if name.is_empty() || content.is_empty() || name.len() > 80 || content.len() > 20_000 {
+        return Err(ApiError::bad_request(
+            "Skill 名稱與內容必填；名稱最多 80 字，內容最多 20,000 字。",
+        ));
+    }
+    let filename = format!("{}.md", slug(name).chars().take(100).collect::<String>());
+    let filename = if filename == ".md" {
+        format!("skill-{}.md", now_millis())
+    } else {
+        filename
+    };
+    let directory = state.root.join("skills");
+    fs::create_dir_all(&directory)
+        .await
+        .map_err(ApiError::internal)?;
+    fs::write(directory.join(&filename), content)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(Json(json!({"ok": true, "id": filename})))
+}
+
+fn slug(value: &str) -> String {
+    let mut result = String::new();
+    let mut separator = false;
+    for ch in value.chars() {
+        if ch.is_alphanumeric() {
+            result.extend(ch.to_lowercase());
+            separator = false;
+        } else if !separator && !result.is_empty() {
+            result.push('-');
+            separator = true;
+        }
+    }
+    result.trim_matches('-').to_owned()
+}
+
+fn now_seconds() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or_default()
+}
+
+fn now_millis() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or_default()
+}
+
+struct ApiError {
+    status: StatusCode,
+    message: String,
+}
+
+impl ApiError {
+    fn bad_request(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::BAD_REQUEST,
+            message: message.into(),
+        }
+    }
+
+    fn internal(error: impl std::fmt::Display) -> Self {
+        Self {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: error.to_string(),
+        }
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let mut response = (self.status, Json(json!({"error": self.message}))).into_response();
+        response
+            .headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        response
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strips_banner_thinking_and_stats() {
+        let raw = "Loading model...\n\nbuild : b13709\navailable commands:\n  /exit stop\n\n> prompt here\n\n[Start thinking]\n\nThinking Process:\n1. Analyze in English\n\n[End thinking]\n\n「這……到底是什麼？」蕾娜塔驚呼。\n\n(End)\n\n[ Prompt: 532.2 t/s | Generation: 30.4 t/s ]\n\n>\n\nExiting...";
+        assert_eq!(clean_llama_output(raw), "「這……到底是什麼？」蕾娜塔驚呼。");
+    }
+
+    #[test]
+    fn drops_unclosed_thinking_block() {
+        let raw = "[Start thinking]\n\nThinking Process:\n1. Still thinking in English...";
+        assert_eq!(clean_llama_output(raw), "");
+    }
+
+    #[test]
+    fn strips_xml_think_tags() {
+        let raw = "<think>English reasoning</think>\n\n少女推開門，風雪撲面而來。";
+        assert_eq!(clean_llama_output(raw), "少女推開門，風雪撲面而來。");
+    }
+
+    #[test]
+    fn strips_truncated_prompt_echo_directly_followed_by_answer() {
+        let raw = "Loading model...\n\nbuild : b13709\navailable commands:\n  /exit stop\n\n\n> 你是紙鳶工作室的專業審稿團隊成員。\n【語言強制規定】…\n[輸出語言]繁體中文\n[職務角色] 月縞澪・毒舌責編 ... (truncated)\n{\n\"verdict\": \"revise\"\n}\n\n[ Prompt: 725.6 t/s | Generation: 28.5 t/s ]\n\nExiting...";
+        assert_eq!(clean_llama_output(raw), "{\n\"verdict\": \"revise\"\n}");
+    }
+
+    #[test]
+    fn strips_full_prompt_echo_when_prompt_lines_known() {
+        let prompt = "第一行\n第二行\n\n第四行";
+        let raw = "Loading model...\n\navailable commands:\n  /exit stop\n\n> 第一行\n第二行\n\n第四行\n{\n\"ok\": true\n}\n\nExiting...";
+        assert_eq!(
+            clean_llama_output_against_prompt(raw, prompt),
+            "{\n\"ok\": true\n}"
+        );
+    }
+
+    #[test]
+    fn preserves_plain_story_text() {
+        let raw = "晨光穿過窗簾。\n\n他站起身。";
+        assert_eq!(clean_llama_output(raw), "晨光穿過窗簾。\n\n他站起身。");
+    }
+
+    #[test]
+    fn strips_repeated_draft_before_continuation() {
+        let context = "【本章目前已寫草稿】：\n北境的風像利刃。\n\n「伏擊。」";
+        let draft = "北境的風像利刃。\n\n伏擊。灰潮的前鋒從兩翼湧來。\n\n薇蕾塔拔劍。";
+        assert_eq!(
+            strip_repeated_context(draft, context),
+            "灰潮的前鋒從兩翼湧來。\n\n薇蕾塔拔劍。"
+        );
+    }
+
+    #[test]
+    fn role_block_uses_controlled_roleplay_and_masks_catchphrases() {
+        let writer = default_team()
+            .into_iter()
+            .find(|member| member.id == "lead_writer")
+            .expect("lead_writer default");
+        let block = role_block(&writer);
+        assert!(block.contains("[職務規範／受控員工角色扮演]"));
+        assert!(block.contains("本職務為紙鳶工作室主筆（創作部）"));
+        assert!(block.contains("[內在工作人格"));
+        assert!(block.contains("人格特質"));
+        assert!(block.contains("說話風格"));
+        assert!(block.contains("句長有節奏"));
+        assert!(block.contains("口頭禪略"));
+        assert!(!block.contains("讓我再寫一句就好"));
+        assert!(block.contains("[交付檢核表]"));
+        assert!(!block.starts_with("你是"));
+    }
+
+    #[test]
+    fn masks_quoted_catchphrases_before_prompt_injection() {
+        assert_eq!(
+            mask_catchphrases("直率、帶點撒嬌，常說「斷在這裡？我會睡不著」。"),
+            "直率、帶點撒嬌，常說「口頭禪略」。"
+        );
+        assert_eq!(mask_catchphrases("冷靜、結果導向。"), "冷靜、結果導向。");
+    }
+
+    #[test]
+    fn extracts_quoted_catchphrases_from_employee_persona() {
+        let mut writer = default_team()
+            .into_iter()
+            .find(|member| member.id == "lead_writer")
+            .expect("lead_writer default");
+        writer.voice = "句長有節奏，常低聲自語「讓我再寫一句就好」。".to_owned();
+        let phrases = persona_leak_phrases(Some(&writer));
+        assert_eq!(phrases, vec!["讓我再寫一句就好".to_owned()]);
+        assert!(persona_leak_phrases(None).is_empty());
+    }
+
+    #[test]
+    fn strips_catchphrase_sentences_and_keeps_real_prose() {
+        let phrases = vec!["讓我再寫一句就好".to_owned()];
+        let standalone = "「讓我再寫一句就好。」\n\n又是這片荒蕪的南坡嗎？";
+        assert_eq!(strip_persona_leak(standalone, &phrases), "又是這片荒蕪的南坡嗎？");
+        let wrapped = "林安抬眼打量四周，眉頭深鎖。\n\n他輕聲自語了一句：「讓我再寫一句就好。」";
+        assert_eq!(strip_persona_leak(wrapped, &phrases), "林安抬眼打量四周，眉頭深鎖。");
+        let mixed = "他握緊門把。他低聲說：「讓我再寫一句就好。」走廊的燈熄滅了。";
+        assert_eq!(strip_persona_leak(mixed, &phrases), "他握緊門把。走廊的燈熄滅了。");
+        assert_eq!(strip_persona_leak("走廊的燈熄滅了。", &phrases), "走廊的燈熄滅了。");
+    }
+
+    #[test]
+    fn neutralizes_roleplay_prefix_in_duty_prompt() {
+        assert_eq!(
+            neutralize_duty_prompt("你是紙鳶工作室主筆（創作部），只寫正文。"),
+            "本職務為紙鳶工作室主筆（創作部），只寫正文。"
+        );
+        assert_eq!(
+            neutralize_duty_prompt("你是校稿專員，只檢查錯字。"),
+            "本職務範圍：校稿專員，只檢查錯字。"
+        );
+    }
+}

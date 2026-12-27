@@ -1,65 +1,65 @@
-# 紙鳶 Studio — 輕小說寫作工作室 (`v0.2.0`)
+# 紙鳶 Studio — Rust Writing Studio
 
-以 **Node.js 22 / Express / TypeScript** 驅動、採 **雙引擎 AI 調度架構** 的輕小說寫作工作室公司系統。整合章節寫作、故事聖經、三級大綱、毒舌責編退修單流程、製作看板／SOP、團隊編制、Obsidian Vault 互通與自訂 Skills。
+以 Rust、Axum 打造的本機輕小說工作室網頁。定位是「小團隊 + 爛機器也能穩定出貨」的單機寫作產線：章節管理、故事聖經、8GB VRAM 友善的本機 GGUF 生成、檢討修訂流程、Obsidian 互通、可自訂 Skills。
 
-## 核心升級（v0.2.0）
+## 啟動
 
-- **部門級 AI 引擎路由（預設 Gemini Interactions API）**：告別全廠共用單一 4B 小模型，依職務分配模型與推理深度：
-  - **企劃部・總編**：主力模型 / `thinking_level: medium` — 卷綱、章綱與 3 條劇情走向推演（JSON Schema）
-  - **創作部・主筆**：主力模型 / `thinking_level: low` — 低延遲場景撰寫與局部段落重寫
-  - **品管部・毒舌責編**：主力模型 / `thinking_level: high` — 深度退修單審稿、連續性查核與複核（JSON Schema）
-  - **資料部・設定師**：`gemini-3.5-flash-lite` / `thinking_level: minimal` — 快速提取新設定並附原文依據（JSON Schema）
-- **雙引擎相容模式**：保留本機 `llama-cli` / GGUF 設定與參數預設（`ctx-size`、`-ngl`、`temperature`、`repeat_penalty`、`top_p`），可於「模型與硬體 → AI 引擎總控台」隨時切換。
-- **即時連線測試與執行透明化**：支援一鍵測試引擎延遲與狀態，並於總控台與通知列顯示最近一次執行的模型、思考深度與耗時。
-- **伺服器端金鑰託管**：`GEMINI_API_KEY` 僅透過後端環境變數讀取，前端不包含任何金鑰輸入欄位。
-
-## 啟動方式
-
-需要 Node.js 22+ 與 npm：
+需要 Rust stable 與 Cargo：
 
 ```bash
-npm install
-cp .env.example .env   # 填入 GEMINI_API_KEY（若要使用雲端 Gemini 引擎）
-npm run dev            # 開發啟動：http://localhost:3000
+cargo run -- web 127.0.0.1:3000
 ```
 
-正式環境建置與啟動：
+瀏覽 `http://127.0.0.1:3000`。Windows 可執行 `run-server.bat`。預設工作室資料儲存在 `studio-data/`，可用 `STUDIO_DATA_DIR` 環境變數指定其他目錄；設定 `STUDIO_NO_BROWSER=1` 可停用啟動後自動開啟瀏覽器（測試或背景執行時方便）。所有本機推論共用同一條佇列，一次只跑一個 `llama-cli`。
 
-```bash
-npm run build
-npm start
-```
+## 8GB / 28GB 單機建議（老闆現實版）
 
-環境變數（見 `.env.example`）：
-- `GEMINI_API_KEY`：伺服器端 Gemini API 金鑰（選填；未設定時仍可使用本機 GGUF 模式）
-- `PORT`：服務連接埠（預設 `3000`）
-- `STUDIO_DATA_DIR`：工作室資料儲存目錄（預設 `studio-data/`）
+- **模型**：優先 4B（Q4_K_M / Q6_K）。8GB VRAM 不要硬上 7B+ 長上下文。
+- **推論**：`ctx-size 8192` 起步、`-ngl 999` 盡量全 GPU；爆 VRAM/逾時就降到 `ctx 4096`。
+- **生成策略**：每次 600–1200 字分段續寫，不要一次要 4000 字。品質靠「故事聖經 + 前文尾段 + 人工修稿」。
+- **出貨節奏**：單機務實 1 章/日（1500–2500 字定稿），先穩定再加速。
+- **後端保護**：生成使用 prompt 檔案模式（避免長提示命令列炸掉）、300 秒逾時、可調 temp/repeat/top_p/ctx。
 
-## 工作室模組
+## 工作室功能
 
-- **工作室總覽**：全書出貨進度、今日產出字數、故事聖經與目前 AI 引擎就緒狀態。
-- **章節寫作**：Markdown 章節管理（草稿／待檢討／定稿）、章綱自動注入、分段生成與「還原生成前」。
-- **三級大綱**：總綱（聖經）→ 卷綱 → 章綱，支援總編推演 3 個劇情走向與鉤子審核。
-- **故事聖經**：鎖定世界觀、角色規則與禁忌，並支援設定師提取提案審核回寫。
-- **閱讀與檢討**：毒舌責編開立退修單 → 勾選局部重寫 → 複核修訂稿（不覆寫原稿）。
-- **製作看板 / SOP**：每日生產目標、7 日字數追蹤、伏筆／角色狀態表與六道出貨品質閘門。
-- **工作室編制**：四部門核心成員與擴編人員管理、職務權限矩陣。
-- **模型與硬體**：AI 引擎總控台、部門路由檢視、連線測試、本機 GGUF 管理與 Obsidian Vault 備份互通。
-- **Skills 工具箱**：內建章節／大綱／對話／審稿／修訂／校對，並支援自訂 Markdown Skill。
+- **章節寫作**：Markdown 章節存於 `studio-data/chapters/`，支援草稿/待檢討/定稿狀態、排序、草稿還原與字數統計。
+- **故事聖經**：`studio-data/bible.md`，生成時自動注入（節選），鎖定角色/世界觀/禁忌/章節規格；設定師可從章節「提取新設定」，先成為待審提案，經老闆套用才寫入聖經（`lore_suggestions.json`）。
+- **故事聖經快速設定（點選生成）**：不想從空白開始時，在故事聖經頁依序點選 **世界觀類型**（異世界、修仙世界、校園故事、都市異能、科幻末世、西幻魔法、武俠江湖、現代日常）、**故事基調**（搞笑、戰爭、戀愛、懸疑、熱血、療癒、黑暗、日常）、**主角原型＋人格特質**（最多 3 個，可填主角名字）與 **推進模式庫**（5 類 18 種：成長冒險／關係情感／建設經營／日常治癒／爽感推進；右側列出核心驅動、讀者回報、章節推進單位、階段回報、推進單元、適合衝突、必須信號、避免信號、解決方式、不適合與 AI 使用補充）。下方即時預覽 Markdown 草稿，可「複製草稿／附加到末尾／只套用到編輯器／套用並儲存」；覆蓋非空且不同的內容前會先確認，已套用過的草稿不會重複附加，儲存時保留手動補充，選擇會記在瀏覽器 localStorage。純前端範本，不改後端 API，生成時照樣從 `bible.md` 注入。
+- **虛擬編制與職務權限**：核心職務為總編（企劃部）、主筆（創作部）、設定師（資料部）、毒舌責編（品管部），加上讀者陪審團；每位成員有部門、系統提示詞、檢核清單、溫度與可勾選權限。`/api/generate` 由後端強制檢查職務權限，未具權限的生成會被拒絕；可聘僱/解僱讀者並編輯成員履歷卡。**受控角色扮演與防外洩**：模型會以員工的內在工作人格與職務規範思考，但人格欄位的口頭禪會先遮蔽成「口頭禪略」；生成、局部修訂與全章複掃都會攔截員工口頭禪外洩（例如「讓我再寫一句就好」），含外洩句的章節也不能設為定稿，避免人設台詞混進正文。
+- **三級大綱（與生成串接）**：第一級總綱（故事聖經）→ 第二級卷綱 → 第三級章綱（目標、阻礙、轉折、代價、鉤子）＋場景細綱（`[x]` 已完成／`[ ]` 待寫），卡關時由總編依這三級推演三個走向、老闆拍板（`outlines.json`）。「三級串接檢查」卡用四步（總綱／卷綱／章綱／生成）顯示本章哪一級還沒接上，點擊即可跳去補。生成、審稿、修訂、鉤子審核與劇情推演都由後端把 **所屬卷綱＋章綱＋已拍板走向＋場景細綱** 一起注入提示；主筆規則要求採用拍板走向、依序完成 `[ ]`、不重寫 `[x]`、不提前透支卷尾高潮。故事構想可留空，前端會自動帶入大綱草稿（已拍板走向優先），後端也接受空構想並回傳 `meta.auto_brief`／`meta.outline_injected`；拍板走向只覆寫空白或先前的拍板草稿，保留老闆手寫的構想；鉤子審核與劇情推演前會先自動存下畫面上的章綱。
+- **讀稿室與退修單**：`檢討 → 局部重寫 → 複核` 三階段；退修單強制列出至少 3 個具體缺點（位置、原文引用、修改指令），主筆只重寫被勾選退修點所在段落，其餘段落一字不動，修訂稿先進草稿，老闆按下儲存前原稿不覆寫，最多 3 輪。局部重寫結束會再全章掃描一次員工口頭禪外洩並自動清除；另提供 4–5 組專業視角陪審團獨立審稿（受控員工角色扮演、口頭禪先行遮蔽）、黃金三章嚴格門檻與引擎效能面板。
+- **營運追蹤看板**：全書目標、每日產出（對照 1500–2500 字）、初審退修率、伏筆回收、角色狀態與好感度、章節 Kanban（`tracker.json`）。
+- **製作看板/SOP**：網頁內建 8GB 單機生產流程與硬體守則。
+- **GGUF 生成**：本機 `llama-cli`（CUDA/Metal/Vulkan），不呼叫雲端 API。可設定模型路徑、llama-cli 路徑、GPU 層數、ctx、溫度、repeat penalty、top_p。
+- **Obsidian**：匯入 Vault Markdown，或匯出到 Vault 的 `Rust Writing Studio/`。
+- **Skills**：內建章節/大綱/對話/審稿/修訂/校對，可新增 Markdown Skill；「一鍵安裝技能包」（`POST /api/skills/install`）會遞迴掃描 `studio-data/skills/**/SKILL.md`（深度上限 5、跳過點開頭與 `_` 開頭目錄及建置目錄），安裝成頂層 `<slug>.md` 並加上 `installed_from` 來源標記；重複執行為冪等，不覆寫任何既有檔案，自訂技能 ID 可含中文。
+- **品質與價值海報**：`docs/studio-quality-poster.html`（1200×1600 原始碼）與 `docs/studio-quality-poster.png`（渲染成品）。
 
-任何浪漫或親密情節的角色必須明確成年且彼此合意；不支援未成年人性化內容、強迫或剝削。
+任何浪漫或親密情節的角色必須明確成年且彼此合意；不支援未成年人性化內容、強迫或剝削。生成提示使用通用輕小說技巧，不仿寫特定在世作家的獨特文風。
 
-## 主要 API
+## 資料與注意事項
 
-- `GET /api/health`：服務狀態、版本與目前啟用引擎
-- `GET /api/workspace`：章節、成員、設定、故事聖經、大綱、追蹤與 `ai_status`
-- `POST /api/ai/test`：測試目前 AI 引擎連線與延遲
-- `POST /api/settings/runtime`：更新 `ai_engine`、`gemini_model` 與本機推論參數
-- `POST /api/generate`：依角色與 Skill 生成章節內容（回傳 `meta` 執行摘要）
-- `POST /api/plot/options`：總編結構化推演劇情走向
-- `POST /api/review/tickets`、`POST /api/review/revise`：結構化退修單審稿與局部重寫
-- `POST /api/lore/extract`、`POST /api/lore/commit`：設定師提取與審核回寫
-- `POST /api/chapter`、`PUT /api/chapter/:id`、`DELETE /api/chapter/:id`、`POST /api/chapter/:id/status`
-- `GET/PUT /api/bible`、`POST /api/model/select`、`POST /api/model/upload`
-- `POST /api/vault`、`GET /api/vault/notes`、`POST /api/vault/import`、`POST /api/vault/export`
-- `GET /api/skills`、`POST /api/skills`、`POST /api/skills/install`
+- 設定存於 `studio-data/settings.json`；章節狀態存於 `studio-data/chapter_meta.json`；故事聖經存於 `studio-data/bible.md`。
+- 工作室制度資料：`team.json`（成員與權限）、`outlines.json`（三級大綱與劇情走向）、`reviews.json`（退修單與複核歷史）、`lore_suggestions.json`（設定提案）、`tracker.json`（KPI、伏筆與角色追蹤）；日期 key 以 UTC+8 計算。
+- 模型上傳上限 20 GB；建議直接填本機路徑避免複製大檔。
+- 預設只監聽 `127.0.0.1`。不要在未加入身分驗證與傳輸保護時公開到不受信任網路。
+
+## API
+
+- `GET /api/health`：服務狀態
+- `GET /api/workspace`：章節、成員、設定、故事聖經
+- `POST /api/chapter`、`PUT /api/chapter/{id}`、`DELETE /api/chapter/{id}`：章節 CRUD
+- `POST /api/chapter/{id}/status`：更新章節狀態（draft/review/final）；`POST /api/chapter/order`：調整章節順序
+- `GET/PUT /api/bible`：讀寫故事聖經
+- `POST /api/team`、`PUT/DELETE /api/team/{id}`：新增、更新、解僱虛擬成員（含權限、提示詞、溫度）
+- `POST /api/outline/volume`、`DELETE /api/outline/volume/{id}`、`PUT /api/outline/chapter/{id}`：三級大綱
+- `POST /api/plot/options`、`POST /api/plot/choose`：推演三個劇情走向與拍板
+- `POST /api/review/tickets`、`POST /api/review/panel`、`POST /api/review/revise`：退修單、專業視角陪審團、局部重寫
+- `POST /api/lore/extract`、`POST /api/lore/apply`、`POST /api/lore/{id}/dismiss`：設定提案提取、套用、忽略
+- `PUT /api/tracker/goals`、`POST /api/tracker/foreshadow`、`DELETE /api/tracker/foreshadow/{id}`、`POST /api/tracker/character`、`DELETE /api/tracker/character/{id}`：KPI／伏筆／角色追蹤
+- `GET /api/models`、`POST /api/model/select`、`POST /api/model/upload`：列出、設定或上傳 GGUF
+- `POST /api/settings/runtime`：設定 llama-cli / GPU 層數 / ctx / temp / repeat / top_p
+- `GET /api/engine`、`POST /api/engine/benchmark`：引擎狀態與效能測試
+- `POST /api/generate`：本機模型生成（含 300 秒逾時、職務權限檢查；受控員工角色扮演提示，口頭禪先遮蔽再注入；正文與修訂輸出攔截員工口頭禪外洩；省略 `role` 時依技能自動對應；有 `chapter_id` 時自動注入三級大綱，`brief` 可留空但需先有章綱，回傳 `meta.outline_injected`／`meta.auto_brief`）
+- `POST /api/vault`、`GET /api/vault/notes`、`POST /api/vault/import`、`POST /api/vault/export`：Obsidian 互通
+- `GET /api/skills`、`POST /api/skills`：列出與新增 Skills；`POST /api/skills/install`：一鍵安裝 `skills/**/SKILL.md`
