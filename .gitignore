@@ -1,6 +1,4 @@
 /target/
-/node_modules/
-/dist/
 .env
 .env.local
 .env.*.local
@@ -10,4 +8,5 @@
 *.swo
 /logs/
 /studio-data/
+/exports/
 /studio-run.log
