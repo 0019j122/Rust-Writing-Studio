@@ -1,4 +1,11 @@
 /target/
+/node_modules/
+/dist/
+.env
+.env.local
+.env.*.local
+.DS_Store
+*.log
 *.swp
 *.swo
 /logs/

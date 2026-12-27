@@ -1,0 +1,5 @@
+{
+  "name": "紙鳶 Studio — 輕小說工作室",
+  "description": "輕小說寫作產線工作室：章節管理、故事聖經、三級大綱、退修單檢討流程、營運追蹤、工作室編制、Obsidian 互通與自訂 Skills。",
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
