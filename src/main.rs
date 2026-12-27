@@ -19,6 +19,7 @@ use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
 };
 
+mod audit;
 mod engine;
 mod studio;
 
@@ -1394,6 +1395,7 @@ async fn main() {
         .route("/", get(index))
         .route("/api/health", get(|| async { Json(json!({"ok": true})) }))
         .route("/api/workspace", get(workspace))
+        .route("/api/audit", get(workspace_audit))
         .route("/api/chapter", post(create_chapter))
         .route(
             "/api/chapter/{id}",
@@ -1936,11 +1938,11 @@ async fn load_chapter_file(state: &AppState, id: &str) -> Result<(String, String
     Ok((title, body))
 }
 
-async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let mut entries = fs::read_dir(state.root.join("chapters"))
+async fn load_chapters(root: &FsPath) -> Result<Vec<Chapter>, ApiError> {
+    let mut entries = fs::read_dir(root.join("chapters"))
         .await
         .map_err(ApiError::internal)?;
-    let meta = read_chapter_meta(&state.root).await;
+    let meta = read_chapter_meta(root).await;
     let mut chapters = Vec::new();
     while let Some(entry) = entries.next_entry().await.map_err(ApiError::internal)? {
         if entry.path().extension().is_some_and(|ext| ext == "md") {
@@ -1993,6 +1995,20 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
             .then_with(|| left.id.cmp(&right.id))
             .then_with(|| right.updated.cmp(&left.updated))
     });
+    Ok(chapters)
+}
+
+fn model_file_exists(settings: &Settings) -> Option<bool> {
+    settings
+        .model_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .map(|path| FsPath::new(path).is_file())
+}
+
+async fn workspace_audit(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let chapters = load_chapters(&state.root).await?;
     let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
     let bible = read_bible(&state.root).await;
     let team = read_team(&state.root).await;
@@ -2000,6 +2016,39 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
     let tracker = read_tracker(&state.root).await;
     let lore = read_lore(&state.root).await;
     let reviews = read_reviews(&state.root).await;
+    Ok(Json(audit::build_report(
+        &chapters,
+        &team,
+        &bible,
+        &settings,
+        &reviews,
+        &tracker,
+        &lore,
+        &outline,
+        model_file_exists(&settings),
+    )))
+}
+
+async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let chapters = load_chapters(&state.root).await?;
+    let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    let bible = read_bible(&state.root).await;
+    let team = read_team(&state.root).await;
+    let outline = read_outline(&state.root).await;
+    let tracker = read_tracker(&state.root).await;
+    let lore = read_lore(&state.root).await;
+    let reviews = read_reviews(&state.root).await;
+    let audit_report = audit::build_report(
+        &chapters,
+        &team,
+        &bible,
+        &settings,
+        &reviews,
+        &tracker,
+        &lore,
+        &outline,
+        model_file_exists(&settings),
+    );
     let lore_pending: Vec<LoreSuggestion> = lore
         .suggestions
         .into_iter()
@@ -2029,6 +2078,7 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
         "lore_pending": lore_pending,
         "reviews_latest": reviews.latest,
         "review_summary": review_summary(&reviews),
+        "audit": audit_report,
     })))
 }
 

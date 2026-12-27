@@ -505,6 +505,56 @@
     .affection .progress-bar { flex: 1; height: 6px; }
     .affection-num { min-width: 38px; color: var(--ink-soft); font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
 
+    /* Studio audit */
+    .audit-strip { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 13px 18px; margin-bottom: 16px; }
+    .audit-strip-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .audit-strip-score { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border-radius: 12px; background: var(--plum-soft); color: var(--plum-dark); font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .audit-hero { display: flex; align-items: stretch; gap: 18px; flex-wrap: wrap; padding: 20px; margin-bottom: 16px; }
+    .audit-score-block { min-width: 220px; flex: 0 0 240px; padding-right: 18px; border-right: 1px solid var(--line); }
+    .audit-score { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; }
+    .audit-score-num { font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+    .audit-score-num.grade-A { color: var(--sage); }
+    .audit-score-num.grade-B { color: #6f8a56; }
+    .audit-score-num.grade-C { color: var(--gold); }
+    .audit-score-num.grade-D, .audit-score-num.grade-E { color: var(--danger); }
+    .audit-grade { color: var(--ink-soft); font-size: 13px; font-weight: 700; }
+    .audit-score-label { margin-top: 8px; color: var(--ink); font-size: 12.5px; font-weight: 650; }
+    .audit-score-note { margin-top: 6px; color: var(--muted); font-size: 10.5px; line-height: 1.6; }
+    .audit-summary-grid { display: grid; flex: 1 1 320px; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-content: center; }
+    .audit-kpi { padding: 13px 12px; border: 1px solid var(--line); border-radius: 11px; background: #fcfaf6; text-align: center; }
+    .audit-kpi b { display: block; font-size: 24px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .audit-kpi span { display: block; margin-top: 4px; color: var(--muted); font-size: 10.5px; font-weight: 600; }
+    .audit-kpi.error b { color: var(--danger); }
+    .audit-kpi.warning b { color: #9a6f26; }
+    .audit-kpi.info b { color: var(--plum); }
+    .audit-kpi.pass b { color: var(--sage); }
+    .audit-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .audit-metric { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; }
+    .audit-metric span { display: block; color: var(--muted); font-size: 10.5px; }
+    .audit-metric b { display: inline-block; margin-top: 5px; color: var(--ink); font-size: 19px; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .audit-metric small { margin-left: 3px; color: var(--muted); font-size: 10px; }
+    .audit-issues { display: grid; gap: 10px; }
+    .audit-issue { padding: 13px 14px; border: 1px solid var(--line); border-left: 4px solid #c9bfb0; border-radius: 10px; background: #fcfaf6; }
+    .audit-issue.error { border-left-color: var(--danger); background: #fcf6f4; }
+    .audit-issue.warning { border-left-color: var(--gold); background: #fdfaf4; }
+    .audit-issue.info { border-left-color: var(--plum); }
+    .audit-issue-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .audit-issue-head strong { font-size: 12.5px; }
+    .audit-category { margin-left: auto; color: var(--muted); font-size: 10.5px; }
+    .audit-issue-detail { margin-top: 6px; color: var(--ink-soft); font-size: 11.5px; line-height: 1.7; }
+    .audit-issue-action { margin-top: 9px; }
+    .audit-passed { display: grid; gap: 8px; }
+    .audit-pass-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fbfaf7; }
+    .audit-pass-mark { display: grid; width: 22px; height: 22px; flex: 0 0 22px; place-items: center; border-radius: 50%; background: var(--sage-soft); color: var(--sage); font-size: 11px; font-weight: 800; }
+    .audit-pass-row > div { flex: 1; min-width: 0; }
+    .audit-pass-row b { display: block; font-size: 12px; }
+    .audit-pass-row span:not(.audit-pass-mark):not(.badge) { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+    @media (max-width: 900px) {
+      .audit-score-block { flex: 1 1 100%; padding-right: 0; padding-bottom: 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .audit-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .audit-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
     /* Bible quick builder */
     .chip.active { border-color: var(--plum); background: var(--plum-soft); color: var(--plum-dark); font-weight: 600; }
     .bible-builder { padding: 18px; margin-bottom: 16px; }
@@ -675,7 +725,7 @@
       }
     });
 
-    const validPages = ["home", "write", "outline", "bible", "review", "sop", "team", "integrations", "skills"];
+    const validPages = ["home", "write", "outline", "bible", "review", "sop", "audit", "team", "integrations", "skills"];
     const requestedPage = new URLSearchParams(location.search).get("page");
     const state = {
       page: validPages.includes(requestedPage) ? requestedPage : "home",
@@ -689,6 +739,7 @@
       lorePending: [],
       reviewsLatest: {},
       reviewSummary: { total: 0, revise: 0, pass: 0, rejection_rate: 0, avg_score: 0, all_runs: 0 },
+      audit: null,
       selected: null,
       drafts: {},
       undo: {},
@@ -727,6 +778,7 @@
       { id: "bible", icon: "book", label: "故事聖經", group: "創作" },
       { id: "review", icon: "review", label: "閱讀與檢討", group: "編輯" },
       { id: "sop", icon: "kanban", label: "製作看板/SOP", group: "編輯" },
+      { id: "audit", icon: "check", label: "工作室健檢", group: "編輯" },
       { id: "team", icon: "users", label: "工作室編制", group: "編輯" },
       { id: "integrations", icon: "cpu", label: "模型與硬體", group: "資源" },
       { id: "skills", icon: "sparkles", label: "Skills 工具箱", group: "資源" },
@@ -1376,6 +1428,7 @@
       state.lorePending = workspace.lore_pending || [];
       state.reviewsLatest = workspace.reviews_latest || {};
       state.reviewSummary = { total: 0, revise: 0, pass: 0, rejection_rate: 0, avg_score: 0, all_runs: 0, ...(workspace.review_summary || {}) };
+      state.audit = workspace.audit || null;
       state.models = models.models || [];
       state.modelDir = models.directory || "";
       const customSkills = (skills.custom || []).map(skill => ({
@@ -1390,6 +1443,25 @@
       if (state.foreshadowEditing && !(state.tracker.foreshadowing || []).some(item => item.id === state.foreshadowEditing)) state.foreshadowEditing = null;
       if (state.characterEditing && !(state.tracker.characters || []).some(item => item.id === state.characterEditing)) state.characterEditing = null;
       render();
+    }
+
+    async function refreshAudit(button) {
+      if (state.busy) return;
+      if (button) {
+        button.disabled = true;
+        button.textContent = "健檢中…";
+      }
+      try {
+        state.audit = await api("/api/audit");
+        render();
+        toast(`工作室健檢完成：${state.audit.grade} 級 ${state.audit.score} 分`);
+      } catch (error) {
+        if (button && button.isConnected) {
+          button.disabled = false;
+          button.textContent = "↻ 重新健檢";
+        }
+        throw error;
+      }
     }
 
     function toast(message, error = false) {
@@ -1484,13 +1556,20 @@
       const activeChapter = state.chapters.find(c => c.status !== "final") || state.chapters[0];
       const latest = state.chapters.slice(0, 6);
       const pct = n => total ? `${Math.round((n / total) * 100)}%` : "0%";
+      const audit = state.audit;
+      const auditSummary = audit?.summary || {};
+      const auditNeedsAttention = Boolean(audit && ((auditSummary.errors || 0) > 0 || (auditSummary.warnings || 0) > 0));
 
       const alerts = [];
       if (!state.settings.model_path) alerts.push("尚未設定 GGUF 模型，無法執行本機生成");
       if (!bibleReady) alerts.push("故事聖經尚未建立，建議先寫角色與規則防止 8GB 模型前後漂移");
       if (state.lorePending.length) alerts.push(`設定師有 ${state.lorePending.length} 筆故事聖經更新提案等待審核`);
       if (reviews > 0) alerts.push(`目前有 ${reviews} 章在「待檢討」等待陪審團審稿`);
-      const alertPage = !state.settings.model_path ? "integrations" : !bibleReady || state.lorePending.length ? "bible" : "review";
+      if (auditNeedsAttention) alerts.push(`工作室健檢 ${audit.grade} 級（${audit.score} 分）：${auditSummary.errors || 0} 項錯誤、${auditSummary.warnings || 0} 項警告待處理`);
+      const alertPage = !state.settings.model_path ? "integrations" : !bibleReady || state.lorePending.length ? "bible" : auditNeedsAttention ? "audit" : "review";
+      const auditStrip = audit
+        ? `<div class="card audit-strip"><div class="audit-strip-left"><span class="audit-strip-score">${esc(String(audit.score))}</span><div><strong>工作室健檢・${esc(audit.grade || "?")} 級</strong><div class="hint">錯誤 ${auditSummary.errors ?? 0} · 警告 ${auditSummary.warnings ?? 0} · 提醒 ${auditSummary.infos ?? 0} · 已通過 ${auditSummary.passed ?? 0}/${auditSummary.total ?? 0}</div></div></div><button class="button secondary small" data-page="audit">查看健檢報告 →</button></div>`
+        : "";
 
       const chief = teamMember("chief_editor");
       const writer = teamMember("lead_writer");
@@ -1512,6 +1591,7 @@
       (alerts.length
         ? `<div class="alert-bar"><span><strong>老闆提醒：</strong>${esc(alerts.join("　·　"))}</span><button class="button secondary xs" data-page="${alertPage}">立即處理 →</button></div>`
         : `<div class="alert-bar ok"><span><strong>產線狀態良好：</strong>模型與故事聖經都已就緒，可穩定進行分段生成與審稿出貨。</span><button class="button secondary xs" data-page="sop">開啟看板 →</button></div>`) +
+      auditStrip +
       `<div class="grid stats">
         <div class="card stat"><div class="stat-top"><span>作品章節</span><span class="stat-symbol">${icon("book")}</span></div><div class="stat-number">${total}</div><div class="stat-note">定稿 ${finals} · 待檢討 ${reviews} · 草稿 ${drafts}</div></div>
         <div class="card stat"><div class="stat-top"><span>累計字數</span><span class="stat-symbol">${icon("pen")}</span></div><div class="stat-number">${words.toLocaleString()}</div><div class="stat-note">今日 ${signed(todayWords())} 字（日目標 ${fmtGoal(state.tracker.daily_goal)}）· 書籍目標 ${Math.round((words / Math.max(1, state.tracker.book_goal)) * 100)}%</div></div>
@@ -2625,6 +2705,87 @@
       </section>`;
     }
 
+    function auditPage() {
+      const audit = state.audit;
+      const refreshButton = `<button class="button secondary" data-action="run-audit" ${state.busy ? "disabled" : ""}>↻ 重新健檢</button>`;
+      const actionButton = (check, cls = "secondary xs") => {
+        const action = check.action;
+        if (!action || !action.page) return "";
+        const label = esc(action.label || "前往處理");
+        if (action.page === "review" && check.chapter_id) return `<button class="button ${cls}" data-review-open="${esc(check.chapter_id)}">${label} →</button>`;
+        if (action.page === "write" && check.chapter_id) return `<button class="button ${cls}" data-open="${esc(check.chapter_id)}">${label} →</button>`;
+        if (action.page === "outline" && check.chapter_id) return `<button class="button ${cls}" data-outline-open="${esc(check.chapter_id)}">${label} →</button>`;
+        return `<button class="button ${cls}" data-page="${esc(action.page)}">${label} →</button>`;
+      };
+      if (!audit) {
+        return heading("Edit · 工作室健檢", "替整間工作室做一次健康檢查。", "檢查產線準備、內容品質、檢討流程、公司治理與資料一致性。", refreshButton) +
+          `<div class="card"><div class="empty"><div class="empty-box"><div class="empty-title">正在等待健檢報告</div>載入工作區資料後會自動產生報告；也可以按右上角重新健檢。<br><button class="button small" data-action="run-audit">立即健檢</button></div></div></div>`;
+      }
+      const summary = audit.summary || {};
+      const metrics = audit.metrics || {};
+      const checks = audit.checks || [];
+      const sevRank = { error: 0, warning: 1, info: 2 };
+      const failed = checks.filter(check => !check.ok).sort((a, b) => (sevRank[a.severity] ?? 3) - (sevRank[b.severity] ?? 3));
+      const passed = checks.filter(check => check.ok);
+      const meta = {
+        error: ["需立即處理", "high"],
+        warning: ["警告", "medium"],
+        info: ["提醒", "low"],
+      };
+      const gradeText = { A: "健康・可穩定出貨", B: "良好・有小瑕疵待修", C: "注意・多處待處理", D: "警戒・先補制度與內容", E: "危急・暫停出貨先檢修" }[audit.grade] || "";
+      const metricItems = [
+        ["正文章節", metrics.chapters ?? 0, "章"],
+        ["正文字數", Number(metrics.words || 0).toLocaleString(), "字"],
+        ["定稿", metrics.finals ?? 0, "章"],
+        ["待解退修單", metrics.unresolved_tickets ?? 0, "張"],
+        ["待審設定提案", metrics.pending_lore ?? 0, "筆"],
+        ["工作室成員", `${metrics.staff ?? 0}／核心 ${metrics.core_staff ?? 0}`, "位"],
+        ["閱讀檢討組", metrics.readers ?? 0, "位"],
+        ["未回收伏筆", metrics.open_foreshadowing ?? 0, "筆"],
+        ["孤兒伏筆", metrics.orphan_foreshadowing ?? 0, "筆"],
+        ["誤存為章節的聖經", metrics.misplaced_bible_chapters ?? 0, "章"],
+      ];
+      return heading(
+        "Edit · 工作室健檢",
+        "一間工作室，也要定期健檢。",
+        "以固定規則檢查產線準備、內容品質、檢討流程、公司治理與資料一致性；每項錯誤 -15 分、警告 -6 分、提醒 -1 分。點擊待處理項目的按鈕即可跳到對應頁面修正。",
+        `${refreshButton}<button class="button secondary" data-page="sop">製作看板 →</button>`
+      ) +
+      `<div class="audit-hero card">
+        <div class="audit-score-block">
+          <div class="eyebrow">工作室健康分</div>
+          <div class="audit-score"><span class="audit-score-num grade-${esc(audit.grade)}">${esc(String(audit.score))}</span><span class="audit-grade">${esc(audit.grade || "?")} 級</span></div>
+          <div class="audit-score-label">${esc(gradeText)}</div>
+          <div class="audit-score-note">更新於 ${stamp(audit.generated_at)} · 共 ${summary.total ?? checks.length} 項檢查</div>
+        </div>
+        <div class="audit-summary-grid">
+          <div class="audit-kpi error"><b>${summary.errors ?? 0}</b><span>錯誤</span></div>
+          <div class="audit-kpi warning"><b>${summary.warnings ?? 0}</b><span>警告</span></div>
+          <div class="audit-kpi info"><b>${summary.infos ?? 0}</b><span>提醒</span></div>
+          <div class="audit-kpi pass"><b>${summary.passed ?? passed.length}</b><span>已通過</span></div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div><div class="card-title">營運指標</div><div class="card-sub">從目前章節、檢討、追蹤與編制資料即時統計</div></div><span class="eyebrow">METRICS</span></div>
+        <div class="card-body"><div class="audit-metrics">${metricItems.map(item => `<div class="audit-metric"><span>${esc(item[0])}</span><b>${esc(String(item[1]))}</b><small>${esc(item[2])}</small></div>`).join("")}</div></div>
+      </div>
+      <article class="card" style="margin-bottom:16px">
+        <div class="card-head"><div><div class="card-title">待處理項目（${failed.length}）</div><div class="card-sub">依錯誤 → 警告 → 提醒排序；修完後重新健檢確認分數</div></div><span class="eyebrow">ACTION ITEMS</span></div>
+        <div class="card-body">${failed.length ? `<div class="audit-issues">${failed.map(check => {
+          const severity = meta[check.severity] || ["提醒", "low"];
+          return `<div class="audit-issue ${esc(check.severity)}">
+            <div class="audit-issue-head"><span class="badge ${severity[1]}">${severity[0]}</span><strong>${esc(check.title)}</strong><span class="audit-category">${esc(check.category || "")}</span></div>
+            <div class="audit-issue-detail">${esc(check.detail || "")}</div>
+            <div class="audit-issue-action">${actionButton(check)}</div>
+          </div>`;
+        }).join("")}</div>` : `<div class="empty"><div class="empty-title">全部檢查通過，可以安心出貨。</div>維持目前的產線、檢討與職務分工節奏即可。</div>`}</div>
+      </article>
+      <article class="card">
+        <div class="card-head"><div><div class="card-title">已通過檢查（${passed.length}）</div><div class="card-sub">這些制度與內容目前沒有偵測到問題</div></div><span class="eyebrow">PASSED</span></div>
+        <div class="card-body"><div class="audit-passed">${passed.map(check => `<div class="audit-pass-row"><span class="audit-pass-mark">✓</span><div><b>${esc(check.title)}</b><span>${esc(check.detail || "")}</span></div><span class="badge final">${esc(check.category || "")}</span></div>`).join("") || `<div class="empty">尚無通過項目。</div>`}</div></div>
+      </article>`;
+    }
+
     function teamPage() {
       const team = state.team || [];
       const core = team.filter(member => member.core);
@@ -2921,6 +3082,7 @@
         bible: ["故事聖經", biblePage],
         review: ["閱讀與檢討", reviewPage],
         sop: ["製作看板/SOP", sopPage],
+        audit: ["工作室健檢", auditPage],
         team: ["工作室編制", teamPage],
         integrations: ["模型與硬體", integrationsPage],
         skills: ["Skills 工具箱", skillsPage],
@@ -2946,6 +3108,25 @@
         state.reviewChapterId = el.dataset.open;
         state.outlineChapterId = el.dataset.open;
         state.page = "write";
+        render();
+      }));
+      document.querySelectorAll("[data-review-open]").forEach(el => el.addEventListener("click", () => {
+        if (state.busy) return;
+        captureEditor();
+        state.selected = el.dataset.reviewOpen;
+        state.reviewChapterId = el.dataset.reviewOpen;
+        state.outlineChapterId = el.dataset.reviewOpen;
+        state.review = "";
+        state.page = "review";
+        render();
+      }));
+      document.querySelectorAll("[data-outline-open]").forEach(el => el.addEventListener("click", () => {
+        if (state.busy) return;
+        captureEditor();
+        state.selected = el.dataset.outlineOpen;
+        state.reviewChapterId = el.dataset.outlineOpen;
+        state.outlineChapterId = el.dataset.outlineOpen;
+        state.page = "outline";
         render();
       }));
       document.querySelectorAll("[data-delete-chapter]").forEach(el => el.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); deleteChapter(el.dataset.deleteChapter); }));
@@ -3399,6 +3580,7 @@
         if (action === "create-team") return await createTeamMember(button);
         if (action === "delete-team") return await deleteTeamMember(button, id);
         if (action === "install-skills") return await installSkills(button);
+        if (action === "run-audit") return await refreshAudit(button);
 
         if (action === "load-model") return await loadModel(button);
         if (action === "save-runtime") return await saveRuntimeSettings(button);
