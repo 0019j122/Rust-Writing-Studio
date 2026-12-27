@@ -473,6 +473,151 @@ fn normalize_severity(value: &str) -> String {
     }
 }
 
+fn find_json_string_end(text: &str) -> Option<usize> {
+    if !text.starts_with('"') {
+        return None;
+    }
+    let mut escaped = false;
+    for (index, ch) in text.char_indices().skip(1) {
+        if escaped {
+            escaped = false;
+        } else if ch == '\\' {
+            escaped = true;
+        } else if ch == '"' {
+            return Some(index);
+        }
+    }
+    None
+}
+
+fn escape_json_fragment(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 8);
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' | '\r' | '\t' => out.push(' '),
+            value if (value as u32) < 0x20 => {}
+            value => out.push(value),
+        }
+    }
+    out
+}
+
+fn normalize_loose_json_value(value: &str) -> String {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return "\"\"".to_owned();
+    }
+    if matches!(trimmed.as_bytes()[0], b'{' | b'[') {
+        return trimmed.to_owned();
+    }
+    if trimmed.starts_with('"') {
+        if serde_json::from_str::<Value>(trimmed).is_ok() {
+            return trimmed.to_owned();
+        }
+        let inner = trimmed.strip_prefix('"').unwrap_or(trimmed);
+        let inner = inner.strip_suffix('"').unwrap_or(inner);
+        return format!("\"{}\"", escape_json_fragment(inner));
+    }
+    if trimmed == "true" || trimmed == "false" || trimmed == "null" || trimmed.parse::<f64>().is_ok()
+    {
+        return trimmed.to_owned();
+    }
+    format!("\"{}\"", escape_json_fragment(trimmed))
+}
+
+/// 本機小模型常吐出「幾乎正確」的 JSON：漏開引號（`"quote": 「…」`）、字串內未轉義引號、
+/// 尾逗號。逐行修補後再交給 serde_json；修不動就讓呼叫端走原本的錯誤路徑。
+fn repair_loose_json(raw: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for raw_line in raw.replace("\r\n", "\n").lines() {
+        let line = raw_line.trim_end();
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let kv = if trimmed.starts_with('"') {
+            find_json_string_end(trimmed).and_then(|key_end| {
+                let rest = trimmed[key_end + 1..].trim_start().strip_prefix(':')?;
+                let rest = rest.trim_start();
+                let (value, comma) = match rest.strip_suffix(',') {
+                    Some(value) => (value.trim_end(), true),
+                    None => (rest.trim_end(), false),
+                };
+                Some((trimmed[..=key_end].to_owned(), value.to_owned(), comma))
+            })
+        } else {
+            None
+        };
+        if let Some((key, value, comma)) = kv {
+            let fixed = normalize_loose_json_value(&value);
+            out.push(format!("{key}: {fixed}{}", if comma { "," } else { "" }));
+            continue;
+        }
+        if (trimmed.starts_with('}') || trimmed.starts_with(']'))
+            && let Some(last) = out.last_mut()
+            && last.trim_end().ends_with(',')
+        {
+            let cut = last.trim_end().len() - 1;
+            last.truncate(cut);
+        }
+        out.push(line.to_owned());
+    }
+    out.join("\n")
+}
+
+/// 掃出文字中所有「最外層」的 JSON 物件（尊重字串與跳脫），用於模型把標頭與票券拆成多個物件輸出時。
+fn json_object_chunks(raw: &str) -> Vec<&str> {
+    let mut chunks = Vec::new();
+    let mut start: Option<usize> = None;
+    let mut depth = 0i32;
+    let mut in_string = false;
+    let mut escaped = false;
+    for (index, ch) in raw.char_indices() {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_string = true,
+            '{' => {
+                if depth == 0 {
+                    start = Some(index);
+                }
+                depth += 1;
+            }
+            '}' => {
+                depth -= 1;
+                if depth == 0
+                    && let Some(begin) = start.take()
+                {
+                    chunks.push(&raw[begin..=index]);
+                }
+                if depth < 0 {
+                    depth = 0;
+                }
+            }
+            _ => {}
+        }
+    }
+    chunks
+}
+
+fn looks_like_ticket_object(value: &Value) -> bool {
+    ["issue", "instruction", "type", "severity", "quote", "location"]
+        .iter()
+        .any(|key| value.get(*key).is_some())
+        && value.get("tickets").is_none()
+        && value.get("verdict").is_none()
+}
+
 fn parse_review_record(
     raw: &str,
     chapter_id: &str,
@@ -484,29 +629,62 @@ fn parse_review_record(
     let mut score_value: i64 = -1;
     let mut summary = String::new();
     let mut items: Vec<Value> = Vec::new();
-    let parsed_object = json_slice(raw, '{', '}')
-        .and_then(|slice| serde_json::from_str::<Value>(slice).ok())
+    let mut parsed_any = false;
+    let whole = json_slice(raw, '{', '}')
+        .and_then(|slice| {
+            serde_json::from_str::<Value>(slice)
+                .ok()
+                .or_else(|| serde_json::from_str::<Value>(&repair_loose_json(slice)).ok())
+        })
         .filter(|value| value.is_object());
-    if let Some(value) = parsed_object {
-        verdict_raw = value_to_string(&value, &["verdict", "result", "decision"]);
-        score_value = value
-            .get("score")
-            .and_then(|item| {
-                item.as_i64()
-                    .or_else(|| item.as_str().and_then(|text| text.trim().parse::<i64>().ok()))
+    let parsed_values: Vec<Value> = if whole.is_some() {
+        whole.into_iter().collect()
+    } else {
+        json_object_chunks(raw)
+            .into_iter()
+            .filter_map(|chunk| {
+                serde_json::from_str::<Value>(chunk)
+                    .ok()
+                    .or_else(|| serde_json::from_str::<Value>(&repair_loose_json(chunk)).ok())
+                    .filter(|value| value.is_object())
             })
-            .unwrap_or(-1);
-        summary = value_to_string(&value, &["summary", "comment", "overall"]);
+            .collect()
+    };
+    for value in &parsed_values {
+        parsed_any = true;
+        if verdict_raw.is_empty() {
+            verdict_raw = value_to_string(value, &["verdict", "result", "decision"]);
+        }
+        if score_value < 0 {
+            score_value = value
+                .get("score")
+                .and_then(|item| {
+                    item.as_i64()
+                        .or_else(|| item.as_str().and_then(|text| text.trim().parse::<i64>().ok()))
+                })
+                .unwrap_or(-1);
+        }
+        if summary.is_empty() {
+            summary = value_to_string(value, &["summary", "comment", "overall"]);
+        }
+        let mut has_array = false;
         for key in ["tickets", "issues", "items", "revisions", "problems"] {
             if let Some(array) = value.get(key).and_then(|item| item.as_array()) {
-                items = array.clone();
+                items.extend(array.iter().cloned());
+                has_array = true;
                 break;
             }
         }
-    } else {
+        if !has_array && looks_like_ticket_object(value) {
+            items.push(value.clone());
+        }
+    }
+    if !parsed_any {
         // 少數模型會直接輸出 tickets 陣列，沒有外層物件。
         let slice = json_slice(raw, '[', ']').ok_or_else(preview)?;
-        items = serde_json::from_str::<Vec<Value>>(slice).map_err(|_| preview())?;
+        items = serde_json::from_str::<Vec<Value>>(slice)
+            .or_else(|_| serde_json::from_str::<Vec<Value>>(&repair_loose_json(slice)))
+            .map_err(|_| preview())?;
     }
 
     let verdict_lower = verdict_raw.trim().to_lowercase();
@@ -927,6 +1105,84 @@ fn strip_output_wrapper(raw: &str) -> String {
     text.trim().to_owned()
 }
 
+/// 局部重寫只該替換一個段落；小模型偶爾會多吐前後段落，造成修訂稿重複。
+#[cfg(test)]
+fn keep_first_paragraph(text: &str) -> String {
+    let normalized = text.replace("\r\n", "\n");
+    let mut blocks = normalized
+        .split("\n\n")
+        .map(str::trim)
+        .filter(|block| !block.is_empty());
+    blocks.next().unwrap_or_default().to_owned()
+}
+
+fn compact_for_compare(text: &str) -> String {
+    text.chars().filter(|ch| !ch.is_whitespace()).collect()
+}
+
+/// 清掉模型回吐的原段／前後段；若結果其實就是原段、前段或後段，回傳 None 讓呼叫端保留原段。
+fn sanitize_revised_paragraph(
+    raw: &str,
+    original: &str,
+    previous: Option<&str>,
+    next: Option<&str>,
+) -> Option<String> {
+    let normalized = raw.replace("\r\n", "\n");
+    let mut cleaned = normalized;
+    let stems: Vec<&str> = [Some(original), previous, next]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .filter(|stem| !stem.is_empty())
+        .collect();
+    for stem in &stems {
+        while let Some(position) = cleaned.find(stem) {
+            cleaned.replace_range(position..position + stem.len(), "\n\n");
+        }
+    }
+    let mut first = cleaned
+        .split("\n\n")
+        .map(str::trim)
+        .find(|block| !block.is_empty())?
+        .to_owned();
+    loop {
+        let before = first.clone();
+        for stem in &stems {
+            if let Some(rest) = first.strip_prefix(stem) {
+                first = rest.trim().to_owned();
+            }
+        }
+        if first.is_empty() || first == before {
+            break;
+        }
+    }
+    let target = compact_for_compare(&first);
+    if target.is_empty() {
+        return None;
+    }
+    let original_cmp = compact_for_compare(original);
+    if target == original_cmp {
+        return None;
+    }
+    for neighbor in [previous, next].into_iter().flatten() {
+        let neighbor_cmp = compact_for_compare(neighbor);
+        if neighbor_cmp.is_empty() {
+            continue;
+        }
+        if target == neighbor_cmp {
+            return None;
+        }
+        let head_len = 12.min(neighbor_cmp.chars().count());
+        if head_len >= 8 {
+            let neighbor_head: String = neighbor_cmp.chars().take(head_len).collect();
+            if target.starts_with(&neighbor_head) {
+                return None;
+            }
+        }
+    }
+    Some(first)
+}
+
 pub(crate) async fn review_revise(
     State(state): State<AppState>,
     Json(request): Json<ReviewReviseRequest>,
@@ -1060,23 +1316,33 @@ pub(crate) async fn review_revise(
             ticket_lines,
             original
         ));
-        prompt.push_str("再次提醒：只輸出重寫後的這一段正文，不要標題、不要解釋、不要引號。\n[輸出]\n");
+        prompt.push_str("再次提醒：只輸出重寫後的這一段正文（單一段落、不要空行），不要標題、不要解釋、不要引號、不要重寫前後段落。\n[輸出]\n");
 
         let n_predict = ((count_non_ws(&original) as f32) * 1.9 + 140.0)
             .round()
             .clamp(220.0, 1000.0) as i32;
         let temperature = (writer.temperature - 0.12).clamp(0.35, 0.9);
+        let previous_text = if index > 0 {
+            Some(paragraphs[index - 1].clone())
+        } else {
+            None
+        };
+        let next_text = paragraphs.get(index + 1).cloned();
         match run_llama(&state, &settings, &prompt, n_predict, temperature, ctx_size).await {
             Ok(raw) => {
-                let revised = strip_output_wrapper(&raw);
-                if revised.is_empty() {
+                let Some(revised) = sanitize_revised_paragraph(
+                    &strip_output_wrapper(&raw),
+                    &original,
+                    previous_text.as_deref(),
+                    next_text.as_deref(),
+                ) else {
                     failures.push(json!({
                         "paragraph_index": index,
                         "ticket_ids": tickets.iter().map(|ticket| ticket.id).collect::<Vec<_>>(),
-                        "reason": "模型沒有輸出重寫段落。"
+                        "reason": "模型輸出重複了原段或相鄰段落，已忽略這次重寫。"
                     }));
                     continue;
-                }
+                };
                 paragraphs[index] = revised.clone();
                 let ids: Vec<u32> = tickets.iter().map(|ticket| ticket.id).collect();
                 applied_ids.extend(ids.iter().copied());
@@ -1184,7 +1450,9 @@ fn parse_lore_response(raw: &str) -> Result<(String, Vec<LoreEntry>), String> {
         }
     } else {
         let slice = json_slice(raw, '[', ']').ok_or_else(preview)?;
-        items = serde_json::from_str::<Vec<Value>>(slice).map_err(|_| preview())?;
+        items = serde_json::from_str::<Vec<Value>>(slice)
+            .or_else(|_| serde_json::from_str::<Vec<Value>>(&repair_loose_json(slice)))
+            .map_err(|_| preview())?;
     }
     let mut entries: Vec<LoreEntry> = Vec::new();
     for item in &items {
@@ -1568,3 +1836,67 @@ pub(crate) async fn delete_tracker_character(
 }
 
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_review_json_with_missing_quotes_and_trailing_commas() {
+        let raw = "{\n\"verdict\": \"revise\",\n\"score\": 58,\n\"summary\": \"節奏拖沓\",\n\"tickets\": [\n{\n\"type\": \"角色OOC\",\n\"severity\": \"medium\",\n\"location\": \"第2段\",\n\"quote\": 「真是的，這種天氣還敢來公會？」少女說。\",\n\"issue\": \"口吻失準\",\n\"instruction\": \"改成含蓄的嘲諷\",\n},\n]\n}";
+        let record = parse_review_record(raw, "c1", "第一章", 1).expect("parsed");
+        assert_eq!(record.verdict, "revise");
+        assert_eq!(record.score, 58);
+        assert_eq!(record.tickets.len(), 1);
+        assert_eq!(record.tickets[0].kind, "角色OOC");
+        assert!(record.tickets[0].quote.contains("真是的"));
+    }
+
+    #[test]
+    fn parses_split_header_and_ticket_objects() {
+        let raw = "{\"verdict\":\"revise\",\"score\":58,\"summary\":\"節奏與鉤子待修\"},\n{\"type\":\"節奏\",\"severity\":\"high\",\"location\":\"第12段\",\"quote\":\"跨坐在他腿上\",\"issue\":\"親密篇幅過長\",\"instruction\":\"壓縮為兩段\"},\n{\"type\":\"鉤子\",\"severity\":\"medium\",\"location\":\"結尾\",\"quote\":\"二十四\",\"issue\":\"鉤子偏弱\",\"instruction\":\"補一句敵軍壓境\"}";
+        let record = parse_review_record(raw, "c1", "第二章", 1).expect("parsed");
+        assert_eq!(record.verdict, "revise");
+        assert_eq!(record.score, 58);
+        assert_eq!(record.summary, "節奏與鉤子待修");
+        assert_eq!(record.tickets.len(), 2);
+        assert_eq!(record.tickets[0].kind, "節奏");
+        assert_eq!(record.tickets[1].kind, "鉤子");
+    }
+
+    #[test]
+    fn sanitizes_revised_paragraph_echoes() {
+        let original = "母親的臉他已經記不清了。";
+        let raw = "母親的臉他已經記不清了。\n\n他望向雪線，低聲報出數字。";
+        assert_eq!(
+            sanitize_revised_paragraph(raw, original, None, None).as_deref(),
+            Some("他望向雪線，低聲報出數字。")
+        );
+        let duplicate = "「可以嗎？」她輕聲問，手停在他胸口，等他的回答。";
+        assert_eq!(
+            sanitize_revised_paragraph(duplicate, "她沒有再問第三遍。", None, Some(duplicate)),
+            None
+        );
+        let prev = "薇蕾塔把名冊攤在書桌上。";
+        let raw = "薇蕾塔把名冊攤在書桌上。\n「這一欄被塗改過。」他說。";
+        assert_eq!(
+            sanitize_revised_paragraph(raw, "「奧托盤過存糧。」她說。", Some(prev), None).as_deref(),
+            Some("「這一欄被塗改過。」他說。")
+        );
+    }
+
+    #[test]
+    fn keep_first_paragraph_drops_overshoot() {
+        let text = "重寫後的第一段。\n\n模型多吐的下一段。";
+        assert_eq!(keep_first_paragraph(text), "重寫後的第一段。");
+        assert_eq!(keep_first_paragraph("只有一段。"), "只有一段。");
+    }
+
+    #[test]
+    fn parses_review_json_with_unescaped_inner_quotes() {
+        let raw = "{\n\"verdict\": \"revise\",\n\"score\": 70,\n\"summary\": \"还行\",\n\"tickets\": [\n{\n\"type\": \"文筆\",\n\"severity\": \"low\",\n\"location\": \"結尾\",\n\"quote\": \"他說\"走吧\"然後離開。\",\n\"issue\": \"對話格式錯\",\n\"instruction\": \"改成全角引號\"\n}\n]\n}";
+        let record = parse_review_record(raw, "c1", "第一章", 1).expect("parsed");
+        assert_eq!(record.tickets.len(), 1);
+        assert!(record.tickets[0].quote.contains("走吧"));
+    }
+}

@@ -420,6 +420,28 @@
       .roster-grid, .gen-grid { grid-template-columns: 1fr; }
       .page-heading { align-items: flex-start; }
     }
+
+    /* Design pass: icon system, focus, empty states, quality gates */
+    .nav-icon svg, .stat-symbol svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .stat-symbol svg { width: 15px; height: 15px; }
+    .icon-inline { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; }
+    button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid #b992ad; outline-offset: 2px; }
+    .text-input:focus-visible, .select-input:focus-visible, .text-area:focus-visible { outline: none; }
+    .empty .button { margin-top: 12px; }
+    .empty-box { max-width: 380px; margin: 0 auto; }
+    .empty-box .empty-title { color: var(--ink-soft); font-size: 13px; font-weight: 650; }
+    .topbar-metric { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 0; border-radius: 99px; background: #f4efe6; color: var(--ink-soft); font-size: 11px; font-variant-numeric: tabular-nums; transition: .15s ease; }
+    .topbar-metric:hover { background: var(--plum-soft); color: var(--plum-dark); }
+    .topbar-metric b { color: var(--plum-dark); font-weight: 700; }
+    .gate-list { display: grid; gap: 8px; margin-top: 4px; }
+    .gate-item { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; padding: 9px 0; border-bottom: 1px solid #f0ede7; }
+    .gate-item:last-child { border-bottom: 0; }
+    .gate-title { font-size: 12.5px; font-weight: 650; }
+    .gate-desc { margin-top: 2px; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+    ::selection { background: #e6d3e0; color: var(--plum-dark); }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
@@ -475,16 +497,32 @@
     };
 
     const nav = [
-      { id: "home", icon: "⌂", label: "工作室總覽", group: "創作" },
-      { id: "write", icon: "✎", label: "章節寫作", group: "創作" },
-      { id: "outline", icon: "❖", label: "三級大綱", group: "創作" },
-      { id: "bible", icon: "⌖", label: "故事聖經", group: "創作" },
-      { id: "review", icon: "◎", label: "閱讀與檢討", group: "編輯" },
-      { id: "sop", icon: "▣", label: "製作看板/SOP", group: "編輯" },
-      { id: "team", icon: "♧", label: "工作室編制", group: "編輯" },
-      { id: "integrations", icon: "⌘", label: "模型與硬體", group: "資源" },
-      { id: "skills", icon: "✧", label: "Skills 工具箱", group: "資源" },
+      { id: "home", icon: "home", label: "工作室總覽", group: "創作" },
+      { id: "write", icon: "pen", label: "章節寫作", group: "創作" },
+      { id: "outline", icon: "layers", label: "三級大綱", group: "創作" },
+      { id: "bible", icon: "book", label: "故事聖經", group: "創作" },
+      { id: "review", icon: "review", label: "閱讀與檢討", group: "編輯" },
+      { id: "sop", icon: "kanban", label: "製作看板/SOP", group: "編輯" },
+      { id: "team", icon: "users", label: "工作室編制", group: "編輯" },
+      { id: "integrations", icon: "cpu", label: "模型與硬體", group: "資源" },
+      { id: "skills", icon: "sparkles", label: "Skills 工具箱", group: "資源" },
     ];
+    const ICON_PATHS = {
+      home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/>',
+      pen: '<path d="M4 20l1.1-4.6L15.8 4.7a2.1 2.1 0 0 1 3 3L8.1 18.4 4 20z"/><path d="m13.8 6.7 3.1 3.1"/>',
+      layers: '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>',
+      book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M9 7.5h6"/>',
+      review: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/><path d="m8 11 2.1 2.1L14.2 9"/>',
+      kanban: '<rect x="3" y="4" width="5" height="16" rx="1.4"/><rect x="9.5" y="4" width="5" height="11" rx="1.4"/><rect x="16" y="4" width="5" height="7" rx="1.4"/>',
+      users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.6 6-5.6s6 2.3 6 5.6"/><circle cx="17.2" cy="9" r="2.5"/><path d="M16.5 14.6c2.7.3 4.5 2.1 4.5 5.4"/>',
+      cpu: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><rect x="10" y="10" width="4" height="4" rx=".6"/><path d="M9 3v3.5M15 3v3.5M9 17.5V21M15 17.5V21M3 9h3.5M3 15h3.5M17.5 9H21M17.5 15H21"/>',
+      sparkles: '<path d="M11 3l1.7 5L18 9.7l-5.3 1.7L11 16.5 9.3 11.4 4 9.7l5.3-1.7L11 3z"/><path d="M18.5 14.5l.8 2.1 2.2.8-2.2.8-.8 2.1-.8-2.1-2.2-.8 2.2-.8.8-2.1z"/>',
+      target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1"/>',
+      chart: '<path d="M4 20V11M10 20V4M16 20v-6.5M22 20H2"/>',
+      flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.2 4.2L17 12.5H5"/>',
+      check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.6 2.6L16 9.6"/>',
+    };
+    const icon = (name, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 
     // 職務權限（與後端 PERMISSIONS 一致）
     const PERMISSION_LABELS = {
@@ -723,17 +761,19 @@
       const hasModel = Boolean(state.settings.model_path);
       const modelShort = hasModel ? (state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 26) : "未設定模型";
       const unsavedCount = Object.keys(state.drafts).length;
+      const studioReady = hasModel && (state.bible || "").trim().length > 30 && !(state.bible || "").includes("作品聖經（模板）");
       return `<div class="app">
         <aside class="sidebar">
           <div class="brand"><div class="brand-mark">紙</div><div><div class="brand-name">紙鳶 Studio</div><div class="brand-sub">NOVEL WORKSHOP</div></div></div>
           <div class="workspace-select"><div class="tiny-label">目前工作室</div><div class="workspace-name">第一編輯室 <span class="workspace-dot"></span></div></div>
-          ${groups.map(group => `<div class="nav-group"><div class="nav-title">${group}</div>${nav.filter(item => item.group === group).map(item => `<button class="nav-item ${state.page === item.id ? "active" : ""}" data-page="${item.id}"><span class="nav-icon">${item.icon}</span>${item.label}${item.id === "write" && state.chapters.length ? `<span class="nav-count">${state.chapters.length}</span>` : ""}${item.id === "review" && state.chapters.filter(c=>c.status==="review").length ? `<span class="nav-count">${state.chapters.filter(c=>c.status==="review").length}</span>` : ""}</button>`).join("")}</div>`).join("")}
-          <div class="side-bottom"><div class="team-card"><div class="team-head"><span>創作小組</span><span style="color:#8c887f;font-size:10px">編制中</span></div><div class="avatars">${state.members.slice(0, 6).map(member => `<div class="avatar" title="${esc(member.name)}（${esc(member.role || "")}）">${esc(member.name.slice(0, 1))}</div>`).join("")}</div><div class="team-meta">企劃・主筆・設定・品管，共 ${state.members.length} 位成員</div></div><div class="sidebar-foot">本機工作室 · 資料保存在你的裝置</div></div>
+          ${groups.map(group => `<div class="nav-group"><div class="nav-title">${group}</div>${nav.filter(item => item.group === group).map(item => `<button class="nav-item ${state.page === item.id ? "active" : ""}" data-page="${item.id}"><span class="nav-icon">${icon(item.icon)}</span>${item.label}${item.id === "write" && state.chapters.length ? `<span class="nav-count">${state.chapters.length}</span>` : ""}${item.id === "review" && state.chapters.filter(c=>c.status==="review").length ? `<span class="nav-count">${state.chapters.filter(c=>c.status==="review").length}</span>` : ""}</button>`).join("")}</div>`).join("")}
+          <div class="side-bottom"><div class="team-card"><div class="team-head"><span>創作小組</span><span style="color:${studioReady ? "var(--sage)" : "#8c887f"};font-size:10px">● ${studioReady ? "產線待命" : "待設定"}</span></div><div class="avatars">${state.members.slice(0, 6).map(member => `<div class="avatar" title="${esc(member.name)}（${esc(member.role || "")}）">${esc(member.name.slice(0, 1))}</div>`).join("")}</div><div class="team-meta">企劃・主筆・設定・品管，共 ${state.members.length} 位成員</div></div><div class="sidebar-foot">本機工作室 · 資料保存在你的裝置</div></div>
         </aside>
         <main class="main">
           <header class="topbar">
             <div class="breadcrumb">紙鳶 Studio　/　<strong>${esc(title)}</strong>${unsavedCount ? `　<span class="badge review">${unsavedCount} 份未儲存</span>` : ""}</div>
             <div class="top-actions">
+              <button class="topbar-metric" data-page="sop" title="今日累計產出字數（UTC+8），點擊查看看板"><span>${icon("pen", "icon-inline")}</span>今日 <b>${signed(todayWords())}</b> 字</button>
               <button class="status-pill ${hasModel ? "" : "warn"}" data-page="integrations" title="點擊管理模型與硬體設定"><i></i>${esc(modelShort)}</button>
               <span class="user-chip">紙</span>
             </div>
@@ -753,7 +793,8 @@
       const finals = state.chapters.filter(c => c.status === "final").length;
       const reviews = state.chapters.filter(c => c.status === "review").length;
       const drafts = state.chapters.filter(c => c.status === "draft").length;
-      const bibleReady = (state.bible || "").trim().length > 30;
+      const bibleText = (state.bible || "").trim();
+      const bibleReady = bibleText.length > 30 && !bibleText.includes("作品聖經（模板）");
       const activeChapter = state.chapters.find(c => c.status !== "final") || state.chapters[0];
       const latest = state.chapters.slice(0, 6);
       const pct = n => total ? `${Math.round((n / total) * 100)}%` : "0%";
@@ -786,10 +827,10 @@
         ? `<div class="alert-bar"><span><strong>老闆提醒：</strong>${esc(alerts.join("　·　"))}</span><button class="button secondary xs" data-page="${alertPage}">立即處理 →</button></div>`
         : `<div class="alert-bar ok"><span><strong>產線狀態良好：</strong>模型與故事聖經都已就緒，可穩定進行分段生成與審稿出貨。</span><button class="button secondary xs" data-page="sop">開啟看板 →</button></div>`) +
       `<div class="grid stats">
-        <div class="card stat"><div class="stat-top"><span>作品章節</span><span class="stat-symbol">▤</span></div><div class="stat-number">${total}</div><div class="stat-note">定稿 ${finals} · 待檢討 ${reviews} · 草稿 ${drafts}</div></div>
-        <div class="card stat"><div class="stat-top"><span>累計字數</span><span class="stat-symbol">文</span></div><div class="stat-number">${words.toLocaleString()}</div><div class="stat-note">今日 ${signed(todayWords())} 字（日目標 ${fmtGoal(state.tracker.daily_goal)}）· 書籍目標 ${Math.round((words / Math.max(1, state.tracker.book_goal)) * 100)}%</div></div>
-        <div class="card stat"><div class="stat-top"><span>故事聖經</span><span class="stat-symbol">⌖</span></div><div class="stat-number" style="font-size:20px">${bibleReady ? `${countWords(state.bible).toLocaleString()} 字` : "未建立"}</div><div class="stat-note">${bibleReady ? "生成時自動注入" : "先補世界觀 / 角色 / 禁忌"}</div></div>
-        <div class="card stat"><div class="stat-top"><span>本機模型</span><span class="stat-symbol">◇</span></div><div class="stat-number" style="font-size:19px">${state.settings.model_path ? "已就緒" : "未載入"}</div><div class="stat-note">${state.settings.model_path ? esc((state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 26)) : "請先選擇本機 GGUF"}</div></div>
+        <div class="card stat"><div class="stat-top"><span>作品章節</span><span class="stat-symbol">${icon("book")}</span></div><div class="stat-number">${total}</div><div class="stat-note">定稿 ${finals} · 待檢討 ${reviews} · 草稿 ${drafts}</div></div>
+        <div class="card stat"><div class="stat-top"><span>累計字數</span><span class="stat-symbol">${icon("pen")}</span></div><div class="stat-number">${words.toLocaleString()}</div><div class="stat-note">今日 ${signed(todayWords())} 字（日目標 ${fmtGoal(state.tracker.daily_goal)}）· 書籍目標 ${Math.round((words / Math.max(1, state.tracker.book_goal)) * 100)}%</div></div>
+        <div class="card stat"><div class="stat-top"><span>故事聖經</span><span class="stat-symbol">${icon("target")}</span></div><div class="stat-number" style="font-size:20px">${bibleReady ? `${countWords(state.bible).toLocaleString()} 字` : "未建立"}</div><div class="stat-note">${bibleReady ? "生成時自動注入" : "先補世界觀 / 角色 / 禁忌"}</div></div>
+        <div class="card stat"><div class="stat-top"><span>本機模型</span><span class="stat-symbol">${icon("cpu")}</span></div><div class="stat-number" style="font-size:19px">${state.settings.model_path ? "已就緒" : "未載入"}</div><div class="stat-note">${state.settings.model_path ? esc((state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 26)) : "請先選擇本機 GGUF"}</div></div>
       </div>
       <div class="card" style="padding:15px 18px;margin-bottom:16px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;flex-wrap:wrap">
@@ -810,7 +851,7 @@
       <div class="grid dashboard-grid">
         <article class="card">
           <div class="card-head"><div><div class="card-title">章節序列</div><div class="card-sub">點擊即可進入寫作台繼續撰寫</div></div><button class="button ghost small" data-page="write">開啟寫作台 →</button></div>
-          <div class="card-body">${latest.length ? `<div class="recent-list">${latest.map((ch, index) => `<div class="recent-row" data-open="${esc(ch.id)}"><div class="chapter-icon">${String(index + 1).padStart(2, "0")}</div><div><div class="recent-title">${esc(ch.title)}</div><div class="recent-meta">更新於 ${stamp(ch.updated)}</div></div>${statusBadge(ch.status)}<div class="recent-words">${ch.words.toLocaleString()} 字</div></div>`).join("")}</div>` : `<div class="empty">第一頁還是空白的。<br>點擊右上角「建立新章節」開始第一話。</div>`}</div>
+          <div class="card-body">${latest.length ? `<div class="recent-list">${latest.map((ch, index) => `<div class="recent-row" data-open="${esc(ch.id)}"><div class="chapter-icon">${String(index + 1).padStart(2, "0")}</div><div><div class="recent-title">${esc(ch.title)}</div><div class="recent-meta">更新於 ${stamp(ch.updated)}</div></div>${statusBadge(ch.status)}<div class="recent-words">${ch.words.toLocaleString()} 字</div></div>`).join("")}</div>` : `<div class="empty"><div class="empty-box"><div class="empty-title">第一頁還是空白的。</div>先到「故事聖經」補上角色與世界規則，再建立第一章，讓 8GB 模型沿著大綱穩定下筆。<br><button class="button small" data-action="new-chapter">＋ 建立第一章</button></div></div>`}</div>
         </article>
         <article class="card">
           <div class="card-head"><div><div class="card-title">創作流程</div><div class="card-sub">一間工作室，一條穩定產線</div></div><span class="eyebrow">4 STAGES</span></div>
@@ -1279,10 +1320,10 @@
         `<button class="button secondary" data-action="export-all">↓ 下載全書合稿</button><button class="button" data-action="new-chapter">＋ 新增章節</button>`
       ) +
       `<div class="grid stats">
-        <div class="card stat"><div class="stat-top"><span>書籍目標進度</span><span class="stat-symbol">◎</span></div><div class="stat-number" style="font-size:22px">${words.toLocaleString()} <span style="font-size:12px;color:var(--muted);font-weight:500">/ ${fmtGoal(bookGoal)} 字</span></div><div class="progress-bar" style="margin-top:8px"><div class="progress-seg plum" style="width:${bookPct}%"></div></div><div class="stat-note">${bookPct}% 完成・草稿 ${drafts.length} / 待檢討 ${reviews.length} / 定稿 ${finals.length}</div></div>
-        <div class="card stat"><div class="stat-top"><span>今日產出</span><span class="stat-symbol">文</span></div><div class="stat-number" style="font-size:22px">${signed(today)} <span style="font-size:12px;color:var(--muted);font-weight:500">/ ${fmtGoal(dailyGoal)} 字</span></div><div class="progress-bar" style="margin-top:8px"><div class="progress-seg ${today >= dailyGoal ? "final" : "plum"}" style="width:${todayPct}%"></div></div><div class="stat-note">${today >= 2500 ? "已超過 2,500 字，超額達標！" : today >= 1500 ? "落在 1,500–2,500 字的健康區間" : today >= dailyGoal ? "已達日目標，往 1,500 字衝刺" : `還差 ${Math.max(0, dailyGoal - today).toLocaleString()} 字・建議單章 1,500–2,500 字`}</div></div>
-        <div class="card stat"><div class="stat-top"><span>初審退修率</span><span class="stat-symbol">◉</span></div><div class="stat-number" style="font-size:22px;color:${(summary.rejection_rate || 0) > 50 ? "var(--danger)" : "var(--ink)"}">${summary.total ? `${summary.rejection_rate || 0}%` : "—"}</div><div class="stat-note">${summary.total ? `退修 ${summary.revise} / 通過 ${summary.pass}（共 ${summary.total} 次初審）· 平均 ${summary.avg_score || 0} 分` : "尚無初審紀錄；到讀稿室產生第一張退修單"}</div></div>
-        <div class="card stat"><div class="stat-top"><span>伏筆與角色</span><span class="stat-symbol">✦</span></div><div class="stat-number" style="font-size:22px">${openFs.length} <span style="font-size:12px;color:var(--muted);font-weight:500">條未回收</span></div><div class="stat-note">已回收 ${paidFs.length} · 棄置 ${droppedFs.length} · 追蹤角色 ${characters.length} 位</div></div>
+        <div class="card stat"><div class="stat-top"><span>書籍目標進度</span><span class="stat-symbol">${icon("target")}</span></div><div class="stat-number" style="font-size:22px">${words.toLocaleString()} <span style="font-size:12px;color:var(--muted);font-weight:500">/ ${fmtGoal(bookGoal)} 字</span></div><div class="progress-bar" style="margin-top:8px"><div class="progress-seg plum" style="width:${bookPct}%"></div></div><div class="stat-note">${bookPct}% 完成・草稿 ${drafts.length} / 待檢討 ${reviews.length} / 定稿 ${finals.length}</div></div>
+        <div class="card stat"><div class="stat-top"><span>今日產出</span><span class="stat-symbol">${icon("pen")}</span></div><div class="stat-number" style="font-size:22px">${signed(today)} <span style="font-size:12px;color:var(--muted);font-weight:500">/ ${fmtGoal(dailyGoal)} 字</span></div><div class="progress-bar" style="margin-top:8px"><div class="progress-seg ${today >= dailyGoal ? "final" : "plum"}" style="width:${todayPct}%"></div></div><div class="stat-note">${today >= 2500 ? "已超過 2,500 字，超額達標！" : today >= 1500 ? "落在 1,500–2,500 字的健康區間" : today >= dailyGoal ? "已達日目標，往 1,500 字衝刺" : `還差 ${Math.max(0, dailyGoal - today).toLocaleString()} 字・建議單章 1,500–2,500 字`}</div></div>
+        <div class="card stat"><div class="stat-top"><span>初審退修率</span><span class="stat-symbol">${icon("review")}</span></div><div class="stat-number" style="font-size:22px;color:${(summary.rejection_rate || 0) > 50 ? "var(--danger)" : "var(--ink)"}">${summary.total ? `${summary.rejection_rate || 0}%` : "—"}</div><div class="stat-note">${summary.total ? `退修 ${summary.revise} / 通過 ${summary.pass}（共 ${summary.total} 次初審）· 平均 ${summary.avg_score || 0} 分` : "尚無初審紀錄；到讀稿室產生第一張退修單"}</div></div>
+        <div class="card stat"><div class="stat-top"><span>伏筆與角色</span><span class="stat-symbol">${icon("flag")}</span></div><div class="stat-number" style="font-size:22px">${openFs.length} <span style="font-size:12px;color:var(--muted);font-weight:500">條未回收</span></div><div class="stat-note">已回收 ${paidFs.length} · 棄置 ${droppedFs.length} · 追蹤角色 ${characters.length} 位</div></div>
       </div>
       <div class="grid dashboard-grid" style="margin-bottom:16px">
         <article class="card">
@@ -1346,7 +1387,23 @@
             </div>
           </div>
         </article>
-      </div>`;
+      </div>
+      <article class="card section-gap">
+        <div class="card-head"><div><div class="card-title">出貨品質閘門與成人向合規（工作室制度）</div><div class="card-sub">六道閘門全過才可從「待檢討」移到「定稿」；寧可退回重寫，不讓不合格稿件出貨。</div></div><span class="eyebrow">SHIP GATE · 6 CHECKS</span></div>
+        <div class="card-body">
+          <div class="gate-list">
+            ${[
+              ["成人合規（R18 必檢）", "所有出場角色明確年滿 18 歲；親密互動全程雙方合意、可隨時停止；禁止未成年、脅迫、剝削與現實人物指涉。"],
+              ["分級與定位一致", "寫作台「內容分級」須與作品定位一致（本作：R18 成人向）；封面、簡介與內文不可誤導分級。"],
+              ["聖經與設定一致", "力量規則、代價、角色口吻不得與故事聖經衝突；新設定先由設定師提取，經老闆審核才回寫聖經。"],
+              ["退修單零未解", "毒舌責編退修單的 high / medium 項目全部局部重寫並經複核；未解項目不得標記定稿。"],
+              ["章節規格達標", "正文 1,500–2,500 字、開頭承接、中段有目標→阻礙→轉折→代價、結尾有章尾鉤子。"],
+              ["版本與備份", "定稿前下載全書合稿並匯出 Obsidian；檔名固定「第NN話_章名」，舊稿不覆蓋、只新增版本。"],
+            ].map((gate, i) => `<div class="gate-item"><span class="step-number">${i + 1}</span><div><div class="gate-title">${gate[0]}</div><div class="gate-desc">${gate[1]}</div></div></div>`).join("")}
+          </div>
+          <div class="integration-note" style="margin-top:12px"><b>每日節奏（約 60–90 分鐘）：</b>① 定章綱與走向 10 分 → ② 分段生成 2–3 段（600–1,200 字）→ ③ 人工修第一遍 15 分 → ④ 退修單 → 局部重寫 → 複核 → ⑤ 設定提取回寫 → ⑥ 定稿、合稿備份。每完成一章即更新看板與角色好感度。</div>
+        </div>
+      </article>`;
     }
 
     function biblePage() {
@@ -1783,8 +1840,8 @@
       if (!s || s.length > 60) return false;
       let core = s
         .replace(/[「」『』《》“”‘’\(\)\[\]]/g, '')
-        .replace(/[\uff0c。\uff01\uff1f…\uff01\uff1a\uff1b—-\u2013.,]+$/g, '')
-        .replace(/^[\uff0c。\uff01\uff1f…\uff01\uff1a\uff1b—-\u2013.,]+/g, '')
+        .replace(/[\uff0c。\uff01\uff1f…\uff01\uff1a\uff1b\u2014\u2013.,]+$/g, '')
+        .replace(/^[\uff0c。\uff01\uff1f…\uff01\uff1a\uff1b\u2014\u2013.,]+/g, '')
         .trim();
       return core.length >= 2 && /^等[待]*$/.test(core);
     }

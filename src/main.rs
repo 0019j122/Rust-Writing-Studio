@@ -333,6 +333,91 @@ fn detect_llama_flags(llama_cli: &str) -> LlamaFlags {
 /// Strip llama.cpp CLI banners, echoed prompts, thinking blocks (`[Start thinking]...[End thinking]`
 /// and `<think>...</think>`), and trailing speed stats so only story/review text is returned.
 fn clean_llama_output(raw: &str) -> String {
+    clean_llama_output_inner(raw, None)
+}
+
+/// 同 `clean_llama_output`，但知道原始提示詞有幾行，可精確剝掉 llama-cli 完整回顯的提示詞。
+fn clean_llama_output_against_prompt(raw: &str, prompt: &str) -> String {
+    clean_llama_output_inner(raw, Some(prompt.lines().count()))
+}
+
+fn is_content_char(ch: char) -> bool {
+    !ch.is_whitespace()
+        && !matches!(
+            ch,
+            '「' | '」' | '『' | '』' | '（' | '）' | '(' | ')' | '，' | '。' | '、' | '！' | '？'
+                | '：' | '；' | '…' | '—' | '─' | '-' | ',' | '.' | '!' | '?' | ';' | ':'
+                | '"' | '\'' | '“' | '”' | '‘' | '’'
+        )
+}
+
+fn compact_chars(text: &str) -> Vec<char> {
+    text.chars().filter(|ch| is_content_char(*ch)).collect()
+}
+
+fn find_char_window(hay: &[char], needle: &[char]) -> Option<usize> {
+    if needle.is_empty() || hay.len() < needle.len() {
+        return None;
+    }
+    hay.windows(needle.len()).position(|window| window == needle)
+}
+
+/// Local models often re-emit the supplied draft before continuing. If the output opens
+/// with a copy of the context (detected by matching the context's final paragraph), drop
+/// the echoed part and keep only the newly generated continuation.
+fn strip_repeated_context(draft: &str, context: &str) -> String {
+    let draft_trim = draft.trim_start();
+    let ctx = context.trim();
+    if ctx.is_empty() || draft_trim.is_empty() {
+        return draft_trim.to_owned();
+    }
+    let ctx_body = ctx.rsplit("【本章目前已寫草稿】：").next().unwrap_or(ctx).trim();
+    let body_compact = compact_chars(ctx_body);
+    if body_compact.len() < 6 {
+        return draft_trim.to_owned();
+    }
+    let draft_compact = compact_chars(draft_trim);
+    let last_para = ctx_body
+        .rsplit("\n\n")
+        .map(str::trim)
+        .find(|para| !para.is_empty())
+        .unwrap_or(ctx_body);
+    let last_compact = compact_chars(last_para);
+    let tail_len = 10.min(last_compact.len());
+    if tail_len < 2 {
+        return draft_trim.to_owned();
+    }
+    let tail = &last_compact[last_compact.len() - tail_len..];
+    let search_limit = draft_compact.len().min(body_compact.len() + 100);
+    let Some(pos) = find_char_window(&draft_compact[..search_limit], tail) else {
+        return draft_trim.to_owned();
+    };
+    let consumed = pos + tail_len;
+    if consumed < body_compact.len() / 2 {
+        return draft_trim.to_owned();
+    }
+    let mut seen = 0usize;
+    for (byte_idx, ch) in draft_trim.char_indices() {
+        if is_content_char(ch) {
+            seen += 1;
+        }
+        if seen == consumed {
+            return draft_trim[byte_idx + ch.len_utf8()..]
+                .trim_start_matches(|c: char| {
+                    c.is_whitespace()
+                        || matches!(
+                            c,
+                            '。' | '，' | '、' | '；' | '：' | '！' | '？' | '」' | '』' | ')' | '）'
+                                | '.' | ','
+                        )
+                })
+                .to_owned();
+        }
+    }
+    draft_trim.to_owned()
+}
+
+fn clean_llama_output_inner(raw: &str, expected_prompt_lines: Option<usize>) -> String {
     let mut text = raw.replace("\r\n", "\n");
 
     // 1. If llama-cli printed `[End thinking]` (or `</think>`), keep everything after the last one.
@@ -388,7 +473,27 @@ fn clean_llama_output(raw: &str) -> String {
             }
             // Skip echoed prompt block if it begins with `> `
             if start < end && lines[start].trim_start().starts_with("> ") {
-                while start < end && !lines[start].trim().is_empty() {
+                let echo_start = start;
+                let mut cursor = start;
+                // Long prompts are echoed with a `... (truncated)` marker and the answer may follow
+                // on the very next line without a blank separator; short prompts echo line-for-line.
+                let probe_limit = match expected_prompt_lines {
+                    Some(count) => (echo_start + count).min(end),
+                    None => end,
+                };
+                let truncated_at = (echo_start..probe_limit)
+                    .find(|&idx| lines[idx].trim_end().ends_with("(truncated)"));
+                if let Some(idx) = truncated_at {
+                    cursor = idx + 1;
+                } else if let Some(count) = expected_prompt_lines {
+                    cursor = (echo_start + count).min(end);
+                } else {
+                    while cursor < end && !lines[cursor].trim().is_empty() {
+                        cursor += 1;
+                    }
+                }
+                start = cursor;
+                while start < end && lines[start].trim().is_empty() {
                     start += 1;
                 }
             }
@@ -974,30 +1079,60 @@ async fn main() {
         .route("/api/skills", get(skills).post(create_skill))
         .route("/api/skills/install", post(install_skills))
         .with_state(state);
+    let browser_url = format!("http://{address}");
     let listener = match tokio::net::TcpListener::bind(&address).await {
         Ok(listener) => listener,
+        Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
+            if existing_studio_running(&address).await {
+                println!("紙鳶 Studio 已在執行中，直接開啟既有視窗：{browser_url}");
+                open_studio_browser(&browser_url);
+                return;
+            }
+            eprintln!("無法監聽 {address}：{error}");
+            std::process::exit(1);
+        }
         Err(error) => {
             eprintln!("無法監聽 {address}：{error}");
             std::process::exit(1);
         }
     };
-    println!("Rust Writing Studio 網頁版：http://{address}");
-
-    let browser_url = format!("http://{address}");
-    // STUDIO_NO_BROWSER=1：測試或背景啟動時不自動開瀏覽器。
-    if std::env::var_os("STUDIO_NO_BROWSER").is_none() {
-        #[cfg(target_os = "windows")]
-        let _ = std::process::Command::new("cmd")
-            .args(["/C", "start", "", &browser_url])
-            .spawn();
-        #[cfg(not(target_os = "windows"))]
-        let _ = std::process::Command::new("xdg-open")
-            .arg(&browser_url)
-            .spawn();
-    }
+    println!("Rust Writing Studio 網頁版：{browser_url}");
+    open_studio_browser(&browser_url);
     if let Err(error) = axum::serve(listener, app).await {
         eprintln!("網站伺服器停止：{error}");
     }
+}
+
+async fn existing_studio_running(address: &str) -> bool {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let Ok(mut stream) = tokio::net::TcpStream::connect(address).await else {
+        return false;
+    };
+    let request = format!("GET /api/models HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");
+    if stream.write_all(request.as_bytes()).await.is_err() {
+        return false;
+    }
+    let mut buffer = vec![0u8; 2048];
+    let Ok(read) = stream.read(&mut buffer).await else {
+        return false;
+    };
+    let response = String::from_utf8_lossy(&buffer[..read]);
+    response.starts_with("HTTP/1.1 200") || response.starts_with("HTTP/1.0 200")
+}
+
+fn open_studio_browser(browser_url: &str) {
+    // STUDIO_NO_BROWSER=1：測試或背景啟動時不自動開瀏覽器。
+    if std::env::var_os("STUDIO_NO_BROWSER").is_some() {
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("cmd")
+        .args(["/C", "start", "", browser_url])
+        .spawn();
+    #[cfg(not(target_os = "windows"))]
+    let _ = std::process::Command::new("xdg-open")
+        .arg(browser_url)
+        .spawn();
 }
 
 async fn index() -> Html<&'static str> {
@@ -1527,6 +1662,19 @@ async fn delete_chapter(
             let mut meta = read_chapter_meta(&state.root).await;
             meta.remove(&id);
             let _ = persist_chapter_meta(&state.root, &meta).await;
+            let mut reviews = read_reviews(&state.root).await;
+            let had_latest = reviews.latest.remove(&id).is_some();
+            let history_before = reviews.history.len();
+            reviews.history.retain(|record| record.chapter_id != id);
+            if had_latest || reviews.history.len() != history_before {
+                let _ = persist_reviews(&state.root, &reviews).await;
+            }
+            let mut outline = read_outline(&state.root).await;
+            let had_outline = outline.chapters.remove(&id).is_some();
+            let had_options = outline.options.remove(&id).is_some();
+            if had_outline || had_options {
+                let _ = persist_outline(&state.root, &outline).await;
+            }
             Ok(Json(json!({ "ok": true })))
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -1976,7 +2124,7 @@ async fn run_llama(
         )));
     }
     let raw_stdout = String::from_utf8_lossy(&output.stdout);
-    let draft = clean_llama_output(&raw_stdout);
+    let draft = clean_llama_output_against_prompt(&raw_stdout, prompt);
     if draft.is_empty() {
         if raw_stdout.contains("[Start thinking]") || raw_stdout.contains("<think>") {
             return Err(ApiError::bad_request(
@@ -2123,15 +2271,16 @@ async fn generate(
         ));
     }
     prompt.push_str(&format!(
-        "[本次指示]\n{}\n[前文／草稿（必須延續銜接）]\n{}\n",
+        "[本次指示]\n{}\n[前文／草稿（僅供銜接，嚴禁重複輸出）]\n{}\n",
         request.brief.trim(),
         context_trimmed.trim()
     ));
     prompt.push_str(&format!(
-        "再次提醒：只輸出「{lang_label}」的成果，不要輸出任何思考過程、英文分析或對指令的解說。\n[輸出]\n"
+        "再次提醒：只輸出「{lang_label}」的新內容，從前文最後一句之後直接續寫；不要重複前文、不要輸出任何思考過程、英文分析或對指令的解說。\n[輸出]\n"
     ));
 
     let mut draft = run_llama(&state, &settings, &prompt, n_predict, temperature, ctx_size).await?;
+    draft = strip_repeated_context(&draft, &safe_context);
     draft = strip_placeholder_dialogue(&draft);
     Ok(Json(json!({
         "draft": draft,
@@ -2759,8 +2908,34 @@ mod tests {
     }
 
     #[test]
+    fn strips_truncated_prompt_echo_directly_followed_by_answer() {
+        let raw = "Loading model...\n\nbuild : b13709\navailable commands:\n  /exit stop\n\n\n> 你是紙鳶工作室的專業審稿團隊成員。\n【語言強制規定】…\n[輸出語言]繁體中文\n[職務角色] 月縞澪・毒舌責編 ... (truncated)\n{\n\"verdict\": \"revise\"\n}\n\n[ Prompt: 725.6 t/s | Generation: 28.5 t/s ]\n\nExiting...";
+        assert_eq!(clean_llama_output(raw), "{\n\"verdict\": \"revise\"\n}");
+    }
+
+    #[test]
+    fn strips_full_prompt_echo_when_prompt_lines_known() {
+        let prompt = "第一行\n第二行\n\n第四行";
+        let raw = "Loading model...\n\navailable commands:\n  /exit stop\n\n> 第一行\n第二行\n\n第四行\n{\n\"ok\": true\n}\n\nExiting...";
+        assert_eq!(
+            clean_llama_output_against_prompt(raw, prompt),
+            "{\n\"ok\": true\n}"
+        );
+    }
+
+    #[test]
     fn preserves_plain_story_text() {
         let raw = "晨光穿過窗簾。\n\n他站起身。";
         assert_eq!(clean_llama_output(raw), "晨光穿過窗簾。\n\n他站起身。");
+    }
+
+    #[test]
+    fn strips_repeated_draft_before_continuation() {
+        let context = "【本章目前已寫草稿】：\n北境的風像利刃。\n\n「伏擊。」";
+        let draft = "北境的風像利刃。\n\n伏擊。灰潮的前鋒從兩翼湧來。\n\n薇蕾塔拔劍。";
+        assert_eq!(
+            strip_repeated_context(draft, context),
+            "灰潮的前鋒從兩翼湧來。\n\n薇蕾塔拔劍。"
+        );
     }
 }

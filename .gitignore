@@ -3,3 +3,4 @@
 *.swo
 /logs/
 /studio-data/
+/studio-run.log
