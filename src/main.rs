@@ -787,14 +787,61 @@ fn language_spec(code: Option<&str>) -> (&'static str, &'static str) {
     }
 }
 
+#[derive(Clone, Debug)]
+struct ActiveBook {
+    id: String,
+    root: PathBuf,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct BookMeta {
+    id: String,
+    title: String,
+    #[serde(default)]
+    created_at: Option<u64>,
+    #[serde(default)]
+    legacy: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct BooksRegistry {
+    #[serde(default)]
+    active: String,
+    #[serde(default)]
+    books: Vec<BookMeta>,
+}
+
+const DEFAULT_BOOK_ID: &str = "default";
+const DEFAULT_BOOK_TITLE: &str = "既有作品";
+
 #[derive(Clone)]
 struct AppState {
+    /// 工作室根目錄：共用設定、虛擬編制、Skills、模型與工具都放這裡。
     root: PathBuf,
+    /// 目前選取的作品；作品資料（章節、聖經、大綱、檢討、追蹤）放在 active_book.root。
+    active_book: Arc<std::sync::RwLock<ActiveBook>>,
+    books_lock: Arc<tokio::sync::Mutex<()>>,
     settings: Arc<Mutex<Settings>>,
     cli_flags: Arc<Mutex<std::collections::HashMap<String, LlamaFlags>>>,
     /// 8GB VRAM 一次只能跑一個 llama-cli；用非同步鎖把推論排隊，避免同時啟動造成 OOM。
     inference: Arc<tokio::sync::Mutex<()>>,
     engine_stats: Arc<Mutex<Option<EngineStats>>>,
+}
+
+impl AppState {
+    fn book_root(&self) -> PathBuf {
+        self.active_book
+            .read()
+            .map(|book| book.root.clone())
+            .unwrap_or_else(|_| self.root.clone())
+    }
+
+    fn active_book_id(&self) -> String {
+        self.active_book
+            .read()
+            .map(|book| book.id.clone())
+            .unwrap_or_else(|_| DEFAULT_BOOK_ID.to_owned())
+    }
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -1387,8 +1434,29 @@ async fn main() {
             std::process::exit(1);
         }
     };
+    let registry = read_books_registry(&root).await;
+    let mut active_id = registry.active.clone();
+    let mut active_root = book_root_for(&root, &active_id);
+    if active_id != DEFAULT_BOOK_ID
+        && !book_dir_exists(&active_root.join("chapters")).await
+    {
+        // 作品資料夾被手動移走時退回既有作品，避免服務起不來或寫到不存在的路徑。
+        active_id = DEFAULT_BOOK_ID.to_owned();
+        active_root = book_root_for(&root, DEFAULT_BOOK_ID);
+    }
+    if active_root != root {
+        if let Err(error) = fs::create_dir_all(active_root.join("chapters")).await {
+            eprintln!("無法建立作品資料夾：{error}");
+            std::process::exit(1);
+        }
+    }
     let state = AppState {
         root,
+        active_book: Arc::new(std::sync::RwLock::new(ActiveBook {
+            id: active_id,
+            root: active_root,
+        })),
+        books_lock: Arc::new(tokio::sync::Mutex::new(())),
         settings: Arc::new(Mutex::new(settings)),
         cli_flags: Arc::new(Mutex::new(std::collections::HashMap::new())),
         inference: Arc::new(tokio::sync::Mutex::new(())),
@@ -1397,6 +1465,9 @@ async fn main() {
     let app = Router::new()
         .route("/", get(index))
         .route("/api/health", get(|| async { Json(json!({"ok": true})) }))
+        .route("/api/books", get(list_books).post(create_book))
+        .route("/api/books/select", post(select_book))
+        .route("/api/books/{id}", put(rename_book).delete(delete_book))
         .route("/api/workspace", get(workspace))
         .route("/api/audit", get(workspace_audit))
         .route("/api/chapter", post(create_chapter))
@@ -1527,6 +1598,317 @@ async fn persist_settings(state: &AppState, settings: &Settings) -> Result<(), A
     fs::write(state.root.join("settings.json"), bytes)
         .await
         .map_err(ApiError::internal)
+}
+
+fn default_book_meta() -> BookMeta {
+    BookMeta {
+        id: DEFAULT_BOOK_ID.to_owned(),
+        title: DEFAULT_BOOK_TITLE.to_owned(),
+        created_at: None,
+        legacy: true,
+    }
+}
+
+fn valid_book_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && !id.starts_with('.')
+        && id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+}
+
+fn normalize_registry(mut registry: BooksRegistry) -> BooksRegistry {
+    let mut seen = std::collections::HashSet::new();
+    registry.books.retain(|book| {
+        let id = book.id.trim();
+        valid_book_id(id) && seen.insert(id.to_owned())
+    });
+    for book in &mut registry.books {
+        book.id = book.id.trim().to_owned();
+        let title = book.title.trim();
+        book.title = if title.is_empty() {
+            "未命名作品".to_owned()
+        } else {
+            truncate_chars(title, 80)
+        };
+        book.legacy = book.id == DEFAULT_BOOK_ID;
+    }
+    if !seen.contains(DEFAULT_BOOK_ID) {
+        registry.books.insert(0, default_book_meta());
+    }
+    if !registry
+        .books
+        .iter()
+        .any(|book| book.id == registry.active.trim())
+    {
+        registry.active = DEFAULT_BOOK_ID.to_owned();
+    } else {
+        registry.active = registry.active.trim().to_owned();
+    }
+    registry
+}
+
+async fn read_books_registry(studio_root: &FsPath) -> BooksRegistry {
+    match fs::read(studio_root.join("books.json")).await {
+        Ok(bytes) => match serde_json::from_slice::<BooksRegistry>(&bytes) {
+            Ok(registry) => normalize_registry(registry),
+            Err(_) => normalize_registry(BooksRegistry::default()),
+        },
+        Err(_) => normalize_registry(BooksRegistry::default()),
+    }
+}
+
+async fn persist_books_registry(
+    studio_root: &FsPath,
+    registry: &BooksRegistry,
+) -> Result<(), ApiError> {
+    write_json_file(&studio_root.join("books.json"), registry).await
+}
+
+fn book_root_for(studio_root: &FsPath, id: &str) -> PathBuf {
+    if id == DEFAULT_BOOK_ID {
+        studio_root.to_path_buf()
+    } else {
+        studio_root.join("books").join(id)
+    }
+}
+
+async fn book_dir_exists(path: &FsPath) -> bool {
+    fs::metadata(path)
+        .await
+        .map(|meta| meta.is_dir())
+        .unwrap_or(false)
+}
+
+async fn create_book_storage(
+    studio_root: &FsPath,
+    id: &str,
+    title: &str,
+) -> Result<PathBuf, ApiError> {
+    let root = book_root_for(studio_root, id);
+    fs::create_dir_all(root.join("chapters"))
+        .await
+        .map_err(ApiError::internal)?;
+    let template = format!(
+        "# {title} 故事聖經\n\n## 一句話賣點\n- \n\n## 主角卡\n- 姓名 / 年齡：\n- 外在目標：\n- 內在缺口：\n\n## 世界觀\n- 世界規則（不可違背）：\n\n## 文風與禁忌\n- 視角：\n- 禁忌：不要 OOC、不要說教。\n"
+    );
+    fs::write(root.join("bible.md"), template)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(root)
+}
+
+async fn list_books(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let registry = read_books_registry(&state.root).await;
+    let active = state.active_book_id();
+    let active_root = state.book_root();
+    Ok(Json(json!({
+        "books": registry.books,
+        "active": active,
+        "workspace": active_root.to_string_lossy(),
+    })))
+}
+
+#[derive(Deserialize)]
+struct CreateBookRequest {
+    title: String,
+}
+
+async fn create_book(
+    State(state): State<AppState>,
+    Json(request): Json<CreateBookRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let title = request.title.trim();
+    if title.is_empty() || title.chars().count() > 80 {
+        return Err(ApiError::bad_request(
+            "作品名稱必填，且需在 80 字以內。",
+        ));
+    }
+    let _guard = state.books_lock.lock().await;
+    let mut registry = read_books_registry(&state.root).await;
+    let mut id = format!("book-{}", now_millis());
+    let mut suffix = 1u32;
+    while registry.books.iter().any(|book| book.id == id)
+        || book_dir_exists(&book_root_for(&state.root, &id)).await
+    {
+        id = format!("book-{}-{suffix}", now_millis());
+        suffix += 1;
+    }
+    if !valid_book_id(&id) {
+        return Err(ApiError::internal("無法產生合法的作品識別碼。"));
+    }
+    let path = create_book_storage(&state.root, &id, title).await?;
+    let book = BookMeta {
+        id: id.clone(),
+        title: title.to_owned(),
+        created_at: Some(now_seconds()),
+        legacy: false,
+    };
+    registry.books.push(book.clone());
+    registry.active = id.clone();
+    if let Err(error) = persist_books_registry(&state.root, &registry).await {
+        let _ = fs::remove_dir_all(&path).await;
+        return Err(error);
+    }
+    if let Ok(mut active) = state.active_book.write() {
+        active.id = id.clone();
+        active.root = path.clone();
+    }
+    Ok(Json(json!({
+        "ok": true,
+        "book": book,
+        "active": id,
+        "books": registry.books,
+        "workspace": path.to_string_lossy(),
+    })))
+}
+
+#[derive(Deserialize)]
+struct SelectBookRequest {
+    id: String,
+}
+
+async fn select_book(
+    State(state): State<AppState>,
+    Json(request): Json<SelectBookRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let id = request.id.trim();
+    if !valid_book_id(id) {
+        return Err(ApiError::bad_request("無效的作品識別碼。"));
+    }
+    let _guard = state.books_lock.lock().await;
+    let mut registry = read_books_registry(&state.root).await;
+    let Some(index) = registry.books.iter().position(|book| book.id == id) else {
+        return Err(ApiError::bad_request("找不到這個作品，請重新整理作品清單。"));
+    };
+    let root = book_root_for(&state.root, id);
+    if id != DEFAULT_BOOK_ID {
+        if !book_dir_exists(&root).await {
+            return Err(ApiError::bad_request(
+                "找不到這個作品的資料夾，可能已被移動或刪除。",
+            ));
+        }
+        fs::create_dir_all(root.join("chapters"))
+            .await
+            .map_err(ApiError::internal)?;
+    }
+    registry.active = id.to_owned();
+    persist_books_registry(&state.root, &registry).await?;
+    if let Ok(mut active) = state.active_book.write() {
+        active.id = id.to_owned();
+        active.root = root.clone();
+    }
+    let book = registry.books[index].clone();
+    Ok(Json(json!({
+        "ok": true,
+        "book": book,
+        "active": id,
+        "books": registry.books,
+        "workspace": root.to_string_lossy(),
+    })))
+}
+
+#[derive(Deserialize)]
+struct RenameBookRequest {
+    title: String,
+}
+
+async fn rename_book(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(request): Json<RenameBookRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let id = id.trim();
+    if !valid_book_id(id) {
+        return Err(ApiError::bad_request("無效的作品識別碼。"));
+    }
+    let title = request.title.trim();
+    if title.is_empty() || title.chars().count() > 80 {
+        return Err(ApiError::bad_request(
+            "作品名稱必填，且需在 80 字以內。",
+        ));
+    }
+    let _guard = state.books_lock.lock().await;
+    let mut registry = read_books_registry(&state.root).await;
+    let Some(book) = registry.books.iter_mut().find(|book| book.id == id) else {
+        return Err(ApiError::bad_request("找不到這個作品，請重新整理作品清單。"));
+    };
+    book.title = title.to_owned();
+    let updated = book.clone();
+    persist_books_registry(&state.root, &registry).await?;
+    Ok(Json(json!({
+        "ok": true,
+        "book": updated,
+        "active": state.active_book_id(),
+        "books": registry.books,
+    })))
+}
+
+async fn delete_book(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    let id = id.trim();
+    if !valid_book_id(id) {
+        return Err(ApiError::bad_request("無效的作品識別碼。"));
+    }
+    if id == DEFAULT_BOOK_ID {
+        return Err(ApiError::bad_request(
+            "「既有作品」儲存原本的 studio-data 資料，不能刪除。",
+        ));
+    }
+    let _guard = state.books_lock.lock().await;
+    let mut registry = read_books_registry(&state.root).await;
+    let Some(index) = registry
+        .books
+        .iter()
+        .position(|book| book.id == id && !book.legacy)
+    else {
+        return Err(ApiError::bad_request("找不到這個作品，或它是不可刪除的既有作品。"));
+    };
+    let book_path = book_root_for(&state.root, id);
+    let books_dir = state.root.join("books");
+    if !book_path.starts_with(&books_dir) || book_path == books_dir {
+        return Err(ApiError::internal("拒絕刪除不在作品資料夾內的路徑。"));
+    }
+    let was_active = registry.active == id || state.active_book_id() == id;
+    // 先把資料夾移到暫存名稱，若註冊檔寫入失敗還能還原，避免註冊與檔案不同步。
+    let trash_path = books_dir.join(format!(".trash-{id}-{}", now_millis()));
+    let moved = if book_dir_exists(&book_path).await {
+        fs::rename(&book_path, &trash_path)
+            .await
+            .map_err(|error| ApiError::internal(format!("無法移除作品資料夾：{error}")))?;
+        true
+    } else {
+        false
+    };
+    let deleted = registry.books.remove(index);
+    if was_active {
+        registry.active = DEFAULT_BOOK_ID.to_owned();
+    }
+    if let Err(error) = persist_books_registry(&state.root, &registry).await {
+        if moved {
+            let _ = fs::rename(&trash_path, &book_path).await;
+        }
+        return Err(error);
+    }
+    if was_active {
+        if let Ok(mut active) = state.active_book.write() {
+            active.id = DEFAULT_BOOK_ID.to_owned();
+            active.root = book_root_for(&state.root, DEFAULT_BOOK_ID);
+        }
+    }
+    if moved {
+        let _ = fs::remove_dir_all(&trash_path).await;
+    }
+    Ok(Json(json!({
+        "ok": true,
+        "deleted": deleted.id,
+        "active": registry.active,
+        "books": registry.books,
+        "workspace": state.book_root().to_string_lossy(),
+    })))
 }
 
 fn chapter_meta_path(root: &FsPath) -> PathBuf {
@@ -1664,6 +2046,408 @@ fn review_budget(ctx_size: u32) -> (usize, usize, usize) {
         (4300, 1100, 700)
     } else {
         (6200, 1500, 1100)
+    }
+}
+
+/// 關鍵字觸發故事聖經注入的結果。
+#[derive(Debug, Clone, Default)]
+struct LoreInjection {
+    text: String,
+    matched: Vec<String>,
+    omitted: usize,
+    keyword_mode: bool,
+}
+
+struct LoreSection {
+    title: String,
+    keywords: Vec<String>,
+    display_text: String,
+}
+
+fn bible_heading_title(line: &str) -> Option<&str> {
+    let trimmed = line.trim_start();
+    let hashes = trimmed.chars().take_while(|&ch| ch == '#').count();
+    if !(1..=2).contains(&hashes) {
+        return None;
+    }
+    if !trimmed.chars().nth(hashes).is_some_and(char::is_whitespace) {
+        return None;
+    }
+    Some(trimmed[hashes..].trim())
+}
+
+fn split_keyword_list(value: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for part in value.split(|ch: char| {
+        matches!(ch, '、' | '，' | ',' | '；' | ';' | '|' | '｜' | '／' | '/')
+    }) {
+        let keyword = part
+            .trim()
+            .trim_matches(|ch: char| {
+                matches!(
+                    ch,
+                    '「' | '」' | '『' | '』' | '（' | '）' | '(' | ')' | '[' | ']' | '"' | '\''
+                )
+            })
+            .trim();
+        if keyword.is_empty() || keyword.chars().count() > 30 {
+            continue;
+        }
+        let key = keyword.to_lowercase();
+        if seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        out.push(keyword.to_owned());
+    }
+    out
+}
+
+/// 解析「觸發關鍵字：A、B」這類標註行；回傳 None 表示不是觸發標註行。
+fn trigger_line_keywords(line: &str) -> Option<Vec<String>> {
+    let trimmed = line
+        .trim_start()
+        .trim_start_matches(|ch: char| matches!(ch, '-' | '*' | '>' | '·' | '•') || ch.is_whitespace())
+        .trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let mut colon = None;
+    for (byte_idx, ch) in trimmed.char_indices() {
+        if matches!(ch, ':' | '：') {
+            colon = Some((byte_idx, ch.len_utf8()));
+            break;
+        }
+        if byte_idx > 64 {
+            break;
+        }
+    }
+    let (byte_idx, colon_len) = colon?;
+    let label = trimmed[..byte_idx].replace(' ', "").to_lowercase();
+    let recognized = matches!(
+        label.as_str(),
+        "觸發關鍵字"
+            | "觸發關鍵詞"
+            | "觸發詞"
+            | "關鍵字"
+            | "關鍵詞"
+            | "trigger"
+            | "triggers"
+            | "triggerkeywords"
+            | "keyword"
+            | "keywords"
+    );
+    if !recognized {
+        return None;
+    }
+    Some(split_keyword_list(&trimmed[byte_idx + colon_len..]))
+}
+
+fn keyword_variants(entity: &str) -> Vec<String> {
+    let trimmed = entity.trim();
+    let mut out: Vec<String> = Vec::new();
+    if trimmed.is_empty() {
+        return out;
+    }
+    out.push(trimmed.to_owned());
+    if let Some((base, _)) = trimmed
+        .char_indices()
+        .find(|(_, ch)| matches!(ch, '（' | '(' | '【' | '['))
+        .map(|(idx, _)| trimmed.split_at(idx))
+    {
+        if !base.trim().is_empty() {
+            out.push(base.trim().to_owned());
+        }
+    }
+    if trimmed.contains('／') || trimmed.contains('/') {
+        for part in trimmed.split(['／', '/']) {
+            if part.trim().chars().count() >= 2 {
+                out.push(part.trim().to_owned());
+            }
+        }
+    }
+    let mut seen: Vec<String> = Vec::new();
+    out.retain(|keyword| {
+        let key = keyword.to_lowercase();
+        if keyword.chars().count() < 2 || seen.contains(&key) {
+            return false;
+        }
+        seen.push(key);
+        true
+    });
+    out
+}
+
+fn name_from_lore_body(body: &str) -> Vec<String> {
+    for line in body.lines() {
+        let trimmed = line
+            .trim_start()
+            .trim_start_matches(|ch: char| matches!(ch, '-' | '*' | '>' | '·' | '•') || ch.is_whitespace())
+            .trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Some((label, rest)) = trimmed.split_once('：').or_else(|| trimmed.split_once(':')) else {
+            continue;
+        };
+        if !(label.contains("姓名") || label.contains("名稱") || label.contains("角色名")) {
+            continue;
+        }
+        let name = rest
+            .trim()
+            .split(|ch: char| matches!(ch, '/' | '／' | '|' | '｜' | '、' | '，' | ',' | '（' | '(' | '；' | ';'))
+            .next()
+            .unwrap_or("")
+            .trim();
+        if (2..=30).contains(&name.chars().count()) {
+            return vec![name.to_owned()];
+        }
+    }
+    Vec::new()
+}
+
+fn derive_lore_keywords(title: &str, body: &str) -> Vec<String> {
+    let title = title.trim();
+    let core_markers = [
+        "故事聖經", "一句話", "世界觀", "故事基調", "商業章節", "章節規格", "文風", "禁忌",
+        "推進模式", "通用", "通則", "總則", "注意事項", "寫作規範",
+    ];
+    if title.is_empty() || core_markers.iter().any(|marker| title.contains(marker)) {
+        return Vec::new();
+    }
+    let generic = [
+        "角色卡", "人物卡", "主角卡", "角色", "人物", "設定卡", "道具卡", "道具", "招式卡",
+        "招式", "技能卡", "技能", "地點卡", "地點", "組織卡", "組織", "陣營", "勢力", "種族",
+        "伏筆", "設定",
+    ];
+    let entity = ["｜", "|", "：", ":"]
+        .iter()
+        .find_map(|separator| {
+            title
+                .split_once(separator)
+                .map(|(_, right)| right.trim())
+                .filter(|right| !right.is_empty())
+        })
+        .or_else(|| (!generic.contains(&title)).then_some(title))
+        .unwrap_or("");
+    if !entity.is_empty() {
+        return keyword_variants(entity);
+    }
+    name_from_lore_body(body)
+        .into_iter()
+        .flat_map(|name| keyword_variants(&name))
+        .collect()
+}
+
+fn parse_bible_sections(bible: &str) -> Vec<LoreSection> {
+    let mut raw: Vec<(String, Vec<&str>)> = Vec::new();
+    let mut title = String::new();
+    let mut lines: Vec<&str> = Vec::new();
+    for line in bible.lines() {
+        if let Some(next_title) = bible_heading_title(line) {
+            if !title.is_empty() || lines.iter().any(|item| !item.trim().is_empty()) {
+                raw.push((title, lines));
+            }
+            title = next_title.to_owned();
+            lines = Vec::new();
+        } else {
+            lines.push(line);
+        }
+    }
+    if !title.is_empty() || lines.iter().any(|item| !item.trim().is_empty()) {
+        raw.push((title, lines));
+    }
+    let mut sections = Vec::new();
+    for (title, lines) in raw {
+        let mut keywords: Vec<String> = Vec::new();
+        let mut explicit = false;
+        let mut kept: Vec<&str> = Vec::new();
+        for line in lines {
+            if let Some(found) = trigger_line_keywords(line) {
+                explicit = true;
+                keywords.extend(found);
+            } else {
+                kept.push(line);
+            }
+        }
+        let body = kept.join("\n");
+        let body_trimmed = body.trim();
+        if body_trimmed.is_empty() {
+            continue;
+        }
+        if !explicit {
+            keywords = derive_lore_keywords(&title, body_trimmed);
+        }
+        let display_text = if title.is_empty() {
+            body_trimmed.to_owned()
+        } else {
+            format!("## {title}\n{body_trimmed}")
+        };
+        sections.push(LoreSection {
+            title,
+            keywords,
+            display_text,
+        });
+    }
+    sections
+}
+
+fn lore_section_label(section: &LoreSection) -> String {
+    let title = section.title.trim();
+    if title.is_empty() {
+        return section.keywords.iter().take(3).cloned().collect::<Vec<_>>().join("、");
+    }
+    if section.keywords.is_empty()
+        || section
+            .keywords
+            .iter()
+            .any(|keyword| title.contains(keyword.as_str()))
+    {
+        title.to_owned()
+    } else {
+        format!(
+            "{title}（{}）",
+            section
+                .keywords
+                .iter()
+                .take(3)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join("、")
+        )
+    }
+}
+
+fn append_lore_part(parts: &mut Vec<String>, used: &mut usize, text: &str, limit: usize) -> bool {
+    let text = text.trim();
+    if text.is_empty() {
+        return false;
+    }
+    let sep = if parts.is_empty() { 0 } else { 2 };
+    let remaining = limit.saturating_sub(*used + sep);
+    if remaining == 0 {
+        return false;
+    }
+    let len = text.chars().count();
+    if len <= remaining {
+        parts.push(text.to_owned());
+        *used += sep + len;
+        true
+    } else if remaining >= 80 {
+        parts.push(truncate_chars(text, remaining));
+        *used = limit;
+        true
+    } else {
+        false
+    }
+}
+
+/// 依「本章掃描文字」聚焦注入故事聖經：通則（沒有關鍵字的條目）永遠保留，
+/// 具名條目優先注入命中關鍵字者，其次才用剩餘預算補其他條目。
+fn inject_bible_lore(bible: &str, scan_text: &str, limit: usize) -> LoreInjection {
+    let trimmed = bible.trim();
+    if trimmed.is_empty() || limit == 0 {
+        return LoreInjection::default();
+    }
+    let sections = parse_bible_sections(trimmed);
+    let entity_count = sections.iter().filter(|section| !section.keywords.is_empty()).count();
+    if entity_count == 0 || trimmed.chars().count() <= limit {
+        return LoreInjection {
+            text: truncate_chars(trimmed, limit),
+            ..Default::default()
+        };
+    }
+    let haystack = scan_text.to_lowercase();
+    let mut scored: Vec<(usize, usize)> = Vec::new();
+    for (index, section) in sections.iter().enumerate() {
+        if section.keywords.is_empty() {
+            continue;
+        }
+        let score: usize = section
+            .keywords
+            .iter()
+            .map(|keyword| {
+                let needle = keyword.to_lowercase();
+                if needle.is_empty() {
+                    0
+                } else {
+                    haystack.matches(&needle).count().min(5)
+                }
+            })
+            .sum();
+        if score > 0 {
+            scored.push((index, score));
+        }
+    }
+    let footer = "\n（已依本章關鍵字聚焦注入故事聖經；未列出的設定仍不可矛盾或自行新增。）";
+    let body_limit = limit.saturating_sub(footer.chars().count());
+    let mut parts: Vec<String> = Vec::new();
+    let mut used = 0usize;
+    let mut included = vec![false; sections.len()];
+    let mut matched: Vec<String> = Vec::new();
+
+    for (index, section) in sections.iter().enumerate() {
+        if !section.keywords.is_empty() {
+            continue;
+        }
+        if append_lore_part(&mut parts, &mut used, &section.display_text, body_limit) {
+            included[index] = true;
+        }
+        if used >= body_limit {
+            break;
+        }
+    }
+
+    scored.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    for (index, _) in &scored {
+        if included[*index] {
+            continue;
+        }
+        let section = &sections[*index];
+        let sep = if parts.is_empty() { 0 } else { 2 };
+        let remaining = body_limit.saturating_sub(used + sep);
+        if section.display_text.chars().count() <= remaining
+            && append_lore_part(&mut parts, &mut used, &section.display_text, body_limit)
+        {
+            included[*index] = true;
+            matched.push(lore_section_label(section));
+        } else if remaining >= 120 {
+            parts.push(truncate_chars(&section.display_text, remaining));
+            used = body_limit;
+            included[*index] = true;
+            matched.push(lore_section_label(section));
+            break;
+        }
+    }
+
+    for (index, section) in sections.iter().enumerate() {
+        if included[index] || section.keywords.is_empty() {
+            continue;
+        }
+        let sep = if parts.is_empty() { 0 } else { 2 };
+        let remaining = body_limit.saturating_sub(used + sep);
+        if section.display_text.chars().count() <= remaining
+            && append_lore_part(&mut parts, &mut used, &section.display_text, body_limit)
+        {
+            included[index] = true;
+        }
+    }
+
+    let omitted = sections
+        .iter()
+        .enumerate()
+        .filter(|(index, section)| !section.keywords.is_empty() && !included[*index])
+        .count();
+    let mut text = parts.join("\n\n");
+    if omitted > 0 && !text.is_empty() {
+        text.push_str(footer);
+    }
+    LoreInjection {
+        text,
+        matched,
+        omitted,
+        keyword_mode: omitted > 0,
     }
 }
 
@@ -2048,14 +2832,15 @@ fn model_file_exists(settings: &Settings) -> Option<bool> {
 }
 
 async fn workspace_audit(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let chapters = load_chapters(&state.root).await?;
+    let book_root = state.book_root();
+    let chapters = load_chapters(&book_root).await?;
     let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
-    let bible = read_bible(&state.root).await;
+    let bible = read_bible(&book_root).await;
     let team = read_team(&state.root).await;
-    let outline = read_outline(&state.root).await;
-    let tracker = read_tracker(&state.root).await;
-    let lore = read_lore(&state.root).await;
-    let reviews = read_reviews(&state.root).await;
+    let outline = read_outline(&book_root).await;
+    let tracker = read_tracker(&book_root).await;
+    let lore = read_lore(&book_root).await;
+    let reviews = read_reviews(&book_root).await;
     Ok(Json(audit::build_report(
         &chapters,
         &team,
@@ -2070,14 +2855,23 @@ async fn workspace_audit(State(state): State<AppState>) -> Result<Json<Value>, A
 }
 
 async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let chapters = load_chapters(&state.root).await?;
+    let book_root = state.book_root();
+    let active_book = state.active_book_id();
+    let chapters = load_chapters(&book_root).await?;
     let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
-    let bible = read_bible(&state.root).await;
+    let bible = read_bible(&book_root).await;
     let team = read_team(&state.root).await;
-    let outline = read_outline(&state.root).await;
-    let tracker = read_tracker(&state.root).await;
-    let lore = read_lore(&state.root).await;
-    let reviews = read_reviews(&state.root).await;
+    let outline = read_outline(&book_root).await;
+    let tracker = read_tracker(&book_root).await;
+    let lore = read_lore(&book_root).await;
+    let reviews = read_reviews(&book_root).await;
+    let registry = read_books_registry(&state.root).await;
+    let active_title = registry
+        .books
+        .iter()
+        .find(|book| book.id == active_book)
+        .map(|book| book.title.clone())
+        .unwrap_or_else(|| DEFAULT_BOOK_TITLE.to_owned());
     let audit_report = audit::build_report(
         &chapters,
         &team,
@@ -2111,7 +2905,10 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
         "members": members,
         "team": team,
         "settings": settings,
-        "workspace": state.root.to_string_lossy(),
+        "workspace": book_root.to_string_lossy(),
+        "books": registry.books,
+        "active_book": active_book,
+        "book_title": active_title,
         "bible": bible,
         "outline": outline,
         "tracker": tracker,
@@ -2141,7 +2938,7 @@ async fn create_chapter(
     fs::write(&path, &content)
         .await
         .map_err(ApiError::internal)?;
-    let mut meta = read_chapter_meta(&state.root).await;
+    let mut meta = read_chapter_meta(&state.book_root()).await;
     let next_order = meta
         .values()
         .filter_map(|v| v.get("order").and_then(|o| o.as_u64()))
@@ -2149,10 +2946,10 @@ async fn create_chapter(
         .map(|m| m + 1)
         .unwrap_or(0) as u32;
     meta.insert(id.clone(), json!({"status":"draft", "order": next_order}));
-    let _ = persist_chapter_meta(&state.root, &meta).await;
+    let _ = persist_chapter_meta(&state.book_root(), &meta).await;
     let initial_words = count_non_ws(&strip_heading(&content)) as i64;
     if initial_words > 0 {
-        record_daily_delta(&state.root, initial_words).await;
+        record_daily_delta(&state.book_root(), initial_words).await;
     }
     Ok(Json(Chapter {
         id,
@@ -2189,7 +2986,7 @@ async fn save_chapter(
     fs::write(&path, &content)
         .await
         .map_err(ApiError::internal)?;
-    record_daily_delta(&state.root, new_words - old_words).await;
+    record_daily_delta(&state.book_root(), new_words - old_words).await;
     Ok(Json(json!({
         "ok": true,
         "words": content.chars().filter(|ch| !ch.is_whitespace()).count(),
@@ -2209,21 +3006,21 @@ async fn delete_chapter(
     let path = chapter_path(&state, &id)?;
     match fs::remove_file(&path).await {
         Ok(()) => {
-            let mut meta = read_chapter_meta(&state.root).await;
+            let mut meta = read_chapter_meta(&state.book_root()).await;
             meta.remove(&id);
-            let _ = persist_chapter_meta(&state.root, &meta).await;
-            let mut reviews = read_reviews(&state.root).await;
+            let _ = persist_chapter_meta(&state.book_root(), &meta).await;
+            let mut reviews = read_reviews(&state.book_root()).await;
             let had_latest = reviews.latest.remove(&id).is_some();
             let history_before = reviews.history.len();
             reviews.history.retain(|record| record.chapter_id != id);
             if had_latest || reviews.history.len() != history_before {
-                let _ = persist_reviews(&state.root, &reviews).await;
+                let _ = persist_reviews(&state.book_root(), &reviews).await;
             }
-            let mut outline = read_outline(&state.root).await;
+            let mut outline = read_outline(&state.book_root()).await;
             let had_outline = outline.chapters.remove(&id).is_some();
             let had_options = outline.options.remove(&id).is_some();
             if had_outline || had_options {
-                let _ = persist_outline(&state.root, &outline).await;
+                let _ = persist_outline(&state.book_root(), &outline).await;
             }
             Ok(Json(json!({ "ok": true })))
         }
@@ -2252,12 +3049,12 @@ async fn set_chapter_status(
             )));
         }
     }
-    let mut meta = read_chapter_meta(&state.root).await;
+    let mut meta = read_chapter_meta(&state.book_root()).await;
     let entry = meta.entry(id.clone()).or_insert_with(|| json!({}));
     if let Some(obj) = entry.as_object_mut() {
         obj.insert("status".to_owned(), Value::String(status.clone()));
     }
-    persist_chapter_meta(&state.root, &meta).await?;
+    persist_chapter_meta(&state.book_root(), &meta).await?;
     Ok(Json(json!({"ok": true, "id": id, "status": status})))
 }
 
@@ -2270,7 +3067,7 @@ async fn set_chapter_order(
     State(state): State<AppState>,
     Json(request): Json<ChapterOrderRequest>,
 ) -> Result<Json<Value>, ApiError> {
-    let mut entries = fs::read_dir(state.root.join("chapters"))
+    let mut entries = fs::read_dir(state.book_root().join("chapters"))
         .await
         .map_err(ApiError::internal)?;
     let mut existing = std::collections::HashSet::new();
@@ -2281,7 +3078,7 @@ async fn set_chapter_order(
             }
         }
     }
-    let mut meta = read_chapter_meta(&state.root).await;
+    let mut meta = read_chapter_meta(&state.book_root()).await;
     for (index, id) in request.ids.iter().enumerate() {
         chapter_path(&state, id)?;
         if !existing.contains(id) {
@@ -2292,12 +3089,12 @@ async fn set_chapter_order(
             obj.insert("order".to_owned(), json!(index));
         }
     }
-    persist_chapter_meta(&state.root, &meta).await?;
+    persist_chapter_meta(&state.book_root(), &meta).await?;
     Ok(Json(json!({"ok": true, "ids": request.ids})))
 }
 
 async fn get_bible(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    Ok(Json(json!({"bible": read_bible(&state.root).await})))
+    Ok(Json(json!({"bible": read_bible(&state.book_root()).await})))
 }
 
 #[derive(Deserialize)]
@@ -2312,7 +3109,7 @@ async fn save_bible(
     if request.bible.len() > 200_000 {
         return Err(ApiError::bad_request("故事聖經內容過長（上限 200,000 字元）。"));
     }
-    fs::write(state.root.join("bible.md"), request.bible)
+    fs::write(state.book_root().join("bible.md"), request.bible)
         .await
         .map_err(ApiError::internal)?;
     Ok(Json(json!({"ok": true})))
@@ -2322,7 +3119,7 @@ fn chapter_path(state: &AppState, id: &str) -> Result<PathBuf, ApiError> {
     if id.is_empty() || !id.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-') {
         return Err(ApiError::bad_request("無效的章節識別碼。"));
     }
-    Ok(state.root.join("chapters").join(format!("{id}.md")))
+    Ok(state.book_root().join("chapters").join(format!("{id}.md")))
 }
 
 async fn select_model(
@@ -2920,12 +3717,7 @@ async fn generate(
     let top_p = request.top_p.or(settings.top_p).unwrap_or(0.92).clamp(0.1, 1.0);
 
     let (bible_limit, context_limit, skill_limit) = prompt_budget(ctx_size);
-    let bible = read_bible(&state.root).await;
-    let bible_block = if bible.trim().is_empty() {
-        "（尚未設定；請遵守既有內容與使用者指示）".to_owned()
-    } else {
-        truncate_chars(bible.trim(), bible_limit)
-    };
+    let bible = read_bible(&state.book_root()).await;
     // Keep prompt compact for 8GB VRAM local models and strip any historical CLI noise.
     let cleaned_context = clean_llama_output(&safe_context);
     let context_trimmed = strip_placeholder_dialogue(&char_slice_tail(cleaned_context.trim(), context_limit));
@@ -2938,7 +3730,7 @@ async fn generate(
         .map(str::trim)
         .filter(|id| !id.is_empty())
     {
-        Some(chapter_id) => outline_block(&read_outline(&state.root).await, chapter_id),
+        Some(chapter_id) => outline_block(&read_outline(&state.book_root()).await, chapter_id),
         None => String::new(),
     };
     let outline_trimmed = truncate_chars(outline_text.trim(), (bible_limit / 2).max(400));
@@ -2955,6 +3747,22 @@ async fn generate(
     };
     let role_text = role_member.as_ref().map(role_block).unwrap_or_default();
     let skill_text = truncate_chars(skill.trim(), skill_limit);
+    let lore = if bible.trim().is_empty() {
+        LoreInjection {
+            text: "（尚未設定；請遵守既有內容與使用者指示）".to_owned(),
+            ..Default::default()
+        }
+    } else {
+        let lore_scan = format!(
+            "{}\n{}\n{}\n{}",
+            request.title.trim(),
+            request.brief.trim(),
+            outline_trimmed.as_str(),
+            char_slice_tail(cleaned_context.trim(), 1200)
+        );
+        inject_bible_lore(bible.trim(), &lore_scan, bible_limit)
+    };
+    let bible_block = lore.text.clone();
 
     let mut prompt = String::new();
     prompt.push_str(
@@ -3016,6 +3824,9 @@ async fn generate(
             "task": task,
             "outline_injected": !outline_trimmed.is_empty(),
             "auto_brief": auto_brief,
+            "lore_keyword_mode": lore.keyword_mode,
+            "lore_focus": lore.matched,
+            "lore_omitted": lore.omitted,
         }
     })))
 }
@@ -3576,6 +4387,7 @@ fn now_millis() -> u128 {
         .unwrap_or_default()
 }
 
+#[derive(Debug)]
 struct ApiError {
     status: StatusCode,
     message: String,
@@ -3754,5 +4566,266 @@ mod tests {
         let (first_context, first_titles) = format_previous_context(&chapters, "c1", 3, 240);
         assert!(first_context.is_empty());
         assert!(first_titles.is_empty());
+    }
+
+    #[test]
+    fn injects_keyword_matched_lore_and_keeps_core_rules() {
+        let padding = "這是一段用來撐開預算的冗長背景敘述，不應該在聚焦注入時出現。".repeat(8);
+        let bible = format!(
+            "# 故事聖經\n\n## 世界觀｜異世界\n- 魔法有等價代價，不能無詠唱量產。\n\n## 主角卡｜山田太郎\n- 外在目標：保護重要的人與夥伴。\n- 內在缺口：衝動行事。\n\n## 角色卡\n- 姓名 / 年齡：蕾娜塔 / 60 歲 / 長耳族\n- 背景：{padding}\n\n## 道具｜霜鐵夜誓\n- 觸發關鍵字：霜鐵、夜誓印記\n- 是一枚誓言印記，能記錄持有者的誓言。\n- 過度使用會消耗記憶。\n\n## 角色卡｜櫻桃\n- 姓名 / 年齡：櫻桃 / 15 歲\n- 背景：{padding}\n"
+        );
+        let lore = inject_bible_lore(&bible, "山田太郎帶著霜鐵走進冒險者公會。", 400);
+        assert!(lore.keyword_mode);
+        assert!(lore.omitted >= 1);
+        assert!(lore.text.contains("魔法有等價代價"));
+        assert!(lore.text.contains("山田太郎"));
+        assert!(lore.text.contains("霜鐵夜誓"));
+        assert!(!lore.text.contains("蕾娜塔"));
+        assert!(!lore.text.contains("櫻桃"));
+        assert!(!lore.text.contains("觸發關鍵字"));
+        assert!(lore.text.contains("關鍵字聚焦"));
+        assert_eq!(lore.matched.len(), 2);
+        assert!(lore.text.chars().count() <= 400);
+    }
+
+    #[test]
+    fn lore_derives_character_name_from_generic_card() {
+        let padding = "其餘設定內容。".repeat(40);
+        let bible = format!(
+            "## 世界觀\n- 世界規則。\n\n## 角色卡\n- 姓名 / 年齡：蕾娜塔 / 60 歲\n- 背景：{padding}\n\n## 角色卡\n- 姓名 / 年齡：艾歐。莉莉 / 45 歲\n- 背景：{padding}\n"
+        );
+        let lore = inject_bible_lore(&bible, "蕾娜塔在公會大廳翻開名冊。", 300);
+        assert!(lore.keyword_mode);
+        assert!(lore.text.contains("蕾娜塔"));
+        assert!(!lore.text.contains("艾歐。莉莉"));
+    }
+
+    #[test]
+    fn short_bible_is_injected_whole_without_keyword_mode() {
+        let bible = "## 世界觀\n- 魔法有代價。\n\n## 道具｜霜鐵夜誓\n- 觸發關鍵字：霜鐵\n- 一枚印記。\n";
+        let lore = inject_bible_lore(bible, "完全沒提到的內容", 1800);
+        assert!(!lore.keyword_mode);
+        assert_eq!(lore.text, bible.trim());
+        assert!(lore.matched.is_empty());
+    }
+
+    #[test]
+    fn books_registry_defaults_to_legacy_workspace_root() {
+        let registry = normalize_registry(BooksRegistry::default());
+        assert_eq!(registry.active, DEFAULT_BOOK_ID);
+        assert_eq!(registry.books.len(), 1);
+        assert!(registry.books[0].legacy);
+        assert_eq!(
+            book_root_for(FsPath::new("studio-data"), &registry.active),
+            PathBuf::from("studio-data")
+        );
+        assert_eq!(
+            book_root_for(FsPath::new("studio-data"), "book-42"),
+            PathBuf::from("studio-data").join("books").join("book-42")
+        );
+    }
+
+    #[test]
+    fn books_registry_sanitizes_invalid_entries_and_active() {
+        let registry = normalize_registry(BooksRegistry {
+            active: "missing".to_owned(),
+            books: vec![
+                BookMeta {
+                    id: "../escape".to_owned(),
+                    title: "bad".to_owned(),
+                    created_at: None,
+                    legacy: false,
+                },
+                BookMeta {
+                    id: "book-1".to_owned(),
+                    title: "   ".to_owned(),
+                    created_at: None,
+                    legacy: false,
+                },
+                BookMeta {
+                    id: "book-1".to_owned(),
+                    title: "dup".to_owned(),
+                    created_at: None,
+                    legacy: false,
+                },
+            ],
+        });
+        assert_eq!(registry.active, DEFAULT_BOOK_ID);
+        assert_eq!(
+            registry
+                .books
+                .iter()
+                .map(|book| book.id.as_str())
+                .collect::<Vec<_>>(),
+            vec![DEFAULT_BOOK_ID, "book-1"]
+        );
+        assert_eq!(registry.books[1].title, "未命名作品");
+    }
+
+    #[tokio::test]
+    async fn creates_isolated_book_storage_without_touching_legacy_files() {
+        let base = std::env::temp_dir().join(format!("studio-book-test-{}", now_millis()));
+        fs::create_dir_all(base.join("chapters")).await.unwrap();
+        fs::write(base.join("bible.md"), "# Legacy\n").await.unwrap();
+        let book_root = create_book_storage(&base, "book-test", "霜鐵夜誓")
+            .await
+            .unwrap();
+        assert!(book_root.join("chapters").is_dir());
+        let seed = fs::read_to_string(book_root.join("bible.md")).await.unwrap();
+        assert!(seed.contains("霜鐵夜誓"));
+        assert_eq!(
+            fs::read_to_string(base.join("bible.md")).await.unwrap(),
+            "# Legacy\n"
+        );
+        assert_eq!(book_root, base.join("books").join("book-test"));
+        let _ = fs::remove_dir_all(&base).await;
+    }
+
+    fn test_state_for_book(root: &FsPath, active_id: &str) -> AppState {
+        AppState {
+            root: root.to_path_buf(),
+            active_book: Arc::new(std::sync::RwLock::new(ActiveBook {
+                id: active_id.to_owned(),
+                root: book_root_for(root, active_id),
+            })),
+            books_lock: Arc::new(tokio::sync::Mutex::new(())),
+            settings: Arc::new(Mutex::new(Settings::default())),
+            cli_flags: Arc::new(Mutex::new(std::collections::HashMap::new())),
+            inference: Arc::new(tokio::sync::Mutex::new(())),
+            engine_stats: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    #[tokio::test]
+    async fn rename_book_updates_registry_and_validates_title() {
+        let base = std::env::temp_dir().join(format!("studio-book-rename-{}", now_millis()));
+        create_book_storage(&base, "book-a", "舊名稱").await.unwrap();
+        let registry = BooksRegistry {
+            active: "book-a".to_owned(),
+            books: vec![
+                default_book_meta(),
+                BookMeta {
+                    id: "book-a".to_owned(),
+                    title: "舊名稱".to_owned(),
+                    created_at: Some(1),
+                    legacy: false,
+                },
+            ],
+        };
+        persist_books_registry(&base, &registry).await.unwrap();
+        let state = test_state_for_book(&base, "book-a");
+
+        let response = rename_book(
+            State(state.clone()),
+            Path("book-a".to_owned()),
+            Json(RenameBookRequest {
+                title: "  霜鐵夜誓  ".to_owned(),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(response.0["book"]["title"], "霜鐵夜誓");
+        let stored = read_books_registry(&base).await;
+        assert_eq!(stored.active, "book-a");
+        assert_eq!(
+            stored
+                .books
+                .iter()
+                .find(|book| book.id == "book-a")
+                .unwrap()
+                .title,
+            "霜鐵夜誓"
+        );
+        assert!(rename_book(
+            State(state.clone()),
+            Path("book-a".to_owned()),
+            Json(RenameBookRequest {
+                title: "   ".to_owned(),
+            }),
+        )
+        .await
+        .is_err());
+        assert!(rename_book(
+            State(state.clone()),
+            Path("missing".to_owned()),
+            Json(RenameBookRequest {
+                title: "新名稱".to_owned(),
+            }),
+        )
+        .await
+        .is_err());
+        let _ = fs::remove_dir_all(&base).await;
+    }
+
+    #[tokio::test]
+    async fn delete_book_protects_default_and_removes_new_books() {
+        let base = std::env::temp_dir().join(format!("studio-book-delete-{}", now_millis()));
+        fs::create_dir_all(base.join("chapters")).await.unwrap();
+        create_book_storage(&base, "book-a", "作用中作品")
+            .await
+            .unwrap();
+        create_book_storage(&base, "book-b", "備用作品")
+            .await
+            .unwrap();
+        fs::write(base.join("books").join("book-a").join("chapters").join("01.md"), "內容")
+            .await
+            .unwrap();
+        let registry = BooksRegistry {
+            active: "book-a".to_owned(),
+            books: vec![
+                default_book_meta(),
+                BookMeta {
+                    id: "book-a".to_owned(),
+                    title: "作用中作品".to_owned(),
+                    created_at: Some(1),
+                    legacy: false,
+                },
+                BookMeta {
+                    id: "book-b".to_owned(),
+                    title: "備用作品".to_owned(),
+                    created_at: Some(2),
+                    legacy: false,
+                },
+            ],
+        };
+        persist_books_registry(&base, &registry).await.unwrap();
+        let state = test_state_for_book(&base, "book-a");
+
+        assert!(delete_book(State(state.clone()), Path(DEFAULT_BOOK_ID.to_owned()))
+            .await
+            .is_err());
+        assert!(base.join("chapters").is_dir());
+
+        let removed_backup = delete_book(State(state.clone()), Path("book-b".to_owned()))
+            .await
+            .unwrap();
+        assert_eq!(removed_backup.0["deleted"], "book-b");
+        assert_eq!(removed_backup.0["active"], "book-a");
+        assert!(!base.join("books").join("book-b").exists());
+        assert_eq!(state.active_book_id(), "book-a");
+
+        let removed_active = delete_book(State(state.clone()), Path("book-a".to_owned()))
+            .await
+            .unwrap();
+        assert_eq!(removed_active.0["deleted"], "book-a");
+        assert_eq!(removed_active.0["active"], DEFAULT_BOOK_ID);
+        assert!(!base.join("books").join("book-a").exists());
+        assert_eq!(state.active_book_id(), DEFAULT_BOOK_ID);
+        assert_eq!(state.book_root(), base);
+        let stored = read_books_registry(&base).await;
+        assert_eq!(stored.active, DEFAULT_BOOK_ID);
+        assert_eq!(
+            stored.books.iter().map(|book| book.id.as_str()).collect::<Vec<_>>(),
+            vec![DEFAULT_BOOK_ID]
+        );
+        let mut leftovers = fs::read_dir(base.join("books")).await.unwrap();
+        while let Some(entry) = leftovers.next_entry().await.unwrap() {
+            let name = entry.file_name();
+            assert!(!name.to_string_lossy().starts_with(".trash-"));
+        }
+        assert!(delete_book(State(state.clone()), Path("book-a".to_owned()))
+            .await
+            .is_err());
+        let _ = fs::remove_dir_all(&base).await;
     }
 }

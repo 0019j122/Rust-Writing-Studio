@@ -22,8 +22,9 @@ cargo run -- web 127.0.0.1:3000
 
 ## 工作室功能
 
-- **章節寫作**：Markdown 章節存於 `studio-data/chapters/`，支援草稿/待檢討/定稿狀態、排序、草稿還原與字數統計。寫作台會記住上次選用的章節節奏、執行 Skill、目標篇幅、內容分級與寫入方式，生成後不會跳回預設；「銜接上一章」可指定前文章節，生成時會自動帶入該章尾段。
-- **故事聖經**：`studio-data/bible.md`，生成時自動注入（節選），鎖定角色/世界觀/禁忌/章節規格；設定師可從章節「提取新設定」，先成為待審提案，經老闆套用才寫入聖經（`lore_suggestions.json`）。
+- **章節寫作**：Markdown 章節存於目前作品的 `chapters/`（預設作品為 `studio-data/chapters/`，新作品為 `studio-data/books/{id}/chapters/`），支援草稿/待檢討/定稿狀態、排序、草稿還原與字數統計。寫作台會記住上次選用的章節節奏、執行 Skill、目標篇幅、內容分級與寫入方式，生成後不會跳回預設；「銜接上一章」可指定前文章節，生成時會自動帶入該章尾段。
+- **多作品工作區**：頂欄「作品」下拉選單可切換作品或選「＋ 開新書專案…」；「管理」可替作品改名或刪除新作品，刪除前會再次確認，刪除目前作品會自動切回「既有作品」，既有作品保留原本 `studio-data/` 資料不可刪除。既有 `studio-data/` 不搬動，直接作為預設作品「既有作品」；新書建立於 `studio-data/books/{id}/`，各自擁有獨立的章節、故事聖經、三級大綱、檢討紀錄、設定提案與營運追蹤（`chapters/`、`bible.md`、`chapter_meta.json`、`outlines.json`、`reviews.json`、`lore_suggestions.json`、`tracker.json`）。`settings.json`、`team.json`、`skills/`、`models/`、`tools/` 整間工作室共用；作品清單與最後選取記在 `studio-data/books.json`，切換後自動載入該作品資料，若有未儲存草稿會先跳出確認，本機模型忙碌時不允許切換或刪除。
+- **故事聖經**：`studio-data/bible.md`，生成時自動注入，鎖定角色/世界觀/禁忌/章節規格。**關鍵字聚焦注入**：聖經超過上下文預算時，通則條目（世界觀、故事基調、商業章節規格、文風與禁忌等）永遠保留；具名條目（角色、道具、招式、地點）會優先注入本章標題、故事構想、三級大綱與前文尾段命中者，其次才用剩餘預算補其他條目，省下 4096/8192 ctx 又避免長篇後期忘記早期設定。條目可用 `## 角色卡｜蕾娜塔` 標題、`姓名：…` 列或 `觸發關鍵字：別名、道具名` 行指定關鍵字；生成、退修單、陪審團、局部重寫與設定提取共用同一套聚焦規則，生成回應的 `meta.lore_keyword_mode`／`lore_focus`／`lore_omitted` 會回報本次聚焦結果。鎖定角色/世界觀/禁忌/章節規格；設定師可從章節「提取新設定」，先成為待審提案，經老闆套用才寫入聖經（`lore_suggestions.json`）。
 - **故事聖經快速設定（點選生成）**：不想從空白開始時，在故事聖經頁依序點選 **世界觀類型**（異世界、修仙世界、校園故事、都市異能、科幻末世、西幻魔法、武俠江湖、現代日常）、**故事基調**（搞笑、戰爭、戀愛、懸疑、熱血、療癒、黑暗、日常）、**主角原型＋人格特質**（最多 3 個，可填主角名字）與 **推進模式庫**（5 類 18 種：成長冒險／關係情感／建設經營／日常治癒／爽感推進；右側列出核心驅動、讀者回報、章節推進單位、階段回報、推進單元、適合衝突、必須信號、避免信號、解決方式、不適合與 AI 使用補充）。下方即時預覽 Markdown 草稿，可「複製草稿／附加到末尾／只套用到編輯器／套用並儲存」；覆蓋非空且不同的內容前會先確認，已套用過的草稿不會重複附加，儲存時保留手動補充，選擇會記在瀏覽器 localStorage。純前端範本，不改後端 API，生成時照樣從 `bible.md` 注入。
 - **虛擬編制與職務權限**：核心職務為總編（企劃部）、主筆（創作部）、設定師（資料部）、毒舌責編（品管部），加上讀者陪審團；每位成員有部門、系統提示詞、檢核清單、溫度與可勾選權限。`/api/generate` 由後端強制檢查職務權限，未具權限的生成會被拒絕；可聘僱/解僱讀者並編輯成員履歷卡。**受控角色扮演與防外洩**：模型會以員工的內在工作人格與職務規範思考，但人格欄位的口頭禪會先遮蔽成「口頭禪略」；生成、局部修訂與全章複掃都會攔截員工口頭禪外洩（例如「讓我再寫一句就好」），含外洩句的章節也不能設為定稿，避免人設台詞混進正文。
 - **三級大綱（與生成串接）**：第一級總綱（故事聖經）→ 第二級卷綱 → 第三級章綱（目標、阻礙、轉折、代價、鉤子）＋場景細綱（`[x]` 已完成／`[ ]` 待寫），卡關時由總編依這三級推演三個走向、老闆拍板（`outlines.json`）。「三級串接檢查」卡用四步（總綱／卷綱／章綱／生成）顯示本章哪一級還沒接上，點擊即可跳去補。生成、審稿、修訂、鉤子審核與劇情推演都由後端把 **所屬卷綱＋章綱＋已拍板走向＋場景細綱** 一起注入提示；主筆規則要求採用拍板走向、依序完成 `[ ]`、不重寫 `[x]`、不提前透支卷尾高潮。故事構想可留空，前端會自動帶入大綱草稿（已拍板走向優先），後端也接受空構想並回傳 `meta.auto_brief`／`meta.outline_injected`；拍板走向只覆寫空白或先前的拍板草稿，保留老闆手寫的構想；鉤子審核與劇情推演前會先自動存下畫面上的章綱。
@@ -40,7 +41,8 @@ cargo run -- web 127.0.0.1:3000
 
 ## 資料與注意事項
 
-- 設定存於 `studio-data/settings.json`；章節狀態存於 `studio-data/chapter_meta.json`；故事聖經存於 `studio-data/bible.md`。
+- 設定存於 `studio-data/settings.json`；章節狀態存於目前作品的 `chapter_meta.json`；故事聖經存於目前作品的 `bible.md`。
+- 多作品資料：既有 `studio-data/` 仍為預設作品；新作品存於 `studio-data/books/{id}/`，內含各自的章節、故事聖經、大綱、檢討、設定提案與追蹤資料；作品清單與目前選取存於 `studio-data/books.json`。`settings.json`、`team.json`、`skills/`、`models/`、`tools/` 由所有作品共用。
 - 工作室制度資料：`team.json`（成員與權限）、`outlines.json`（三級大綱與劇情走向）、`reviews.json`（退修單與複核歷史）、`lore_suggestions.json`（設定提案）、`tracker.json`（KPI、伏筆與角色追蹤）；日期 key 以 UTC+8 計算。
 - 模型上傳上限 20 GB；建議直接填本機路徑避免複製大檔。
 - 預設只監聽 `127.0.0.1`。不要在未加入身分驗證與傳輸保護時公開到不受信任網路。
@@ -48,7 +50,9 @@ cargo run -- web 127.0.0.1:3000
 ## API
 
 - `GET /api/health`：服務狀態
-- `GET /api/workspace`：章節、成員、設定、故事聖經
+- `GET /api/books`、`POST /api/books`（`{title}` 建立新書並切換）、`POST /api/books/select`（`{id}` 切換作品）：多作品清單、建立與切換
+- `PUT /api/books/{id}`（`{title}` 作品改名）、`DELETE /api/books/{id}`（刪除新作品及其獨立資料夾；既有作品不可刪除，刪除目前作品會自動切回「既有作品」）
+- `GET /api/workspace`：目前作品的章節、成員、設定、故事聖經，另回傳 `books`、`active_book`、`book_title`
 - `POST /api/chapter`、`PUT /api/chapter/{id}`、`DELETE /api/chapter/{id}`：章節 CRUD
 - `POST /api/chapter/{id}/status`：更新章節狀態（draft/review/final）；`POST /api/chapter/order`：調整章節順序
 - `GET/PUT /api/bible`：讀寫故事聖經
@@ -61,7 +65,7 @@ cargo run -- web 127.0.0.1:3000
 - `GET /api/models`、`POST /api/model/select`、`POST /api/model/upload`：列出、設定或上傳 GGUF
 - `POST /api/settings/runtime`：設定 llama-cli / GPU 層數 / ctx / temp / repeat / top_p / 參考前文章節數（`context_previous_chapters`，續寫與檢討共用）
 - `GET /api/engine`、`POST /api/engine/benchmark`：引擎狀態與效能測試
-- `POST /api/generate`：本機模型生成（含 300 秒逾時、職務權限檢查；受控員工角色扮演提示，口頭禪先遮蔽再注入；正文與修訂輸出攔截員工口頭禪外洩；省略 `role` 時依技能自動對應；有 `chapter_id` 時自動注入三級大綱，`brief` 可留空但需先有章綱，回傳 `meta.outline_injected`／`meta.auto_brief`）
+- `POST /api/generate`：本機模型生成（含 300 秒逾時、職務權限檢查；受控員工角色扮演提示，口頭禪先遮蔽再注入；正文與修訂輸出攔截員工口頭禪外洩；省略 `role` 時依技能自動對應；有 `chapter_id` 時自動注入三級大綱，`brief` 可留空但需先有章綱，回傳 `meta.outline_injected`／`meta.auto_brief`；故事聖經超過預算時依本章關鍵字聚焦注入，回傳 `meta.lore_keyword_mode`／`meta.lore_focus`／`meta.lore_omitted`）
 - `GET /api/audit`：執行工作室健檢，回傳健康分、分級、營運指標、檢查結果與待辦動作；`GET /api/workspace` 也會附帶同一份 `audit` 報告
 - `POST /api/vault`、`GET /api/vault/notes`、`POST /api/vault/import`、`POST /api/vault/export`：Obsidian 互通
 - `GET /api/skills`、`POST /api/skills`：列出與新增 Skills；`POST /api/skills/install`：一鍵安裝 `skills/**/SKILL.md`

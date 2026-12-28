@@ -250,7 +250,7 @@ pub(crate) async fn save_volume(
     if title.is_empty() || title.chars().count() > 120 {
         return Err(ApiError::bad_request("卷名必填，且需在 120 字以內。"));
     }
-    let mut outline = read_outline(&state.root).await;
+    let mut outline = read_outline(&state.book_root()).await;
     let volume = match request.id.as_deref().map(str::trim).filter(|id| !id.is_empty()) {
         Some(id) => {
             let existing = outline
@@ -288,7 +288,7 @@ pub(crate) async fn save_volume(
         }
     };
     outline.volumes.sort_by_key(|volume| volume.order);
-    persist_outline(&state.root, &outline).await?;
+    persist_outline(&state.book_root(), &outline).await?;
     Ok(Json(json!({"ok": true, "volume": volume, "volumes": outline.volumes})))
 }
 
@@ -296,7 +296,7 @@ pub(crate) async fn delete_volume(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    let mut outline = read_outline(&state.root).await;
+    let mut outline = read_outline(&state.book_root()).await;
     let before = outline.volumes.len();
     outline.volumes.retain(|volume| volume.id != id);
     if outline.volumes.len() == before {
@@ -307,7 +307,7 @@ pub(crate) async fn delete_volume(
             chapter_outline.volume_id.clear();
         }
     }
-    persist_outline(&state.root, &outline).await?;
+    persist_outline(&state.book_root(), &outline).await?;
     Ok(Json(json!({"ok": true, "volumes": outline.volumes})))
 }
 
@@ -317,7 +317,7 @@ pub(crate) async fn save_chapter_outline(
     Json(request): Json<ChapterOutlineRequest>,
 ) -> Result<Json<Value>, ApiError> {
     require_chapter(&state, &id).await?;
-    let mut outline = read_outline(&state.root).await;
+    let mut outline = read_outline(&state.book_root()).await;
     let volume_id = request.volume_id.trim().to_owned();
     if !volume_id.is_empty() && !outline.volumes.iter().any(|volume| volume.id == volume_id) {
         return Err(ApiError::bad_request(
@@ -365,7 +365,7 @@ pub(crate) async fn save_chapter_outline(
             .unwrap_or(existing.hook_review),
     };
     outline.chapters.insert(id.clone(), entry.clone());
-    persist_outline(&state.root, &outline).await?;
+    persist_outline(&state.book_root(), &outline).await?;
     Ok(Json(json!({"ok": true, "chapter_id": id, "outline": entry})))
 }
 
@@ -503,9 +503,9 @@ pub(crate) async fn generate_plot_options(
     let ctx_size = settings.ctx_size.unwrap_or(8192).clamp(2048, 32768);
     let team = read_team(&state.root).await;
     let chief = member_or_default(&team, "chief_editor");
-    let outline = read_outline(&state.root).await;
+    let outline = read_outline(&state.book_root()).await;
     let outline_text = outline_block(&outline, &request.chapter_id);
-    let bible = read_bible(&state.root).await;
+    let bible = read_bible(&state.book_root()).await;
     let (bible_limit, context_limit, _) = prompt_budget(ctx_size);
     let raw_context = if request.context.trim().is_empty() {
         body
@@ -515,6 +515,13 @@ pub(crate) async fn generate_plot_options(
     let context = clean_llama_output(&raw_context);
     let context_trimmed = char_slice_tail(context.trim(), context_limit);
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
+    let lore_scan = format!(
+        "{title}\n{}\n{}\n{}",
+        outline_text.as_str(),
+        truncate_chars(request.brief.trim(), 400),
+        char_slice_tail(context_trimmed.trim(), 1000)
+    );
+    let lore = inject_bible_lore(bible.trim(), &lore_scan, bible_limit);
 
     let mut prompt = String::new();
     prompt.push_str("請依下列規格產出結果；你可以用員工的內在工作人格思考，但只輸出交付內容：不要自稱員工、不要扮演員工對讀者說話，也不要輸出問候、口頭禪或與交付內容無關的旁白。直接輸出結果，不要解釋、不要 Markdown 圍欄。\n");
@@ -535,7 +542,7 @@ pub(crate) async fn generate_plot_options(
     ));
     prompt.push_str(&format!(
         "[故事聖經節選]\n{}\n",
-        truncate_chars(bible.trim(), bible_limit)
+        lore.text
     ));
     prompt.push_str(&format!(
         "[前文與本章草稿尾段]\n{}\n",
@@ -570,7 +577,7 @@ pub(crate) async fn generate_plot_options(
         )));
     }
     let created = now_seconds();
-    let mut outline = read_outline(&state.root).await;
+    let mut outline = read_outline(&state.book_root()).await;
     outline.options.insert(
         request.chapter_id.clone(),
         PlotOptions {
@@ -579,7 +586,7 @@ pub(crate) async fn generate_plot_options(
             raw: truncate_chars(raw.trim(), 2000),
         },
     );
-    persist_outline(&state.root, &outline).await?;
+    persist_outline(&state.book_root(), &outline).await?;
     Ok(Json(json!({
         "ok": true,
         "chapter_id": request.chapter_id,
@@ -593,7 +600,7 @@ pub(crate) async fn choose_plot_option(
     Json(request): Json<PlotChooseRequest>,
 ) -> Result<Json<Value>, ApiError> {
     require_chapter(&state, &request.chapter_id).await?;
-    let mut outline = read_outline(&state.root).await;
+    let mut outline = read_outline(&state.book_root()).await;
     let option = outline
         .options
         .get(&request.chapter_id)
@@ -611,7 +618,7 @@ pub(crate) async fn choose_plot_option(
         .or_default();
     entry.chosen_option = Some(option.clone());
     let saved = entry.clone();
-    persist_outline(&state.root, &outline).await?;
+    persist_outline(&state.book_root(), &outline).await?;
     Ok(Json(json!({"ok": true, "chapter_id": request.chapter_id, "chosen_option": option, "outline": saved})))
 }
 
@@ -939,6 +946,11 @@ fn build_review_prompt(
     } else {
         body.trim().to_owned()
     };
+    let lore_scan = format!(
+        "{chapter_title}\n{outline_text}\n{previous_context}\n{}",
+        char_slice_tail(body.trim(), 1200)
+    );
+    let lore = inject_bible_lore(bible.trim(), &lore_scan, bible_limit);
     let mut prompt = String::new();
     prompt.push_str("請依下列規格審稿並只輸出規定的 JSON；你可以用員工的內在工作人格思考，但不可自稱員工、不可用員工身分對讀者說話，也不要輸出寒暄或無關口頭禪。不要 markdown 圍欄、不要解釋。\n");
     prompt.push_str(&format!(
@@ -985,7 +997,7 @@ fn build_review_prompt(
     prompt.push_str(&format!("[章節]{chapter_title}\n"));
     prompt.push_str(&format!(
         "[故事聖經節選]\n{}\n",
-        truncate_chars(bible.trim(), bible_limit)
+        lore.text
     ));
     if !outline_text.trim().is_empty() {
         prompt.push_str(&format!(
@@ -1022,20 +1034,20 @@ pub(crate) async fn review_tickets(
     let ctx_size = settings.ctx_size.unwrap_or(8192).clamp(2048, 32768);
     let previous_count = settings.context_previous_chapters.unwrap_or(3).clamp(1, 20) as usize;
     let (_, _, previous_limit) = review_budget(ctx_size);
-    let chapters = load_chapters(&state.root).await.unwrap_or_default();
+    let chapters = load_chapters(&state.book_root()).await.unwrap_or_default();
     let (previous_context, context_chapters) =
         format_previous_context(&chapters, &request.chapter_id, previous_count, previous_limit);
     let team = read_team(&state.root).await;
     let editor = member_or_default(&team, "harsh_editor");
     let round = request.round.clamp(1, 3);
-    let previous = read_reviews(&state.root)
+    let previous = read_reviews(&state.book_root())
         .await
         .latest
         .get(&request.chapter_id)
         .cloned();
-    let outline = read_outline(&state.root).await;
+    let outline = read_outline(&state.book_root()).await;
     let outline_text = outline_block(&outline, &request.chapter_id);
-    let bible = read_bible(&state.root).await;
+    let bible = read_bible(&state.book_root()).await;
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
     let prompt = build_review_prompt(
         &editor,
@@ -1066,7 +1078,7 @@ pub(crate) async fn review_tickets(
             ))
         })?;
     record.context_chapters = context_chapters;
-    let mut reviews = read_reviews(&state.root).await;
+    let mut reviews = read_reviews(&state.book_root()).await;
     reviews
         .latest
         .insert(request.chapter_id.clone(), record.clone());
@@ -1075,7 +1087,7 @@ pub(crate) async fn review_tickets(
         let overflow = reviews.history.len() - 300;
         reviews.history.drain(0..overflow);
     }
-    persist_reviews(&state.root, &reviews).await?;
+    persist_reviews(&state.book_root(), &reviews).await?;
     Ok(Json(json!({
         "ok": true,
         "record": record,
@@ -1273,6 +1285,11 @@ fn build_persona_review_prompt(
     } else {
         body.trim().to_owned()
     };
+    let lore_scan = format!(
+        "{chapter_title}\n{outline_text}\n{previous_context}\n{}",
+        char_slice_tail(body.trim(), 1200)
+    );
+    let lore = inject_bible_lore(bible.trim(), &lore_scan, bible_limit);
     let mut prompt = String::new();
     prompt.push_str("請依下列評審視角審稿，只輸出規定的 JSON；你可以用員工的內在工作人格思考，但不可自稱員工、不可用員工身分對讀者說話，也不要輸出寒暄、口頭禪或無關旁白。不要 markdown 圍欄、不要解釋。\n");
     prompt.push_str(&format!("{lang_rule}\n[輸出語言]{lang_label}\n"));
@@ -1336,7 +1353,7 @@ fn build_persona_review_prompt(
     prompt.push_str(&format!("[章節]{chapter_title}\n"));
     prompt.push_str(&format!(
         "[故事聖經節選]\n{}\n",
-        truncate_chars(bible.trim(), bible_limit)
+        lore.text
     ));
     if !outline_text.trim().is_empty() {
         prompt.push_str(&format!(
@@ -1411,9 +1428,9 @@ fn parse_panel_report(
 }
 
 async fn golden_three_flag(state: &AppState, chapter_id: &str) -> bool {
-    let meta = read_chapter_meta(&state.root).await;
+    let meta = read_chapter_meta(&state.book_root()).await;
     let mut ids: Vec<(u64, String)> = Vec::new();
-    if let Ok(mut entries) = fs::read_dir(state.root.join("chapters")).await {
+    if let Ok(mut entries) = fs::read_dir(state.book_root().join("chapters")).await {
         while let Ok(Some(entry)) = entries.next_entry().await {
             if entry.path().extension().is_some_and(|ext| ext == "md")
                 && let Some(stem) = entry.path().file_stem().and_then(|stem| stem.to_str())
@@ -1479,17 +1496,17 @@ pub(crate) async fn review_panel(
     }
     let round = request.round.clamp(1, 3);
     let golden_three = golden_three_flag(&state, &request.chapter_id).await;
-    let previous = read_reviews(&state.root)
+    let previous = read_reviews(&state.book_root())
         .await
         .latest
         .get(&request.chapter_id)
         .cloned();
-    let outline = read_outline(&state.root).await;
+    let outline = read_outline(&state.book_root()).await;
     let outline_text = outline_block(&outline, &request.chapter_id);
-    let bible = read_bible(&state.root).await;
+    let bible = read_bible(&state.book_root()).await;
     let previous_count = settings.context_previous_chapters.unwrap_or(3).clamp(1, 20) as usize;
     let (_, _, previous_limit) = review_budget(ctx_size);
-    let chapters = load_chapters(&state.root).await.unwrap_or_default();
+    let chapters = load_chapters(&state.book_root()).await.unwrap_or_default();
     let (previous_context, context_chapters) =
         format_previous_context(&chapters, &request.chapter_id, previous_count, previous_limit);
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
@@ -1628,7 +1645,7 @@ pub(crate) async fn review_panel(
         panel: reports,
         context_chapters,
     };
-    let mut reviews = read_reviews(&state.root).await;
+    let mut reviews = read_reviews(&state.book_root()).await;
     reviews
         .latest
         .insert(request.chapter_id.clone(), record.clone());
@@ -1637,7 +1654,7 @@ pub(crate) async fn review_panel(
         let overflow = reviews.history.len() - 300;
         reviews.history.drain(0..overflow);
     }
-    persist_reviews(&state.root, &reviews).await?;
+    persist_reviews(&state.book_root(), &reviews).await?;
     Ok(Json(json!({
         "ok": true,
         "record": record,
@@ -1927,7 +1944,7 @@ pub(crate) async fn review_revise(
     Json(request): Json<ReviewReviseRequest>,
 ) -> Result<Json<Value>, ApiError> {
     let (chapter_title, _) = load_chapter_file(&state, &request.chapter_id).await?;
-    let reviews = read_reviews(&state.root).await;
+    let reviews = read_reviews(&state.book_root()).await;
     let latest = reviews
         .latest
         .get(&request.chapter_id)
@@ -1982,13 +1999,13 @@ pub(crate) async fn review_revise(
     let ctx_size = settings.ctx_size.unwrap_or(8192).clamp(2048, 32768);
     let team = read_team(&state.root).await;
     let writer = member_or_default(&team, "lead_writer");
-    let bible = read_bible(&state.root).await;
-    let outline = read_outline(&state.root).await;
+    let bible = read_bible(&state.book_root()).await;
+    let outline = read_outline(&state.book_root()).await;
     let outline_text = outline_block(&outline, &request.chapter_id);
     let (bible_limit, context_limit, _) = prompt_budget(ctx_size);
     let previous_count = settings.context_previous_chapters.unwrap_or(3).clamp(1, 20) as usize;
     let (_, _, previous_limit) = review_budget(ctx_size);
-    let chapters = load_chapters(&state.root).await.unwrap_or_default();
+    let chapters = load_chapters(&state.book_root()).await.unwrap_or_default();
     let (previous_context, _) = format_previous_context(
         &chapters,
         &request.chapter_id,
@@ -1996,6 +2013,13 @@ pub(crate) async fn review_revise(
         previous_limit.min(450),
     );
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
+    let lore_scan = format!(
+        "{chapter_title}\n{}\n{}\n{}",
+        outline_text.as_str(),
+        previous_context.as_str(),
+        char_slice_tail(body.trim(), 1200)
+    );
+    let lore = inject_bible_lore(bible.trim(), &lore_scan, bible_limit.min(1000));
 
     let leak_phrases = persona_leak_phrases(Some(&writer));
     let mut changes: Vec<Value> = Vec::new();
@@ -2044,7 +2068,7 @@ pub(crate) async fn review_revise(
         prompt.push_str("[任務] 局部重寫：只重寫被退修的那一段，解決退修單指出的問題。保留角色、視角、時態、情節功能與段落長度（與原段相近）；不要輸出整章、不要輸出其他段落、不要解釋。\n");
         prompt.push_str(&format!(
             "[故事聖經節選]\n{}\n",
-            truncate_chars(bible.trim(), bible_limit.min(1000))
+            lore.text
         ));
         if !outline_text.trim().is_empty() {
             prompt.push_str(&format!(
@@ -2160,7 +2184,7 @@ pub(crate) async fn review_revise(
             updated_record.resolved_ids.push(*id);
         }
     }
-    let mut latest_reviews = read_reviews(&state.root).await;
+    let mut latest_reviews = read_reviews(&state.book_root()).await;
     if let Some(entry) = latest_reviews.latest.get_mut(&request.chapter_id) {
         if entry.id == updated_record.id {
             *entry = updated_record.clone();
@@ -2174,7 +2198,7 @@ pub(crate) async fn review_revise(
     {
         *entry = updated_record.clone();
     }
-    persist_reviews(&state.root, &latest_reviews).await?;
+    persist_reviews(&state.book_root(), &latest_reviews).await?;
 
     let mut all_skipped = skipped;
     all_skipped.extend(failures);
@@ -2275,11 +2299,13 @@ pub(crate) async fn extract_lore(
     let ctx_size = settings.ctx_size.unwrap_or(8192).clamp(2048, 32768);
     let team = read_team(&state.root).await;
     let keeper = member_or_default(&team, "lore_keeper");
-    let bible = read_bible(&state.root).await;
+    let bible = read_bible(&state.book_root()).await;
     let (bible_limit, _, _) = prompt_budget(ctx_size);
     let (body_limit, _, _) = review_budget(ctx_size);
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
     let body_block = truncate_chars(body.trim(), body_limit);
+    let lore_scan = format!("{title}\n{}", truncate_chars(body.trim(), 2400));
+    let lore = inject_bible_lore(bible.trim(), &lore_scan, bible_limit);
 
     let mut prompt = String::new();
     prompt.push_str("請依下列規格提取設定，只輸出規定的 JSON；你可以用員工的內在工作人格思考，但不可自稱員工、不可用員工身分對讀者說話，也不要輸出寒暄、口頭禪或與交付內容無關的旁白。不要 markdown 圍欄、不要解釋。\n");
@@ -2292,7 +2318,7 @@ pub(crate) async fn extract_lore(
     prompt.push_str(&format!("[章節]{title}\n"));
     prompt.push_str(&format!(
         "[故事聖經節錄]\n{}\n",
-        truncate_chars(bible.trim(), bible_limit)
+        lore.text
     ));
     prompt.push_str(&format!("[章節正文]\n{body_block}\n"));
     prompt.push_str("再次提醒：只輸出 JSON 物件，entries 最多 8 條。\n[輸出]\n");
@@ -2328,7 +2354,7 @@ pub(crate) async fn extract_lore(
         entries,
         raw: truncate_chars(raw.trim(), 3000),
     };
-    let mut lore = read_lore(&state.root).await;
+    let mut lore = read_lore(&state.book_root()).await;
     lore.suggestions.push(suggestion.clone());
     while lore.suggestions.len() > 60 {
         if let Some(position) = lore
@@ -2341,7 +2367,7 @@ pub(crate) async fn extract_lore(
             lore.suggestions.remove(0);
         }
     }
-    persist_lore(&state.root, &lore).await?;
+    persist_lore(&state.book_root(), &lore).await?;
     let pending: Vec<LoreSuggestion> = lore
         .suggestions
         .into_iter()
@@ -2358,7 +2384,7 @@ pub(crate) async fn apply_lore(
     State(state): State<AppState>,
     Json(request): Json<LoreApplyRequest>,
 ) -> Result<Json<Value>, ApiError> {
-    let mut lore = read_lore(&state.root).await;
+    let mut lore = read_lore(&state.book_root()).await;
     let index = lore
         .suggestions
         .iter()
@@ -2379,7 +2405,7 @@ pub(crate) async fn apply_lore(
         return Err(ApiError::bad_request("請至少勾選一條要寫入故事聖經的設定。"));
     }
 
-    let mut bible = read_bible(&state.root).await;
+    let mut bible = read_bible(&state.book_root()).await;
     if !bible.trim_end().is_empty() {
         bible = format!("{}\n", bible.trim_end());
     }
@@ -2412,11 +2438,11 @@ pub(crate) async fn apply_lore(
             entry.category, name, entry.fact, evidence
         ));
     }
-    fs::write(state.root.join("bible.md"), &bible)
+    fs::write(state.book_root().join("bible.md"), &bible)
         .await
         .map_err(ApiError::internal)?;
     lore.suggestions[index].status = "applied".to_owned();
-    persist_lore(&state.root, &lore).await?;
+    persist_lore(&state.book_root(), &lore).await?;
     let pending: Vec<LoreSuggestion> = lore
         .suggestions
         .into_iter()
@@ -2434,14 +2460,14 @@ pub(crate) async fn dismiss_lore(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    let mut lore = read_lore(&state.root).await;
+    let mut lore = read_lore(&state.book_root()).await;
     let entry = lore
         .suggestions
         .iter_mut()
         .find(|item| item.id == id)
         .ok_or_else(|| ApiError::bad_request("找不到這筆設定提案（可能已處理）。"))?;
     entry.status = "dismissed".to_owned();
-    persist_lore(&state.root, &lore).await?;
+    persist_lore(&state.book_root(), &lore).await?;
     let pending: Vec<LoreSuggestion> = lore
         .suggestions
         .into_iter()
@@ -2458,10 +2484,10 @@ pub(crate) async fn save_tracker_goals(
     State(state): State<AppState>,
     Json(request): Json<GoalsRequest>,
 ) -> Result<Json<Value>, ApiError> {
-    let mut tracker = read_tracker(&state.root).await;
+    let mut tracker = read_tracker(&state.book_root()).await;
     tracker.daily_goal = request.daily_goal.clamp(300, 20_000);
     tracker.book_goal = request.book_goal.clamp(1_000, 10_000_000);
-    persist_tracker(&state.root, &tracker).await?;
+    persist_tracker(&state.book_root(), &tracker).await?;
     Ok(Json(json!({
         "ok": true,
         "daily_goal": tracker.daily_goal,
@@ -2478,7 +2504,7 @@ pub(crate) async fn save_foreshadow(
     if title.is_empty() || title.chars().count() > 120 {
         return Err(ApiError::bad_request("伏筆標題必填，且需在 120 字以內。"));
     }
-    let mut tracker = read_tracker(&state.root).await;
+    let mut tracker = read_tracker(&state.book_root()).await;
     let now = now_seconds();
     let id = request
         .id
@@ -2525,7 +2551,7 @@ pub(crate) async fn save_foreshadow(
         tracker.foreshadowing.push(item.clone());
         item
     };
-    persist_tracker(&state.root, &tracker).await?;
+    persist_tracker(&state.book_root(), &tracker).await?;
     Ok(Json(json!({
         "ok": true,
         "item": saved,
@@ -2537,13 +2563,13 @@ pub(crate) async fn delete_foreshadow(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    let mut tracker = read_tracker(&state.root).await;
+    let mut tracker = read_tracker(&state.book_root()).await;
     let before = tracker.foreshadowing.len();
     tracker.foreshadowing.retain(|item| item.id != id);
     if tracker.foreshadowing.len() == before {
         return Err(ApiError::bad_request(format!("找不到伏筆：{id}")));
     }
-    persist_tracker(&state.root, &tracker).await?;
+    persist_tracker(&state.book_root(), &tracker).await?;
     Ok(Json(json!({
         "ok": true,
         "foreshadowing": tracker.foreshadowing,
@@ -2558,7 +2584,7 @@ pub(crate) async fn save_tracker_character(
     if name.is_empty() || name.chars().count() > 60 {
         return Err(ApiError::bad_request("角色名稱必填，且需在 60 字以內。"));
     }
-    let mut tracker = read_tracker(&state.root).await;
+    let mut tracker = read_tracker(&state.book_root()).await;
     let now = now_seconds();
     let id = request
         .id
@@ -2592,7 +2618,7 @@ pub(crate) async fn save_tracker_character(
         tracker.characters.push(item.clone());
         item
     };
-    persist_tracker(&state.root, &tracker).await?;
+    persist_tracker(&state.book_root(), &tracker).await?;
     Ok(Json(json!({
         "ok": true,
         "item": saved,
@@ -2604,13 +2630,13 @@ pub(crate) async fn delete_tracker_character(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    let mut tracker = read_tracker(&state.root).await;
+    let mut tracker = read_tracker(&state.book_root()).await;
     let before = tracker.characters.len();
     tracker.characters.retain(|item| item.id != id);
     if tracker.characters.len() == before {
         return Err(ApiError::bad_request(format!("找不到角色：{id}")));
     }
-    persist_tracker(&state.root, &tracker).await?;
+    persist_tracker(&state.book_root(), &tracker).await?;
     Ok(Json(json!({
         "ok": true,
         "characters": tracker.characters,

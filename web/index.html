@@ -69,6 +69,18 @@
     .breadcrumb { color: var(--muted); font-size: 12px; }
     .breadcrumb strong { color: var(--ink); font-weight: 650; }
     .top-actions { display: flex; align-items: center; gap: 10px; }
+    .book-switch { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+    .book-switch-label { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
+    .book-select { max-width: 200px; height: 30px; padding: 0 24px 0 9px; border: 1px solid var(--line); border-radius: 8px; background: #fffefa; color: var(--ink); font-size: 11.5px; font-weight: 600; cursor: pointer; text-overflow: ellipsis; }
+    .book-select:hover { border-color: #cab9c5; background: #fcf7fa; }
+    .book-manage { height: 30px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink-soft); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .book-manage:hover { border-color: #cab9c5; background: var(--plum-soft); color: var(--plum-dark); }
+    .book-manage-list { display: grid; gap: 8px; max-height: 55vh; margin-top: 14px; overflow: auto; }
+    .book-manage-row { display: grid; gap: 7px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fffefa; }
+    .book-manage-row .text-input { height: 32px; }
+    .book-manage-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
+    .button.danger { border-color: #e6c6c2; background: #fff9f8; color: var(--danger); }
+    .button.danger:hover:not(:disabled) { border-color: #d9a6a0; background: var(--danger-soft); color: var(--danger); }
     .status-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 99px; background: #fffefa; color: var(--ink-soft); font-size: 11px; }
     .status-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); }
     .status-pill.warn i { background: var(--gold); }
@@ -675,6 +687,8 @@
       .nav-icon { display: none; }
       .main { padding: 0 14px 28px; }
       .topbar { height: 52px; }
+      .book-switch-label { display: none; }
+      .book-select { max-width: 112px; }
       .dashboard-grid, .writer-layout, .integration-grid, .skills-layout, .review-grid { grid-template-columns: 1fr; }
       .jury-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .chapter-list { position: static; max-height: 260px; order: 2; }
@@ -732,6 +746,11 @@
       chapters: [],
       members: [],
       team: [],
+      books: [],
+      activeBook: "",
+      activeBookTitle: "",
+      bookEpoch: 0,
+      refreshSeq: 0,
       settings: {},
       skills: [],
       outline: { volumes: [], chapters: {}, options: {} },
@@ -749,6 +768,7 @@
       reviewChecks: {},
       panelSelection: {},
       lastRevision: null,
+      lastGenMeta: null,
       notes: [],
       bible: "",
       sort: localStorage.getItem("chapter-sort") || "order",
@@ -1419,11 +1439,21 @@
     }
 
     async function refresh() {
+      const refreshSeq = ++state.refreshSeq;
+      const bookEpoch = state.bookEpoch;
       const [workspace, skills, models, engine] = await Promise.all([api("/api/workspace"), api("/api/skills"), api("/api/models"), api("/api/engine").catch(() => null)]);
+      if (refreshSeq !== state.refreshSeq) return;
+      const workspaceActive = workspace.active_book || "default";
+      if (bookEpoch !== state.bookEpoch && workspaceActive !== state.activeBook) return;
       state.engine = engine;
       state.chapters = workspace.chapters || [];
       state.members = workspace.members || [];
       state.team = workspace.team || [];
+      if (bookEpoch === state.bookEpoch) {
+        state.books = workspace.books || [];
+        state.activeBook = workspaceActive;
+        state.activeBookTitle = workspace.book_title || "";
+      }
       state.settings = workspace.settings || {};
       state.bible = workspace.bible || "";
       state.outline = { volumes: [], chapters: {}, options: {}, ...(workspace.outline || {}) };
@@ -1526,10 +1556,13 @@
       const modelShort = hasModel ? (state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 26) : "未設定模型";
       const unsavedCount = Object.keys(state.drafts).length;
       const studioReady = hasModel && (state.bible || "").trim().length > 30 && !(state.bible || "").includes("作品聖經（模板）");
+      const bookList = state.books.length ? state.books : [{ id: state.activeBook || "default", title: state.activeBookTitle || "既有作品" }];
+      const bookTitle = state.activeBookTitle || bookList.find(book => book.id === state.activeBook)?.title || "既有作品";
+      const bookOptions = bookList.map(book => `<option value="${esc(book.id)}" ${book.id === state.activeBook ? "selected" : ""}>${esc(book.title)}</option>`).join("") + `<option value="__new__">＋ 開新書專案…</option>`;
       return `<div class="app">
         <aside class="sidebar">
           <div class="brand"><div class="brand-mark">紙</div><div><div class="brand-name">紙鳶 Studio</div><div class="brand-sub">NOVEL WORKSHOP</div></div></div>
-          <div class="workspace-select"><div class="tiny-label">目前工作室</div><div class="workspace-name">第一編輯室 <span class="workspace-dot"></span></div></div>
+          <div class="workspace-select"><div class="tiny-label">目前作品</div><div class="workspace-name" title="${esc(bookTitle)}">${esc(bookTitle)} <span class="workspace-dot"></span></div><div class="team-meta" style="margin-top:4px">共 ${bookList.length} 本作品 · 章節與聖經各自獨立</div></div>
           ${groups.map(group => `<div class="nav-group"><div class="nav-title">${group}</div>${nav.filter(item => item.group === group).map(item => `<button class="nav-item ${state.page === item.id ? "active" : ""}" data-page="${item.id}"><span class="nav-icon">${icon(item.icon)}</span>${item.label}${item.id === "write" && state.chapters.length ? `<span class="nav-count">${state.chapters.length}</span>` : ""}${item.id === "review" && state.chapters.filter(c=>c.status==="review").length ? `<span class="nav-count">${state.chapters.filter(c=>c.status==="review").length}</span>` : ""}</button>`).join("")}</div>`).join("")}
           <div class="side-bottom"><div class="team-card"><div class="team-head"><span>創作小組</span><span style="color:${studioReady ? "var(--sage)" : "#8c887f"};font-size:10px">● ${studioReady ? "產線待命" : "待設定"}</span></div><div class="avatars">${state.members.slice(0, 6).map(member => `<div class="avatar" title="${esc(member.name)}（${esc(member.role || "")}）">${esc(member.name.slice(0, 1))}</div>`).join("")}</div><div class="team-meta">企劃・主筆・設定・品管，共 ${state.members.length} 位成員</div></div><div class="sidebar-foot">本機工作室 · 資料保存在你的裝置</div></div>
         </aside>
@@ -1537,6 +1570,7 @@
           <header class="topbar">
             <div class="breadcrumb">紙鳶 Studio　/　<strong>${esc(title)}</strong>${unsavedCount ? `　<span class="badge review">${unsavedCount} 份未儲存</span>` : ""}</div>
             <div class="top-actions">
+              <div class="book-switch" title="切換作品或開新書專案"><span class="book-switch-label">作品</span><select id="book-select" class="book-select" aria-label="切換作品">${bookOptions}</select><button type="button" id="book-manage" class="book-manage" title="管理作品：改名／刪除">管理</button></div>
               <button class="topbar-metric" data-page="sop" title="今日累計產出字數（UTC+8），點擊查看看板"><span>${icon("pen", "icon-inline")}</span>今日 <b>${signed(todayWords())}</b> 字</button>
               <button class="status-pill ${hasModel ? "" : "warn"}" data-page="integrations" title="點擊管理模型與硬體設定"><i></i>${esc(modelShort)}</button>
               <span class="user-chip">紙</span>
@@ -1798,6 +1832,10 @@
       const autoBrief = chapter ? outlineAutoBrief(chapter.id) : "";
       const outlineHasContent = Boolean(outline && (chosen || volume || outline.volume_id || outline.goal || outline.obstacle || outline.turn || outline.cost || outline.hook || beats.length));
       const briefValue = chapter ? (state.briefs[chapter.id] || autoBrief) : "";
+      const lastMeta = state.lastGenMeta && chapter && state.lastGenMeta.chapterId === chapter.id ? state.lastGenMeta : null;
+      const loreHint = lastMeta
+        ? `<div class="hint" id="lore-hint" style="margin-bottom:10px">${lastMeta.lore_keyword_mode ? `故事聖經已依關鍵字聚焦注入${Array.isArray(lastMeta.lore_focus) && lastMeta.lore_focus.length ? `：${esc(lastMeta.lore_focus.join("、"))}` : ""}${lastMeta.lore_omitted ? `（另省略 ${Number(lastMeta.lore_omitted) || 0} 條較不相關條目）` : ""}。` : "故事聖經已完整注入。"}</div>`
+        : "";
       const outlineSummary = outlineHasContent
         ? `<section class="card outline-summary">
             <div class="row-between"><div><div class="card-title">本章三級大綱</div><div class="card-sub">總編企劃 → 主筆撰寫；生成時會自動注入卷綱、章綱、已拍板走向與場景細綱</div></div><button class="button secondary xs" data-page="outline">✎ 編輯章綱／推演劇情</button></div>
@@ -1875,10 +1913,11 @@
           ${outlineSummary}
           <section class="card gen-panel">
             <div class="card-head" style="padding:0 0 11px">
-              <div><div class="card-title">故事生成器</div><div class="card-sub">自動過濾舊章節的 CLI 雜訊與英文思考，精準銜接「上一章真實尾段 + 本章草稿」</div></div>
+              <div><div class="card-title">故事生成器</div><div class="card-sub">自動過濾舊章節的 CLI 雜訊與英文思考，精準銜接「上一章真實尾段 + 本章草稿」；故事聖經超過預算時會依本章關鍵字聚焦注入</div></div>
               <span class="eyebrow">LOCAL INFERENCE</span>
             </div>
             <div class="role-hint" id="role-hint">${roleHintHtml(currentSkill)}</div>
+            ${loreHint}
             <div class="chip-row" style="margin-bottom:11px">
               <span class="hint">快速指令：</span>
               ${BRIEF_TEMPLATES.map((tpl, i) => `<button type="button" class="chip" data-brief-tpl="${i}">${esc(tpl.label)}</button>`).join("")}
@@ -2595,11 +2634,11 @@
       return heading(
         "Story Bible · 故事聖經",
         "把世界觀一次定清楚，後面每章都省力。",
-        "這份聖經會自動注入本機生成提示。8GB 機器最怕角色 OOC 與設定漂移，聖經就是成本最低的品質保險。"
+        "這份聖經會自動注入本機生成提示；超出預算時改依本章大綱、構想與前文關鍵字聚焦注入相關條目。8GB 機器最怕角色 OOC 與設定漂移，聖經就是成本最低的品質保險。"
       ) +
       `<div class="grid stats">
         <div class="card stat"><div class="stat-top"><span>聖經字數</span></div><div class="stat-number">${len.toLocaleString()}</div><div class="stat-note">目前上限 ${budget.toLocaleString()} 字（ctx ${ctx}）</div></div>
-        <div class="card stat"><div class="stat-top"><span>預算狀態</span></div><div class="stat-number" style="font-size:20px;color:${overBudget ? "var(--danger)" : "var(--sage)"}">${overBudget ? "偏長會截斷" : "剛剛好"}</div><div class="stat-note">${overBudget ? "超過部分不會被模型讀到" : "完整注入每次生成"}</div></div>
+        <div class="card stat"><div class="stat-top"><span>預算狀態</span></div><div class="stat-number" style="font-size:20px;color:${overBudget ? "var(--plum-dark)" : "var(--sage)"}">${overBudget ? "關鍵字聚焦" : "剛剛好"}</div><div class="stat-note">${overBudget ? "通則全留，具名條目依關鍵字優先注入" : "完整注入每次生成"}</div></div>
         <div class="card stat"><div class="stat-top"><span>章節數</span></div><div class="stat-number">${state.chapters.length}</div><div class="stat-note">全書共用這份設定</div></div>
         <div class="card stat"><div class="stat-top"><span>定稿章節</span></div><div class="stat-number">${state.chapters.filter(c => c.status === "final").length}</div><div class="stat-note">寫作與檢討共同基準</div></div>
       </div>
@@ -2613,7 +2652,9 @@
           <button type="button" class="chip" data-bible-tpl="char">+ 角色卡</button>
           <button type="button" class="chip" data-bible-tpl="world">+ 世界規則</button>
           <button type="button" class="chip" data-bible-tpl="spec">+ 章節規格</button>
+          <button type="button" class="chip" data-bible-tpl="lore">+ 關鍵字條目</button>
         </div>
+        <p class="hint" style="margin:0 0 11px;line-height:1.75">超過預算時：通則（世界觀／故事基調／商業章節規格／文風與禁忌等）永遠保留；具名條目依標題（例 <code>## 角色卡｜蕾娜塔</code>）或 <code>姓名：…</code> 自動偵測，也可在條目內加一行 <code>- 觸發關鍵字：別名、道具名、招式名</code>。生成、審稿、局部重寫與設定提取都會掃描本章大綱、構想與前文尾段。</p>
         <form id="bible-form" class="skill-form">
           <textarea id="bible-text" class="text-area" style="min-height:420px;font-family:'Noto Sans TC',monospace;font-size:13px;line-height:1.85" placeholder="# 作品聖經\n\n## 一句話賣點\n\n## 主角\n- 姓名/年齡/外在目標/內在缺口/口頭禪：\n\n## 世界規則（不可違背）\n\n## 文風與禁忌\n- 視角：\n- 禁忌：不要OOC、不要說教、不要突然現代梗…">${esc(state.bible || "")}</textarea>
           <div class="gen-actions">
@@ -3150,6 +3191,16 @@
         state.page = "outline";
         render();
       }));
+      document.getElementById("book-select")?.addEventListener("change", (event) => {
+        const value = event.target.value;
+        if (value === "__new__") {
+          event.target.value = state.activeBook || "default";
+          openNewBookModal();
+          return;
+        }
+        switchBook(value);
+      });
+      document.getElementById("book-manage")?.addEventListener("click", openBookManagerModal);
       document.querySelectorAll("[data-delete-chapter]").forEach(el => el.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); deleteChapter(el.dataset.deleteChapter); }));
       document.getElementById("chapter-sort")?.addEventListener("change", (event) => { captureEditor(); state.sort = event.target.value; localStorage.setItem("chapter-sort", state.sort); render(); });
       document.getElementById("gen-mode")?.addEventListener("change", (event) => { state.genMode = event.target.value; localStorage.setItem("gen-mode", state.genMode); });
@@ -3260,6 +3311,7 @@
           char: "\n\n## 角色卡\n- 姓名 / 年齡：\n- 外在目標：\n- 內在缺口：\n- 說話習慣 / 口頭禪：\n- 絕對不會做的事：\n",
           world: "\n\n## 世界規則（不可違背）\n- 核心代價 / 限制：\n- 陣營與禁忌：\n",
           spec: "\n\n## 商業章節規格\n- 每章 1,500–2,500 字\n- 開頭：承接上一章懸念\n- 中段：目標 → 阻礙 → 轉折 → 代價\n- 結尾：必留鉤子或新危機\n",
+          lore: "\n\n## 道具｜物品名稱\n- 觸發關鍵字：物品名稱、別名\n- 效果 / 代價：\n- 限制 / 禁忌：\n",
         };
         box.value += snippets[el.dataset.bibleTpl] || "";
         box.focus();
@@ -4472,6 +4524,196 @@
       }
     }
 
+    function confirmLeaveBook() {
+      const unsaved = Object.keys(state.drafts).length;
+      if (!unsaved) return true;
+      return window.confirm(`目前有 ${unsaved} 份未儲存的草稿，切換作品後不會保留。要放棄未儲存內容並繼續嗎？`);
+    }
+
+    function resetBookState() {
+      state.chapters = [];
+      state.bible = "";
+      state.outline = { volumes: [], chapters: {}, options: {} };
+      state.tracker = { daily_goal: 2000, book_goal: 100000, foreshadowing: [], characters: [], daily: {} };
+      state.lorePending = [];
+      state.reviewsLatest = {};
+      state.reviewSummary = { total: 0, revise: 0, pass: 0, rejection_rate: 0, avg_score: 0, all_runs: 0 };
+      state.audit = null;
+      state.selected = null;
+      state.drafts = {};
+      state.undo = {};
+      state.briefs = {};
+      state.review = "";
+      state.reviewChapterId = null;
+      state.reviewChecks = {};
+      state.panelSelection = {};
+      state.lastRevision = null;
+      state.lastGenMeta = null;
+      state.notes = [];
+      state.prevChapterId = "auto";
+      state.outlineChapterId = null;
+      state.volumeEditing = null;
+      state.foreshadowEditing = null;
+      state.characterEditing = null;
+      state.teamHiring = false;
+      state.teamEditing = null;
+    }
+
+    async function switchBook(id) {
+      if (!id || id === state.activeBook) return render();
+      if (state.busy || state.generating) {
+        toast("本機模型正在忙碌中，請稍候再切換作品。", true);
+        render();
+        return;
+      }
+      if (!confirmLeaveBook()) return render();
+      try {
+        const result = await api("/api/books/select", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
+        });
+        resetBookState();
+        state.bookEpoch += 1;
+        state.books = result.books || state.books;
+        state.activeBook = result.active || id;
+        state.activeBookTitle = result.book?.title || "";
+        render();
+        await refresh();
+        toast(`已切換作品：《${state.activeBookTitle || state.activeBook}》。`);
+      } catch (error) {
+        toast(error.message || "切換作品失敗", true);
+        render();
+      }
+    }
+
+    function openNewBookModal() {
+      if (state.busy || state.generating) return toast("本機模型正在忙碌中，請稍候再開新書。", true);
+      const modal = document.createElement("div");
+      modal.className = "modal-bg";
+      modal.innerHTML = `<form class="modal" id="new-book-form"><h2>開一本新書</h2><p>新作品會有獨立的章節、故事聖經、三級大綱、檢討紀錄與追蹤看板；虛擬成員、Skills、模型與硬體設定由同一間工作室共用。</p><label class="field">作品名稱<input class="text-input" name="title" required maxlength="80" placeholder="例如：霜鐵夜誓"></label><div class="modal-actions"><button type="button" class="button secondary" data-close>取消</button><button class="button">建立並切換</button></div></form>`;
+      document.body.append(modal);
+      modal.querySelector("[data-close]").onclick = () => modal.remove();
+      modal.onclick = event => { if (event.target === modal) modal.remove(); };
+      modal.querySelector("input").focus();
+      modal.querySelector("form").onsubmit = async event => {
+        event.preventDefault();
+        const title = String(new FormData(event.currentTarget).get("title") || "").trim();
+        if (!title) return toast("請輸入作品名稱。", true);
+        if (!confirmLeaveBook()) return;
+        const submit = modal.querySelector(".modal-actions .button:last-child");
+        if (submit) submit.disabled = true;
+        try {
+          const result = await api("/api/books", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }),
+          });
+          modal.remove();
+          resetBookState();
+          state.bookEpoch += 1;
+          state.books = result.books || [];
+          state.activeBook = result.active || "";
+          state.activeBookTitle = result.book?.title || title;
+          render();
+          await refresh();
+          toast(`已建立並切換作品：《${state.activeBookTitle || title}》。`);
+        } catch (error) {
+          if (submit) submit.disabled = false;
+          toast(error.message || "建立作品失敗", true);
+        }
+      };
+    }
+
+    function openBookManagerModal() {
+      if (state.busy || state.generating) return toast("本機模型正在忙碌中，請稍候再管理作品。", true);
+      const modal = document.createElement("div");
+      modal.className = "modal-bg";
+      const rows = state.books.map(book => {
+        const legacy = book.legacy || book.id === "default";
+        return `<div class="book-manage-row">
+          <input class="text-input" maxlength="80" data-book-title="${esc(book.id)}" value="${esc(book.title)}" aria-label="作品名稱">
+          <div class="book-manage-actions">
+            ${book.id === state.activeBook ? `<span class="badge final">目前作品</span>` : `<span class="badge draft">備用作品</span>`}
+            ${legacy ? `<span class="badge low">既有資料・不可刪除</span>` : `<button type="button" class="button danger small" data-book-delete="${esc(book.id)}" data-book-name="${esc(book.title)}">刪除作品</button>`}
+            <button type="button" class="button secondary small" data-book-rename="${esc(book.id)}">儲存名稱</button>
+          </div>
+        </div>`;
+      }).join("");
+      modal.innerHTML = `<div class="modal" style="width:min(560px,100%)">
+        <h2>管理作品</h2>
+        <p>可替作品改名，或刪除不再需要的作品。「既有作品」保留原本的 studio-data 資料，不可刪除；刪除新作品會永久移除它的章節、故事聖經、三級大綱、檢討紀錄、設定提案與追蹤資料，無法復原。</p>
+        <div class="book-manage-list">${rows || `<div class="hint">目前沒有作品資料。</div>`}</div>
+        <div class="modal-actions"><button type="button" class="button secondary" data-close>關閉</button></div>
+      </div>`;
+      document.body.append(modal);
+      modal.querySelector("[data-close]").onclick = () => modal.remove();
+      modal.onclick = event => { if (event.target === modal) modal.remove(); };
+      modal.querySelectorAll("[data-book-rename]").forEach(button => {
+        button.addEventListener("click", async () => {
+          const id = button.dataset.bookRename;
+          const input = [...modal.querySelectorAll("[data-book-title]")].find(el => el.dataset.bookTitle === id);
+          const title = (input?.value || "").trim();
+          if (!title) return toast("作品名稱不可空白。", true);
+          button.disabled = true;
+          try {
+            const result = await api(`/api/books/${encodeURIComponent(id)}`, {
+              method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }),
+            });
+            state.bookEpoch += 1;
+            state.books = result.books || state.books;
+            if (id === state.activeBook) state.activeBookTitle = result.book?.title || title;
+            if (input) input.value = result.book?.title || title;
+            const deleteButton = [...modal.querySelectorAll("[data-book-delete]")].find(el => el.dataset.bookDelete === id);
+            if (deleteButton) deleteButton.dataset.bookName = result.book?.title || title;
+            render();
+            toast(`作品名稱已更新為《${result.book?.title || title}》。`);
+          } catch (error) {
+            toast(error.message || "作品改名失敗", true);
+          } finally {
+            button.disabled = false;
+          }
+        });
+      });
+      modal.querySelectorAll("[data-book-delete]").forEach(button => {
+        button.addEventListener("click", async () => {
+          const id = button.dataset.bookDelete;
+          const title = state.books.find(book => book.id === id)?.title || button.dataset.bookName || "";
+          const isActive = id === state.activeBook;
+          const unsaved = isActive ? Object.keys(state.drafts).length : 0;
+          const lines = [
+            `確定要永久刪除作品《${title}》嗎？`,
+            "該作品的章節、故事聖經、三級大綱、檢討紀錄、設定提案與追蹤看板都會被移除，且無法復原。",
+          ];
+          if (isActive) lines.push("刪除後會自動切換回「既有作品」。");
+          if (unsaved) lines.push(`目前有 ${unsaved} 份未儲存草稿也會一併丟失。`);
+          if (!window.confirm(lines.join("\n\n"))) return;
+          if (state.busy || state.generating) return toast("本機模型正在忙碌中，請稍候再刪除作品。", true);
+          button.disabled = true;
+          try {
+            const result = await api(`/api/books/${encodeURIComponent(id)}`, { method: "DELETE" });
+            state.bookEpoch += 1;
+            state.books = result.books || state.books.filter(book => book.id !== id);
+            if (isActive) {
+              resetBookState();
+              state.activeBook = result.active || "default";
+              state.activeBookTitle = result.books?.find(book => book.id === state.activeBook)?.title || "既有作品";
+            }
+            modal.remove();
+            render();
+            toast(`已刪除作品《${title}》。`);
+            if (isActive) {
+              try {
+                await refresh();
+              } catch (error) {
+                toast(error.message || "重新載入目前作品失敗", true);
+              }
+            }
+          } catch (error) {
+            button.disabled = false;
+            toast(error.message || "刪除作品失敗", true);
+          }
+        });
+      });
+      modal.querySelector("input")?.focus();
+    }
+
     function createChapter() {
       const modal = document.createElement("div");
       modal.className = "modal-bg";
@@ -4556,6 +4798,7 @@
           }),
         });
         state.undo[chapterId] = { title, body: prevBody };
+        state.lastGenMeta = { chapterId, ...(result.meta || {}) };
         const nextBody = mode === "replace"
           ? result.draft.trim()
           : `${prevBody.trimEnd()}${prevBody.trim() ? "\n\n" : ""}${result.draft.trim()}`;
