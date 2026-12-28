@@ -1,0 +1,5 @@
+{
+  "name": "紙鳶 Studio — 輕小說寫作工作室",
+  "description": "多作品輕小說與長篇寫作工作室：整合故事聖經、三級大綱、章節寫作、陪審團退修、設定回寫、工作室健檢與中央連動總線，支援 Gemini 雙引擎與選用本地 GGUF 模型。",
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

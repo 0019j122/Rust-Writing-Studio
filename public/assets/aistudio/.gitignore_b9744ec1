@@ -1,0 +1,6 @@
+/target/
+*.swp
+*.swo
+/logs/
+/studio-data/
+/studio-run.log
