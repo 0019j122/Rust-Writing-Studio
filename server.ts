@@ -2064,27 +2064,67 @@ app.delete(
   })
 );
 
+function normalizeCharacterPayload(body: Record<string, any>, fallbackId?: string) {
+  const noteText = String(body.notes ?? body.note ?? "").trim();
+  return {
+    id: typeof body.id === "string" && body.id.trim() ? body.id.trim() : fallbackId || `char-${nowMillis()}`,
+    name: String(body.name || "").trim().slice(0, 80),
+    role: String(body.role || "").trim().slice(0, 100),
+    archetype: String(body.archetype || "").trim().slice(0, 80),
+    age: String(body.age || "").trim().slice(0, 40),
+    appearance: String(body.appearance || "").trim().slice(0, 500),
+    personality: String(body.personality || "").trim().slice(0, 500),
+    goal: String(body.goal || "").trim().slice(0, 400),
+    weakness: String(body.weakness || "").trim().slice(0, 400),
+    relationship: String(body.relationship || "").trim().slice(0, 400),
+    status: String(body.status || "").trim().slice(0, 240),
+    affection: clamp(Number(body.affection) || 0, -100, 100),
+    note: noteText.slice(0, 800),
+    notes: noteText.slice(0, 800),
+  };
+}
+
 app.post(
   "/api/tracker/character",
   asyncRoute(async (req, res) => {
     const { dir } = await activeBookContext(ROOT);
     const body = req.body || {};
     const tracker = await readTracker(dir);
-    const id = typeof body.id === "string" && body.id.trim() ? body.id.trim() : `char-${nowMillis()}`;
-    const item = {
-      id,
-      name: String(body.name || "").trim(),
-      role: String(body.role || "").trim(),
-      status: String(body.status || "").trim(),
-      affection: clamp(Number(body.affection) || 0, -100, 100),
-      note: String(body.note || "").trim(),
-    };
+    const item = normalizeCharacterPayload(body);
     if (!item.name) throw ApiError.badRequest("請填寫角色名稱。");
-    const idx = tracker.characters.findIndex((c) => c.id === id);
+    const idx = tracker.characters.findIndex((c) => c.id === item.id);
     if (idx >= 0) tracker.characters[idx] = item;
     else tracker.characters.push(item);
     await persistTracker(dir, tracker);
     res.json({ ok: true, item, characters: tracker.characters });
+  })
+);
+
+app.post(
+  "/api/tracker/characters/import",
+  asyncRoute(async (req, res) => {
+    const { dir } = await activeBookContext(ROOT);
+    const incoming = Array.isArray(req.body?.characters) ? req.body.characters : [];
+    if (!incoming.length) throw ApiError.badRequest("沒有可匯入的角色資料。");
+    if (incoming.length > 50) throw ApiError.badRequest("單次最多匯入 50 張角色卡。");
+    const tracker = await readTracker(dir);
+    const baseMs = nowMillis();
+    let added = 0;
+    let updated = 0;
+    incoming.forEach((raw: any, i: number) => {
+      const item = normalizeCharacterPayload(raw || {}, `char-${baseMs}-${i}`);
+      if (!item.name) return;
+      const idx = tracker.characters.findIndex((c) => c.name === item.name);
+      if (idx >= 0) {
+        tracker.characters[idx] = { ...tracker.characters[idx], ...item, id: tracker.characters[idx].id };
+        updated += 1;
+      } else {
+        tracker.characters.push(item);
+        added += 1;
+      }
+    });
+    await persistTracker(dir, tracker);
+    res.json({ ok: true, added, updated, characters: tracker.characters });
   })
 );
 

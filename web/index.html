@@ -908,6 +908,11 @@
     .focus-title-input:focus { border-bottom-color: var(--line); }
     .focus-textarea { flex: 1; min-height: calc(100vh - 220px); border: 0; background: transparent; font-family: "Noto Serif TC", Georgia, serif; font-size: 17px; line-height: 2.05; color: #2a2622; resize: none; outline: none; }
 
+    .char-tpl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: #f8f4ed; border: 1px solid #ede6da; }
+    .char-detail-grid { display: grid; gap: 3px; font-size: 11.5px; color: var(--ink-soft); line-height: 1.55; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #ece6dc; }
+    .char-detail-grid b { color: var(--ink); font-weight: 600; }
+    .char-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .char-import-box { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf5; display: grid; gap: 8px; }
     @media (max-width: 1080px) { .hub-hero { grid-template-columns: 1fr; } .hub-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid { grid-template-columns: 1fr; } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } }
     @media (prefers-reduced-motion: reduce) {
@@ -980,6 +985,10 @@
       volumeEditing: null,
       foreshadowEditing: null,
       characterEditing: null,
+      charSearch: "",
+      charImportOpen: false,
+      charImportText: "",
+      charDraftOverride: null,
       teamHiring: false,
       teamEditing: null,
       studioMode: localStorage.getItem("studio-diorama-mode") || "auto",
@@ -1448,14 +1457,27 @@
     };
 
     const bibleBuilder = (() => {
-      const defaults = { world: "isekai", tone: "comedy", archetype: "underdog", traits: ["stubborn-soft"], mode: "dungeon", hero: "" };
+      const defaults = { world: "isekai", tones: ["comedy"], archetype: "underdog", traits: ["stubborn-soft"], modes: ["dungeon"], activeMode: "dungeon", hero: "" };
       try {
         const raw = JSON.parse(localStorage.getItem("bible-builder") || "null");
         if (raw && typeof raw === "object") {
           if (WORLD_PRESETS.some(item => item.id === raw.world)) defaults.world = raw.world;
-          if (TONE_PRESETS.some(item => item.id === raw.tone)) defaults.tone = raw.tone;
+          if (Array.isArray(raw.tones)) {
+            const validTones = [...new Set(raw.tones.filter(id => TONE_PRESETS.some(item => item.id === id)))].slice(0, 3);
+            if (validTones.length) defaults.tones = validTones;
+          } else if (TONE_PRESETS.some(item => item.id === raw.tone)) {
+            defaults.tones = [raw.tone];
+          }
           if (HERO_ARCHETYPES.some(item => item.id === raw.archetype)) defaults.archetype = raw.archetype;
-          if (Object.prototype.hasOwnProperty.call(PROGRESSION_MODES, raw.mode)) defaults.mode = raw.mode;
+          if (Array.isArray(raw.modes)) {
+            const validModes = [...new Set(raw.modes.filter(id => Object.prototype.hasOwnProperty.call(PROGRESSION_MODES, id)))].slice(0, 3);
+            if (validModes.length) defaults.modes = validModes;
+          } else if (Object.prototype.hasOwnProperty.call(PROGRESSION_MODES, raw.mode)) {
+            defaults.modes = [raw.mode];
+          }
+          defaults.activeMode = Object.prototype.hasOwnProperty.call(PROGRESSION_MODES, raw.activeMode) && defaults.modes.includes(raw.activeMode)
+            ? raw.activeMode
+            : defaults.modes[0];
           if (Array.isArray(raw.traits)) defaults.traits = raw.traits.filter(id => HERO_TRAITS.some(item => item.id === id)).slice(0, 3);
           if (typeof raw.hero === "string") defaults.hero = raw.hero.slice(0, 24);
         }
@@ -1485,7 +1507,7 @@
     const teamMember = id => (state.team || []).find(member => member.id === id) || null;
     const roleForSkill = skillId => SKILL_ROLES[skillId] || { role: "lead_writer", task: "write_scene" };
     const chapterById = id => state.chapters.find(ch => ch.id === id) || null;
-    const chapterOutline = id => (state.outline.chapters || {})[id] || null;
+    const chapterOutline = id => (state.outline?.chapters || {})[id] || null;
     const chapterVolume = id => {
       const outline = chapterOutline(id);
       if (!outline || !outline.volume_id) return null;
@@ -1830,17 +1852,177 @@
       return rows.join("");
     }
 
-    function parseBibleCodexEntries() {
-      const text = (state.bible || "").trim();
-      if (!text) return [];
-      const sections = text.split(/(?=^##\s+)/m).map(s => s.trim()).filter(Boolean);
-      return sections.map((sec, idx) => {
-        const lines = sec.split(/\r?\n/);
-        const first = lines[0] || "";
-        const title = first.replace(/^#+\s*/, "").trim() || `條目 ${idx + 1}`;
-        const body = lines.slice(1).join("\n").trim();
-        return { id: `codex-${idx}`, title, body: body || first };
+    const CHARACTER_TEMPLATES = [
+      {
+        name: "顧長寧",
+        role: "學院院長／導師",
+        archetype: "權威導師",
+        age: "42歲",
+        appearance: "短髮俐落，常穿深色長袍與金屬徽章，語氣沉穩。",
+        personality: "外冷內暖，處事果斷，對話簡短精準，關鍵時刻極度護短。",
+        goal: "守住學院核心技術與新一代學員的未來。",
+        weakness: "過於習慣獨自承擔責任，不輕易向人求援。",
+        relationship: "主角的指導者，也是舊世代秘密的知情者。",
+        status: "密切觀察主角的能力與選擇",
+        affection: 20,
+        notes: "口頭禪：「先說結論，再說你的代價。」",
+      },
+      {
+        name: "林知夏",
+        role: "謀士／學生會幹部",
+        archetype: "冷靜軍師",
+        age: "20歲",
+        appearance: "整齊制服搭配細框眼鏡，隨身攜帶記錄手帳。",
+        personality: "理性克制、善於拆解局勢，私下其實很怕麻煩但講義氣。",
+        goal: "維持團隊秩序，並找出事件背後的真正操盤者。",
+        weakness: "遇到完全不按牌理出牌的人會暫時卡住。",
+        relationship: "主角最可靠的情報夥伴，也是經常唱反調的煞車。",
+        status: "正整理上一章留下的線索清單",
+        affection: 15,
+        notes: "口頭禪：「機率不到三成，但我們沒有更好的選項。」",
+      },
+      {
+        name: "沈岳",
+        role: "鍛造師／技術夥伴",
+        archetype: "熱血匠人",
+        age: "24歲",
+        appearance: "工作圍裙與捲起袖口的手臂，工具袋總裝滿零件。",
+        personality: "豪爽直率、對工藝有極致執著，吵架完三分鐘就能和好。",
+        goal: "打造出超越師父紀錄的代表作。",
+        weakness: "容易被稱讚或激將法釣出底線，經常熬夜忘了吃飯。",
+        relationship: "主角的裝備與後勤支柱，嘴上嫌棄但永遠隨叫隨到。",
+        status: "正在測試新裝備的穩定度",
+        affection: 35,
+        notes: "口頭禪：「別催，好東西要等冷卻。」",
+      },
+      {
+        name: "白川澄",
+        role: "檔案館守秘者",
+        archetype: "神秘觀察者",
+        age: "28歲",
+        appearance: "素色長衫，習慣站在書架陰影旁，眼神安靜專注。",
+        personality: "禮貌疏離、記憶力驚人，習慣用提問引導別人自己找答案。",
+        goal: "保全瀕臨失傳的歷史紀錄不被篡改。",
+        weakness: "對舊書與約定極度執著，寧願受傷也不放棄保存。",
+        relationship: "中立的資訊提供者，立場會隨主角選擇而傾斜。",
+        status: "似乎知道主線事件的前因後果",
+        affection: 5,
+        notes: "口頭禪：「想知道答案，先準備好你要交換的記憶。」",
+      },
+      {
+        name: "周硯",
+        role: "紀律執行官／勁敵",
+        archetype: "原則派對手",
+        age: "29歲",
+        appearance: "剪裁合身的深灰制服與長靴，站姿筆直。",
+        personality: "重視規範與結果，言辭鋒利但不耍陰招。",
+        goal: "維持城市秩序，防止高風險異常擴大。",
+        weakness: "一旦發現既定規則本身有問題，會陷入劇烈掙扎。",
+        relationship: "與主角立場對立，但彼此承認對方的實力。",
+        status: "正在調查主角的行動軌跡",
+        affection: -20,
+        notes: "口頭禪：「規矩存在的理由，是你還沒見過失控的代價。」",
+      },
+      {
+        name: "許青禾",
+        role: "街角咖啡館店主",
+        archetype: "治癒港灣",
+        age: "33歲",
+        appearance: "素色圍裙與溫和笑意，身上總有淡淡烘焙咖啡香。",
+        personality: "細心周到、說話輕柔，卻比誰都擅長看穿人們的疲憊。",
+        goal: "守住這家讓各方人物都能暫時卸下防備的小店。",
+        weakness: "過去的經歷讓她非常討厭別人替她做決定。",
+        relationship: "主角的日常避風港，也是地下消息自然匯集處。",
+        status: "已留意到主角最近頻繁奔波",
+        affection: 40,
+        notes: "口頭禪：「坐吧，先把熱水喝完再煩惱。」",
+      },
+    ];
+
+    function parseCharacterImportText(rawText) {
+      const blocks = String(rawText || "")
+        .split(/\n\s*---+\s*\n|(?=^#{2,3}\s+)/m)
+        .map(b => b.trim())
+        .filter(Boolean);
+      const parsed = [];
+      const pick = (text, keys) => {
+        for (const k of keys) {
+          const re = new RegExp(`(?:^|\\n)\\s*(?:[-*]\\s*)?(?:\\*\\*)?${k}(?:\\*\\*)?\\s*[：:]\\s*([^\\n]+)`, "i");
+          const m = text.match(re);
+          if (m && m[1].trim()) return m[1].trim();
+        }
+        return "";
+      };
+      blocks.forEach(block => {
+        const lines = block.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        let name = pick(block, ["姓名", "名字", "角色名", "角色"]);
+        if (!name && lines.length) {
+          name = lines[0].replace(/^#+\s*/, "").replace(/^\d+[.、]\s*/, "").split(/[—–(（|]/)[0].trim();
+        }
+        if (!name) return;
+        const item = {
+          name: name.slice(0, 80),
+          role: pick(block, ["定位", "職位", "職業", "身份"]).slice(0, 100),
+          archetype: pick(block, ["原型", "類型", "屬性"]).slice(0, 80),
+          age: pick(block, ["年齡"]).slice(0, 40),
+          appearance: pick(block, ["外貌", "形象", "外在形象", "穿著"]).slice(0, 500),
+          personality: pick(block, ["個性", "性格", "氣質", "說話風格"]).slice(0, 500),
+          goal: pick(block, ["目標", "動機", "夢想", "核心目標"]).slice(0, 400),
+          weakness: pick(block, ["弱點", "缺口", "底線", "禁忌"]).slice(0, 400),
+          relationship: pick(block, ["關係", "關係定位"]).slice(0, 400),
+          status: pick(block, ["狀態", "目前狀態"]).slice(0, 240),
+          affection: 0,
+          notes: pick(block, ["備註", "嗜好", "口頭禪", "日常"]).slice(0, 800),
+        };
+        if (!item.notes && lines.length > 1 && !item.role && !item.personality && !item.appearance) {
+          item.notes = lines.slice(1).join("；").slice(0, 800);
+        }
+        parsed.push(item);
       });
+      return parsed.slice(0, 50);
+    }
+
+    function formatCharacterAsBibleMarkdown(item) {
+      const rows = [`## 角色卡｜${item.name}`];
+      if (item.role) rows.push(`- 定位：${item.role}`);
+      if (item.archetype) rows.push(`- 原型：${item.archetype}`);
+      if (item.age) rows.push(`- 年齡：${item.age}`);
+      if (item.appearance) rows.push(`- 外貌與穿著：${item.appearance}`);
+      if (item.personality) rows.push(`- 性格與語氣：${item.personality}`);
+      if (item.goal) rows.push(`- 核心目標／動機：${item.goal}`);
+      if (item.weakness) rows.push(`- 弱點／底線：${item.weakness}`);
+      if (item.relationship) rows.push(`- 關係定位：${item.relationship}`);
+      if (item.status) rows.push(`- 目前狀態：${item.status}`);
+      const note = item.notes || item.note || "";
+      if (note) rows.push(`- 備註／口頭禪：${note}`);
+      return rows.join("\n");
+    }
+
+    function parseBibleCodexEntries() {
+      const entries = [];
+      const text = (state.bible || "").trim();
+      if (text) {
+        const sections = text.split(/(?=^##\s+)/m).map(s => s.trim()).filter(Boolean);
+        sections.forEach((sec, idx) => {
+          const lines = sec.split(/\r?\n/);
+          const first = lines[0] || "";
+          const title = first.replace(/^#+\s*/, "").trim() || `條目 ${idx + 1}`;
+          const body = lines.slice(1).join("\n").trim();
+          entries.push({ id: `codex-${idx}`, title, body: body || first });
+        });
+      }
+      (state.tracker?.characters || []).forEach((ch, idx) => {
+        const summary = [
+          ch.role ? `定位：${ch.role}` : "",
+          ch.age ? `年齡：${ch.age}` : "",
+          ch.personality ? `性格：${ch.personality}` : "",
+          ch.goal ? `目標：${ch.goal}` : "",
+          ch.weakness ? `弱點：${ch.weakness}` : "",
+          (ch.notes || ch.note) ? `備註：${ch.notes || ch.note}` : "",
+        ].filter(Boolean).join("\n");
+        entries.push({ id: `codex-char-${idx}`, title: ch.name, body: summary || ch.status || "角色卡" });
+      });
+      return entries;
     }
 
     function formatPomoClock(sec) {
@@ -3207,10 +3389,10 @@
       const auditNeedsAttention = Boolean(audit && ((auditSummary.errors || 0) > 0 || (auditSummary.warnings || 0) > 0));
 
       const focusChapter = chapterById(state.selected) || chapters.find(c => c.status !== "final") || chapters[0] || null;
-      const focusOutline = focusChapter ? chapterOutline(focusChapter.id) : {};
-      const focusBeats = focusOutline.beats || [];
+      const focusOutline = (focusChapter && chapterOutline(focusChapter.id)) || {};
+      const focusBeats = Array.isArray(focusOutline.beats) ? focusOutline.beats : [];
       const focusOutlineReady = Boolean((focusOutline.goal || "").trim() || (focusOutline.hook || "").trim() || focusBeats.length);
-      const focusVol = focusOutline.volume_id ? (state.outline.volumes || []).find(v => v.id === focusOutline.volume_id) : null;
+      const focusVol = focusOutline.volume_id ? (state.outline?.volumes || []).find(v => v.id === focusOutline.volume_id) : null;
       const focusReview = focusChapter ? state.reviewsLatest?.[focusChapter.id] : null;
       const focusUnsaved = focusChapter ? Boolean(state.drafts[focusChapter.id]) : false;
       const focusOpenTickets = focusReview
@@ -3218,8 +3400,8 @@
         : 0;
 
       const outlinedCount = chapters.filter(ch => {
-        const o = chapterOutline(ch.id);
-        return Boolean((o.goal || "").trim() || (o.hook || "").trim() || (o.beats || []).length);
+        const o = chapterOutline(ch.id) || {};
+        return Boolean((o.goal || "").trim() || (o.hook || "").trim() || (Array.isArray(o.beats) ? o.beats : []).length);
       }).length;
       const reviewedCount = chapters.filter(ch => Boolean(state.reviewsLatest?.[ch.id])).length;
 
@@ -3906,35 +4088,84 @@
         : `<div class="empty">還沒有伏筆。把埋下的梗記在這裡，回收時一目了然。</div>`;
 
       const editingChar = state.characterEditing ? characters.find(item => item.id === state.characterEditing) : null;
-      const charForm = `<form class="tracker-form" id="character-form">
+      const formChar = state.charDraftOverride || editingChar || {};
+      const qChar = (state.charSearch || "").trim().toLowerCase();
+      const filteredChars = qChar
+        ? characters.filter(item => `${item.name} ${item.role || ""} ${item.archetype || ""} ${item.personality || ""} ${item.notes || item.note || ""}`.toLowerCase().includes(qChar))
+        : characters;
+      const tplBar = `<div class="char-tpl-bar">
+        <span class="hint">快速套用範本（套用後可自由修改）：</span>
+        ${CHARACTER_TEMPLATES.map((tpl, i) => `<button type="button" class="chip" data-char-tpl="${i}">${esc(tpl.archetype)}・${esc(tpl.name)}</button>`).join("")}
+      </div>`;
+      const importBox = state.charImportOpen ? `<div class="char-import-box">
+        <div class="row-between">
+          <strong style="font-size:12.5px">批次貼上匯入角色資料</strong>
+          <button type="button" class="button ghost xs" data-action="toggle-char-import">收起</button>
+        </div>
+        <div class="hint">每張卡片用 <code>---</code> 或 <code>### </code> 分隔，支援欄位：姓名、定位、原型、年齡、外貌、性格、目標、弱點、關係、狀態、備註（同名角色會自動更新，不重複建立）。</div>
+        <textarea id="char-import-text" class="text-area" style="min-height:120px" placeholder="### 角色名&#10;定位：夥伴&#10;年齡：24歲&#10;性格：冷靜、重承諾&#10;目標：查明真相&#10;備註：習慣隨身帶懷錶&#10;---&#10;### 另一位角色&#10;…">${esc(state.charImportText)}</textarea>
+        <div class="gen-actions">
+          <span class="hint">僅儲存在本機作品的 tracker.json，可隨時編輯或刪除。</span>
+          <button type="button" class="button small" data-action="import-characters">解析並匯入角色卡</button>
+        </div>
+      </div>` : "";
+      const charForm = `${tplBar}${importBox}<form class="tracker-form" id="character-form">
         <div class="form-grid">
-          <label class="field">角色名<input id="char-name" class="text-input" maxlength="60" placeholder="例：霧島蒼" value="${esc(editingChar?.name || "")}"></label>
-          <label class="field">定位<input id="char-role" class="text-input" maxlength="80" placeholder="例：女主角／學生會長" value="${esc(editingChar?.role || "")}"></label>
-          <label class="field full">目前狀態<input id="char-status" class="text-input" maxlength="200" placeholder="例：已察覺主角的秘密，態度開始動搖" value="${esc(editingChar?.status || "")}"></label>
-          <label class="field">好感度（-100 ~ 100）<input id="char-affection" class="text-input" type="number" min="-100" max="100" step="1" value="${Number(editingChar?.affection || 0)}"></label>
-          <label class="field">備註<input id="char-notes" class="text-input" maxlength="400" placeholder="口頭禪、關係變化、未解的心結…" value="${esc(editingChar?.notes || "")}"></label>
+          <label class="field">角色名<input id="char-name" class="text-input" maxlength="80" placeholder="例：顧長寧" value="${esc(formChar.name || "")}"></label>
+          <label class="field">定位 / 職位<input id="char-role" class="text-input" maxlength="100" placeholder="例：導師／學院院長" value="${esc(formChar.role || "")}"></label>
+          <label class="field">原型分類<input id="char-archetype" class="text-input" maxlength="80" placeholder="例：冷靜軍師／熱血匠人" value="${esc(formChar.archetype || "")}"></label>
+          <label class="field">年齡<input id="char-age" class="text-input" maxlength="40" placeholder="例：28歲" value="${esc(formChar.age || "")}"></label>
+          <label class="field full">外貌與穿著<input id="char-appearance" class="text-input" maxlength="500" placeholder="髮型、身形、代表服裝或隨身物件…" value="${esc(formChar.appearance || "")}"></label>
+          <label class="field full">性格與語氣<input id="char-personality" class="text-input" maxlength="500" placeholder="外在氣質、內在反差、說話節奏…" value="${esc(formChar.personality || "")}"></label>
+          <label class="field">核心目標 / 動機<input id="char-goal" class="text-input" maxlength="400" placeholder="最想達成或守護的事…" value="${esc(formChar.goal || "")}"></label>
+          <label class="field">弱點 / 底線<input id="char-weakness" class="text-input" maxlength="400" placeholder="怕什麼、絕不妥協的原則…" value="${esc(formChar.weakness || "")}"></label>
+          <label class="field full">關係定位<input id="char-relationship" class="text-input" maxlength="400" placeholder="與主角或其他常駐角色的關係…" value="${esc(formChar.relationship || "")}"></label>
+          <label class="field">目前狀態<input id="char-status" class="text-input" maxlength="240" placeholder="例：已察覺主線線索，準備行動" value="${esc(formChar.status || "")}"></label>
+          <label class="field">好感度（-100 ~ 100）<input id="char-affection" class="text-input" type="number" min="-100" max="100" step="1" value="${Number(formChar.affection || 0)}"></label>
+          <label class="field full">備註 / 口頭禪<input id="char-notes" class="text-input" maxlength="800" placeholder="口頭禪、習慣動作、未解心結…" value="${esc(formChar.notes || formChar.note || "")}"></label>
         </div>
         <div class="gen-actions" style="margin-top:10px">
-          <span class="hint">${editingChar ? `正在編輯：${esc(editingChar.name)}` : "好感度僅供追蹤角色關係曲線，不會自動寫入故事聖經。"}</span>
-          <div class="toolbar-actions">${editingChar ? `<button type="button" class="button secondary small" data-action="cancel-character">取消</button>` : ""}<button type="button" class="button small" data-action="save-character">${editingChar ? "更新角色" : "＋ 新增角色"}</button></div>
+          <span class="hint">${editingChar ? `正在編輯：${esc(editingChar.name)}` : state.charDraftOverride ? `已帶入範本「${esc(state.charDraftOverride.name || "")}」，修改後按新增即可儲存。` : "儲存後可一鍵寫入「故事聖經」，並自動出現在寫作桌右側「聖經速查」。"}</span>
+          <div class="toolbar-actions">
+            <button type="button" class="button secondary small" data-action="toggle-char-import">批次貼上匯入</button>
+            ${(editingChar || state.charDraftOverride) ? `<button type="button" class="button secondary small" data-action="cancel-character">清空／取消</button>` : ""}
+            <button type="button" class="button small" data-action="save-character">${editingChar ? "更新角色卡" : "＋ 新增角色卡"}</button>
+          </div>
         </div>
       </form>`;
-      const charList = characters.length
-        ? `<div class="tracker-list">${characters.map(item => {
+      const charList = `<div class="char-toolbar-row">
+        <input id="char-search-input" class="text-input" style="max-width:280px" placeholder="篩選角色名、定位、原型、備註…" value="${esc(state.charSearch || "")}">
+        <span class="hint">顯示 ${filteredChars.length} / ${characters.length} 位角色</span>
+      </div>` + (filteredChars.length
+        ? `<div class="tracker-list">${filteredChars.map(item => {
             const affection = Math.max(-100, Math.min(100, Number(item.affection || 0)));
             const width = Math.round(((affection + 100) / 200) * 100);
+            const noteText = item.notes || item.note || "";
+            const hasDetails = Boolean(item.appearance || item.personality || item.goal || item.weakness || item.relationship);
             return `<div class="tracker-item">
-              <div class="tracker-head"><span class="tracker-title">${esc(item.name)}</span>${item.role ? `<span class="badge plum">${esc(item.role)}</span>` : ""}</div>
+              <div class="tracker-head">
+                <span class="tracker-title">${esc(item.name)}${item.age ? ` <small class="muted" style="font-weight:500">· ${esc(item.age)}</small>` : ""}</span>
+                <span style="display:flex;gap:5px;flex-wrap:wrap">${item.archetype ? `<span class="badge low">${esc(item.archetype)}</span>` : ""}${item.role ? `<span class="badge plum">${esc(item.role)}</span>` : ""}</span>
+              </div>
               ${item.status ? `<div class="tracker-meta">${esc(item.status)}</div>` : ""}
               <div class="affection" title="好感度 ${signed(affection)}（-100 ~ 100）"><div class="progress-bar"><div class="progress-seg ${affection >= 0 ? "final" : "plum"}" style="width:${width}%"></div></div><span class="affection-num">${signed(affection)}</span></div>
-              ${item.notes ? `<div class="tracker-meta">${esc(item.notes)}</div>` : ""}
+              ${hasDetails ? `<div class="char-detail-grid">
+                ${item.appearance ? `<div><b>外貌：</b>${esc(item.appearance)}</div>` : ""}
+                ${item.personality ? `<div><b>性格：</b>${esc(item.personality)}</div>` : ""}
+                ${item.goal ? `<div><b>目標：</b>${esc(item.goal)}</div>` : ""}
+                ${item.weakness ? `<div><b>弱點：</b>${esc(item.weakness)}</div>` : ""}
+                ${item.relationship ? `<div><b>關係：</b>${esc(item.relationship)}</div>` : ""}
+              </div>` : ""}
+              ${noteText ? `<div class="tracker-meta" style="margin-top:4px">${esc(noteText)}</div>` : ""}
               <div class="tracker-actions">
                 <button class="button secondary xs" data-action="edit-character" data-id="${esc(item.id)}">編輯</button>
+                <button class="button secondary xs" data-action="clone-character" data-id="${esc(item.id)}">複製</button>
+                <button class="button secondary xs" data-action="sync-char-bible" data-id="${esc(item.id)}">寫入聖經</button>
                 <button class="button ghost xs" data-action="delete-character" data-id="${esc(item.id)}">刪除</button>
               </div>
             </div>`;
           }).join("")}</div>`
-        : `<div class="empty">還沒有角色紀錄。新增角色與好感度，追蹤誰的關係正在升溫或破裂。</div>`;
+        : `<div class="empty">${characters.length ? "找不到符合篩選條件的角色卡。" : "還沒有角色卡。點上方內建範本一鍵套用，或直接貼上你的角色資料匯入。"}</div>`);
 
       const col = (title, status, list, badgeClass) => `
         <div class="kanban-col">
@@ -4048,29 +4279,91 @@
       return PROGRESSION_CATEGORIES.find(cat => cat.modes.includes(modeId)) || PROGRESSION_CATEGORIES[0];
     }
 
+    function selectedTones() {
+      const ids = Array.isArray(bibleBuilder.tones) && bibleBuilder.tones.length ? bibleBuilder.tones : ["comedy"];
+      const list = ids.map(id => TONE_PRESETS.find(item => item.id === id)).filter(Boolean);
+      return list.length ? list : [TONE_PRESETS[0]];
+    }
+
+    function selectedModes() {
+      const ids = Array.isArray(bibleBuilder.modes) && bibleBuilder.modes.length ? bibleBuilder.modes : ["dungeon"];
+      const list = ids.filter(id => Object.prototype.hasOwnProperty.call(PROGRESSION_MODES, id)).map(id => ({ id, mode: PROGRESSION_MODES[id], cat: progressionCategoryOf(id) }));
+      return list.length ? list : [{ id: "dungeon", mode: PROGRESSION_MODES.dungeon, cat: progressionCategoryOf("dungeon") }];
+    }
+
     function builderSummary() {
       const world = WORLD_PRESETS.find(item => item.id === bibleBuilder.world) || WORLD_PRESETS[0];
-      const tone = TONE_PRESETS.find(item => item.id === bibleBuilder.tone) || TONE_PRESETS[0];
+      const tonesLabel = selectedTones().map(t => t.label).join("＋");
       const arch = HERO_ARCHETYPES.find(item => item.id === bibleBuilder.archetype) || HERO_ARCHETYPES[0];
-      const mode = PROGRESSION_MODES[bibleBuilder.mode] || PROGRESSION_MODES.dungeon;
-      return `${world.label} × ${tone.label} × ${arch.label} × ${mode.label}`;
+      const modesLabel = selectedModes().map(m => m.mode.label).join("＋");
+      return `${world.label} × ${tonesLabel} × ${arch.label} × ${modesLabel}`;
     }
 
     function composeBibleMarkdown() {
       const world = WORLD_PRESETS.find(item => item.id === bibleBuilder.world) || WORLD_PRESETS[0];
-      const tone = TONE_PRESETS.find(item => item.id === bibleBuilder.tone) || TONE_PRESETS[0];
+      const tones = selectedTones();
       const arch = HERO_ARCHETYPES.find(item => item.id === bibleBuilder.archetype) || HERO_ARCHETYPES[0];
-      const mode = PROGRESSION_MODES[bibleBuilder.mode] || PROGRESSION_MODES.dungeon;
-      const cat = progressionCategoryOf(bibleBuilder.mode);
+      const modes = selectedModes();
+      const primaryMode = modes[0];
       const heroName = (bibleBuilder.hero || "").trim();
       const traits = bibleBuilder.traits.map(id => (HERO_TRAITS.find(item => item.id === id) || {}).label).filter(Boolean);
       const traitText = traits.length ? traits.join("、") : "（尚未選擇，建議選 1–3 個）";
       const bullets = list => list.map(item => `  - ${item}`).join("\n");
+      const uniqueJoin = (arr, sep = "；") => [...new Set(arr.map(s => String(s || "").trim()).filter(Boolean))].join(sep);
+
+      const toneSection = tones.length === 1
+        ? [
+            `## 故事基調｜${tones[0].label}`,
+            `- 讀者感受：${tones[0].feel}`,
+            `- 節奏：${tones[0].pacing}`,
+            `- 文風：${tones[0].style}`,
+            `- 基調禁忌：${tones[0].taboo}`,
+          ]
+        : [
+            `## 故事基調（複合）｜${tones.map(t => t.label).join(" ＋ ")}`,
+            `- 讀者感受：${uniqueJoin(tones.map(t => `【${t.label}】${t.feel}`), " / ")}`,
+            `- 節奏融合：${uniqueJoin(tones.map(t => t.pacing))}`,
+            `- 文風融合：${uniqueJoin(tones.map(t => t.style))}`,
+            `- 基調禁忌：${uniqueJoin(tones.map(t => t.taboo))}`,
+          ];
+
+      const modeSections = modes.length === 1
+        ? [
+            `## 推進模式｜${primaryMode.mode.label}（${primaryMode.cat.label}）`,
+            `- 核心驅動：${primaryMode.mode.drive}`,
+            `- 讀者回報：${primaryMode.mode.payoff}`,
+            `- 章節推進單位：${primaryMode.mode.chapterUnit}`,
+            `- 階段回報（卷末）：${primaryMode.mode.stagePayoff}`,
+            `- 推進單元：${primaryMode.mode.units.join("、")}`,
+            `- 適合衝突：${primaryMode.mode.conflicts.join("、")}`,
+            `- 必須信號：${primaryMode.mode.must.join("、")}`,
+            `- 避免信號：${primaryMode.mode.avoid.join("、")}`,
+            `- 解決方式：${primaryMode.mode.solution}`,
+            `- 不適合：${primaryMode.mode.notSuitable}`,
+            `- AI 使用補充：${primaryMode.mode.aiNote}`,
+          ]
+        : [
+            `## 推進模式（複合引擎）｜${modes.map((m, i) => `${i === 0 ? "主線：" : "輔線："}${m.mode.label}`).join(" ＋ ")}`,
+            ...modes.flatMap((m, idx) => [
+              `### ${idx === 0 ? "主推進引擎" : `輔推進引擎 ${idx}`}｜${m.mode.label}（${m.cat.label}）`,
+              `- 核心驅動：${m.mode.drive}`,
+              `- 讀者回報：${m.mode.payoff}`,
+              `- 章節推進單位：${m.mode.chapterUnit}`,
+              `- 必須信號：${m.mode.must.join("、")}`,
+              `- 避免信號：${m.mode.avoid.join("、")}`,
+              `- AI 使用補充：${m.mode.aiNote}`,
+            ]),
+          ];
+
+      const modeHookText = modes.length === 1
+        ? `「${primaryMode.mode.label}」`
+        : `「${primaryMode.mode.label}」為主軸、搭配${modes.slice(1).map(m => `「${m.mode.label}」`).join("與")}`;
+
       return [
         "# 故事聖經",
         "",
         "## 一句話賣點",
-        `- ${heroName || "主角"}在${world.label}裡，${arch.outer}；故事以「${mode.label}」推進，每一步都要付代價。`,
+        `- ${heroName || "主角"}在${world.label}裡，${arch.outer}；故事以${modeHookText}推進，每一步都要付代價。`,
         "",
         `## 世界觀｜${world.label}`,
         `- 世界規則（不可違背）：`,
@@ -4079,11 +4372,7 @@
         `- 主要衝突：${world.conflicts.join("、")}`,
         `- 世界禁忌：${world.taboo}`,
         "",
-        `## 故事基調｜${tone.label}`,
-        `- 讀者感受：${tone.feel}`,
-        `- 節奏：${tone.pacing}`,
-        `- 文風：${tone.style}`,
-        `- 基調禁忌：${tone.taboo}`,
+        ...toneSection,
         "",
         `## 主角卡｜${heroName || "（替主角取個名字）"}`,
         `- 原型：${arch.label}`,
@@ -4094,18 +4383,7 @@
         "- 說話習慣 / 口頭禪：（依人格特質補一句，讓對話一聽就知道是他）",
         "- 絕對不會做的事：（補一項角色底線，防止 OOC）",
         "",
-        `## 推進模式｜${mode.label}（${cat.label}）`,
-        `- 核心驅動：${mode.drive}`,
-        `- 讀者回報：${mode.payoff}`,
-        `- 章節推進單位：${mode.chapterUnit}`,
-        `- 階段回報（卷末）：${mode.stagePayoff}`,
-        `- 推進單元：${mode.units.join("、")}`,
-        `- 適合衝突：${mode.conflicts.join("、")}`,
-        `- 必須信號：${mode.must.join("、")}`,
-        `- 避免信號：${mode.avoid.join("、")}`,
-        `- 解決方式：${mode.solution}`,
-        `- 不適合：${mode.notSuitable}`,
-        `- AI 使用補充：${mode.aiNote}`,
+        ...modeSections,
         "",
         "## 商業章節規格",
         "- 每章 1,500–2,500 字",
@@ -4116,23 +4394,31 @@
         "",
         "## 文風與禁忌",
         "- 視角：第三人稱有限視角，固定在主角",
-        `- 文風：${tone.style}`,
-        `- 禁忌：不要 OOC、不要說教、不要突然現代梗；${world.taboo}；${tone.taboo}`,
+        `- 文風：${uniqueJoin(tones.map(t => t.style))}`,
+        `- 禁忌：不要 OOC、不要說教、不要突然現代梗；${world.taboo}；${uniqueJoin(tones.map(t => t.taboo))}`,
       ].join("\n");
     }
 
     function progDetailHtml() {
-      const mode = PROGRESSION_MODES[bibleBuilder.mode] || PROGRESSION_MODES.dungeon;
-      const cat = progressionCategoryOf(bibleBuilder.mode);
+      const modes = selectedModes();
+      const focusId = modes.some(m => m.id === bibleBuilder.activeMode) ? bibleBuilder.activeMode : modes[0].id;
+      const focusIdx = modes.findIndex(m => m.id === focusId);
+      const mode = PROGRESSION_MODES[focusId] || PROGRESSION_MODES.dungeon;
+      const cat = progressionCategoryOf(focusId);
       const tags = (list, cls = "") => list.map(item => `<span class="prog-tag ${cls}">${esc(item)}</span>`).join("");
+      const selectedBar = `<div class="chip-row" style="margin-bottom:12px">
+        <span class="prog-mini-label" style="margin:0;align-self:center">已選 ${modes.length}/3：</span>
+        ${modes.map((m, idx) => `<button type="button" class="chip ${m.id === focusId ? "active" : ""}" data-builder-focus-mode="${esc(m.id)}" title="點擊檢視詳細說明">${idx === 0 ? "主・" : `輔${idx}・`}${esc(m.mode.label)}</button>`).join("")}
+      </div>`;
       return `
+        ${selectedBar}
         <div class="prog-detail-head">
           <div>
             <div class="prog-sub">${esc(cat.label)} / 推進模式庫</div>
             <div class="prog-title">${esc(mode.label)}</div>
             <p class="prog-desc">${esc(mode.subtitle)}</p>
           </div>
-          <span class="badge plum">已選用</span>
+          <span class="badge plum">${focusIdx === 0 ? "主線引擎" : `輔線引擎 ${focusIdx}`}</span>
         </div>
         <div class="prog-facts">
           <div><span>核心驅動</span><p>${esc(mode.drive)}</p></div>
@@ -4155,19 +4441,27 @@
 
     function bibleBuilderHtml() {
       const worldBtns = WORLD_PRESETS.map(item => `<button type="button" class="preset-btn ${bibleBuilder.world === item.id ? "active" : ""}" data-builder-world="${item.id}" title="${esc(item.tagline)}"><b>${esc(item.label)}</b><span>${esc(item.tagline)}</span></button>`).join("");
-      const toneBtns = TONE_PRESETS.map(item => `<button type="button" class="preset-btn ${bibleBuilder.tone === item.id ? "active" : ""}" data-builder-tone="${item.id}" title="${esc(item.tagline)}"><b>${esc(item.label)}</b><span>${esc(item.tagline)}</span></button>`).join("");
+      const toneBtns = TONE_PRESETS.map(item => {
+        const active = bibleBuilder.tones.includes(item.id);
+        return `<button type="button" class="preset-btn ${active ? "active" : ""}" data-builder-tone="${item.id}" aria-pressed="${active}" title="${esc(item.tagline)}"><b>${esc(item.label)}</b><span>${esc(item.tagline)}</span></button>`;
+      }).join("");
       const archBtns = HERO_ARCHETYPES.map(item => `<button type="button" class="preset-btn ${bibleBuilder.archetype === item.id ? "active" : ""}" data-builder-arch="${item.id}" title="${esc(item.outer)}"><b>${esc(item.label)}</b><span>${esc(item.outer)}</span></button>`).join("");
       const traitBtns = HERO_TRAITS.map(item => `<button type="button" class="chip ${bibleBuilder.traits.includes(item.id) ? "active" : ""}" data-builder-trait="${item.id}" aria-pressed="${bibleBuilder.traits.includes(item.id)}">${esc(item.label)}</button>`).join("");
       const nav = PROGRESSION_CATEGORIES.map(cat => `<div class="prog-cat">
           <div class="prog-cat-head"><span>${esc(cat.label)}</span><em>${cat.modes.length}</em></div>
-          ${cat.modes.map(id => `<button type="button" class="prog-item ${bibleBuilder.mode === id ? "active" : ""}" data-builder-mode="${id}">${esc(PROGRESSION_MODES[id].label)}</button>`).join("")}
+          ${cat.modes.map(id => {
+            const idx = bibleBuilder.modes.indexOf(id);
+            const active = idx >= 0;
+            const roleTag = idx === 0 ? "（主）" : idx > 0 ? `（輔${idx}）` : "";
+            return `<button type="button" class="prog-item ${active ? "active" : ""}" data-builder-mode="${id}" aria-pressed="${active}">${esc(PROGRESSION_MODES[id].label)}${roleTag}</button>`;
+          }).join("")}
         </div>`).join("");
       return `
         <div class="builder-head">
           <div>
             <div class="eyebrow">Quick Setup · 點選生成</div>
             <div class="card-title" style="font-size:17px;margin-top:2px">故事聖經快速設定</div>
-            <div class="card-sub">不用從空白開始：依序點世界觀、基調、主角屬性人格與推進模式，下方會即時組出一份可編輯的 Markdown 草稿，再一鍵套用或儲存。</div>
+            <div class="card-sub">不用從空白開始：依序點世界觀、基調（可複選 1–3 項）、主角屬性人格與推進模式（可複選 1–3 項），下方會即時組出可編輯的 Markdown 草稿。</div>
           </div>
           <span class="badge low">5 類 · ${Object.keys(PROGRESSION_MODES).length} 種推進模式</span>
         </div>
@@ -4176,7 +4470,7 @@
           <div class="preset-grid">${worldBtns}</div>
         </div>
         <div class="builder-block">
-          <div class="builder-label">② 故事基調 <small>決定讀者感受、節奏、文風與基調禁忌</small></div>
+          <div class="builder-label">② 故事基調 <small>可複選 1–3 項（目前 ${bibleBuilder.tones.length}/3），自動融合讀者感受、節奏、文風與禁忌</small></div>
           <div class="preset-grid">${toneBtns}</div>
         </div>
         <div class="builder-block">
@@ -4194,7 +4488,7 @@
           </div>
         </div>
         <div class="builder-block">
-          <div class="builder-label">④ 推進模式庫 <small>選一種追更引擎；右側完整列出核心驅動、章節推進單位、必須／避免信號與 AI 使用補充</small></div>
+          <div class="builder-label">④ 推進模式庫 <small>可複選 1–3 項（第 1 個為主線引擎，其餘為輔線；再點一次可取消）</small></div>
           <div class="prog-lib">
             <div class="prog-nav">${nav}</div>
             <div class="prog-detail" id="prog-detail">${progDetailHtml()}</div>
@@ -4219,9 +4513,23 @@
       const root = document.getElementById("bible-builder");
       if (!root) return;
       root.querySelectorAll("[data-builder-world]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderWorld === bibleBuilder.world));
-      root.querySelectorAll("[data-builder-tone]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderTone === bibleBuilder.tone));
+      root.querySelectorAll("[data-builder-tone]").forEach(btn => {
+        const on = bibleBuilder.tones.includes(btn.dataset.builderTone);
+        btn.classList.toggle("active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      const toneLabel = root.querySelector(".builder-block:nth-of-type(2) .builder-label small");
+      if (toneLabel) toneLabel.textContent = `可複選 1–3 項（目前 ${bibleBuilder.tones.length}/3），自動融合讀者感受、節奏、文風與禁忌`;
       root.querySelectorAll("[data-builder-arch]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderArch === bibleBuilder.archetype));
-      root.querySelectorAll("[data-builder-mode]").forEach(btn => btn.classList.toggle("active", btn.dataset.builderMode === bibleBuilder.mode));
+      root.querySelectorAll("[data-builder-mode]").forEach(btn => {
+        const id = btn.dataset.builderMode;
+        const idx = bibleBuilder.modes.indexOf(id);
+        const on = idx >= 0;
+        btn.classList.toggle("active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        const roleTag = idx === 0 ? "（主）" : idx > 0 ? `（輔${idx}）` : "";
+        btn.textContent = `${PROGRESSION_MODES[id].label}${roleTag}`;
+      });
       root.querySelectorAll("[data-builder-trait]").forEach(btn => {
         const on = bibleBuilder.traits.includes(btn.dataset.builderTrait);
         btn.classList.toggle("active", on);
@@ -4277,7 +4585,20 @@
       const worldBtn = event.target.closest("[data-builder-world]");
       if (worldBtn) { bibleBuilder.world = worldBtn.dataset.builderWorld; refreshBibleBuilder(); return; }
       const toneBtn = event.target.closest("[data-builder-tone]");
-      if (toneBtn) { bibleBuilder.tone = toneBtn.dataset.builderTone; refreshBibleBuilder(); return; }
+      if (toneBtn) {
+        const id = toneBtn.dataset.builderTone;
+        const idx = bibleBuilder.tones.indexOf(id);
+        if (idx >= 0) {
+          if (bibleBuilder.tones.length <= 1) return toast("至少保留 1 個故事基調。", true);
+          bibleBuilder.tones.splice(idx, 1);
+        } else if (bibleBuilder.tones.length >= 3) {
+          return toast("故事基調最多複選 3 項，先取消一個再選。", true);
+        } else {
+          bibleBuilder.tones.push(id);
+        }
+        refreshBibleBuilder();
+        return;
+      }
       const archBtn = event.target.closest("[data-builder-arch]");
       if (archBtn) { bibleBuilder.archetype = archBtn.dataset.builderArch; refreshBibleBuilder(); return; }
       const traitBtn = event.target.closest("[data-builder-trait]");
@@ -4290,8 +4611,29 @@
         refreshBibleBuilder();
         return;
       }
+      const focusModeBtn = event.target.closest("[data-builder-focus-mode]");
+      if (focusModeBtn) {
+        bibleBuilder.activeMode = focusModeBtn.dataset.builderFocusMode;
+        refreshBibleBuilder();
+        return;
+      }
       const modeBtn = event.target.closest("[data-builder-mode]");
-      if (modeBtn) { bibleBuilder.mode = modeBtn.dataset.builderMode; refreshBibleBuilder(); return; }
+      if (modeBtn) {
+        const id = modeBtn.dataset.builderMode;
+        const idx = bibleBuilder.modes.indexOf(id);
+        if (idx >= 0) {
+          if (bibleBuilder.modes.length <= 1) return toast("至少保留 1 個推進模式。", true);
+          bibleBuilder.modes.splice(idx, 1);
+          if (bibleBuilder.activeMode === id) bibleBuilder.activeMode = bibleBuilder.modes[0];
+        } else if (bibleBuilder.modes.length >= 3) {
+          return toast("推進模式最多複選 3 項，先取消一個再選。", true);
+        } else {
+          bibleBuilder.modes.push(id);
+          bibleBuilder.activeMode = id;
+        }
+        refreshBibleBuilder();
+        return;
+      }
       if (event.target.closest("[data-builder-copy]")) {
         const text = builderDraftText();
         try {
@@ -4350,6 +4692,7 @@
           <button type="button" class="chip" data-bible-tpl="world">+ 世界規則</button>
           <button type="button" class="chip" data-bible-tpl="spec">+ 章節規格</button>
           <button type="button" class="chip" data-bible-tpl="lore">+ 關鍵字條目</button>
+          <button type="button" class="chip" data-action="goto-characters">管理角色卡（${(state.tracker.characters || []).length}）→</button>
         </div>
         <p class="hint" style="margin:0 0 11px;line-height:1.75">超過預算時：通則（世界觀／故事基調／商業章節規格／文風與禁忌等）永遠保留；具名條目依標題（例 <code>## 角色卡｜蕾娜塔</code>）或 <code>姓名：…</code> 自動偵測，也可在條目內加一行 <code>- 觸發關鍵字：別名、道具名、招式名</code>。生成、審稿、局部重寫與設定提取都會掃描本章大綱、構想與前文尾段。</p>
         <form id="bible-form" class="skill-form">
@@ -5194,6 +5537,24 @@
         const entry = window.__codexEntries?.[Number(btn.dataset.codexInsert)];
         if (entry) insertCodexText(entry.title);
       }));
+      document.querySelectorAll("[data-char-tpl]").forEach(btn => btn.addEventListener("click", () => {
+        const tpl = CHARACTER_TEMPLATES[Number(btn.dataset.charTpl)];
+        if (!tpl) return;
+        state.characterEditing = null;
+        state.charDraftOverride = { ...tpl };
+        render();
+        document.getElementById("character-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        document.getElementById("char-name")?.focus();
+        toast(`已帶入範本「${tpl.archetype}・${tpl.name}」，可自由修改後儲存。`);
+      }));
+      document.getElementById("char-search-input")?.addEventListener("input", (e) => {
+        state.charSearch = e.target.value;
+        const caret = e.target.selectionStart;
+        render();
+        const next = document.getElementById("char-search-input");
+        if (next) { next.focus(); try { next.setSelectionRange(caret, caret); } catch {} }
+      });
+      document.getElementById("char-import-text")?.addEventListener("input", (e) => { state.charImportText = e.target.value; });
       const focusArea = document.getElementById("focus-textarea");
       const focusTitle = document.getElementById("focus-title-input");
       const syncFocusDraft = () => {
@@ -5530,12 +5891,32 @@
         if (action === "delete-foreshadow") return await deleteForeshadow(button, id);
         if (action === "edit-character") {
           state.characterEditing = id;
+          state.charDraftOverride = null;
           render();
           document.getElementById("character-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
           document.getElementById("char-name")?.focus();
           return;
         }
-        if (action === "cancel-character") { state.characterEditing = null; return render(); }
+        if (action === "clone-character") {
+          const item = (state.tracker.characters || []).find(entry => entry.id === id);
+          if (!item) return;
+          state.characterEditing = null;
+          state.charDraftOverride = { ...item, name: `${item.name}（副本）` };
+          render();
+          document.getElementById("character-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+          document.getElementById("char-name")?.focus();
+          return;
+        }
+        if (action === "sync-char-bible") return await syncCharacterToBible(button, id);
+        if (action === "toggle-char-import") { state.charImportOpen = !state.charImportOpen; return render(); }
+        if (action === "import-characters") return await importCharactersBatch(button);
+        if (action === "goto-characters") {
+          state.page = "sop";
+          render();
+          setTimeout(() => document.getElementById("character-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
+          return;
+        }
+        if (action === "cancel-character") { state.characterEditing = null; state.charDraftOverride = null; return render(); }
         if (action === "save-character") return await saveCharacter(button);
         if (action === "delete-character") return await deleteCharacter(button, id);
 
@@ -6198,12 +6579,21 @@
       const name = document.getElementById("char-name")?.value.trim();
       if (!name) return toast("請填寫角色名。", true);
       const affectionRaw = Number(document.getElementById("char-affection")?.value || 0);
+      const noteText = document.getElementById("char-notes")?.value.trim() || "";
       const payload = {
         name,
         role: document.getElementById("char-role")?.value.trim() || "",
+        archetype: document.getElementById("char-archetype")?.value.trim() || "",
+        age: document.getElementById("char-age")?.value.trim() || "",
+        appearance: document.getElementById("char-appearance")?.value.trim() || "",
+        personality: document.getElementById("char-personality")?.value.trim() || "",
+        goal: document.getElementById("char-goal")?.value.trim() || "",
+        weakness: document.getElementById("char-weakness")?.value.trim() || "",
+        relationship: document.getElementById("char-relationship")?.value.trim() || "",
         status: document.getElementById("char-status")?.value.trim() || "",
         affection: Math.max(-100, Math.min(100, Math.round(Number.isFinite(affectionRaw) ? affectionRaw : 0))),
-        notes: document.getElementById("char-notes")?.value.trim() || "",
+        note: noteText,
+        notes: noteText,
       };
       const editing = Boolean(state.characterEditing);
       if (editing) payload.id = state.characterEditing;
@@ -6212,8 +6602,54 @@
         const result = await api("/api/tracker/character", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
         state.tracker = { ...state.tracker, characters: result.characters || [] };
         state.characterEditing = null;
+        state.charDraftOverride = null;
+        recordActivity(`${editing ? "更新" : "新增"}角色卡「${name}」`, "sop");
         render();
-        toast(editing ? "角色紀錄已更新。" : "角色已加入追蹤。");
+        toast(editing ? "角色卡已更新。" : "角色卡已儲存。");
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function importCharactersBatch(button) {
+      const raw = document.getElementById("char-import-text")?.value ?? state.charImportText;
+      const items = parseCharacterImportText(raw);
+      if (!items.length) return toast("沒有解析到角色資料，請確認每張卡片有「姓名：」或「### 角色名」。", true);
+      button.disabled = true;
+      try {
+        const result = await api("/api/tracker/characters/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ characters: items }),
+        });
+        state.tracker = { ...state.tracker, characters: result.characters || [] };
+        state.charImportText = "";
+        state.charImportOpen = false;
+        recordActivity(`批次匯入角色卡：新增 ${result.added || 0}、更新 ${result.updated || 0}`, "sop");
+        render();
+        toast(`匯入完成：新增 ${result.added || 0} 張、更新 ${result.updated || 0} 張角色卡。`);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+    async function syncCharacterToBible(button, id) {
+      const item = (state.tracker.characters || []).find(entry => entry.id === id);
+      if (!item) return;
+      const block = formatCharacterAsBibleMarkdown(item);
+      const current = (state.bible || "").trim();
+      const header = `## 角色卡｜${item.name}`;
+      let nextBible = "";
+      if (current.includes(header)) {
+        const re = new RegExp(`## 角色卡｜${item.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\\s\\S]*?(?=\\n## |$)`);
+        nextBible = current.replace(re, block);
+      } else {
+        nextBible = current ? `${current}\n\n${block}\n` : `${block}\n`;
+      }
+      button.disabled = true;
+      try {
+        await api("/api/bible", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bible: nextBible }) });
+        state.bible = nextBible;
+        recordActivity(`角色卡「${item.name}」已寫入故事聖經`, "bible");
+        toast(`已將「${item.name}」寫入故事聖經（寫作與審稿皆會讀取）。`);
       } finally {
         if (button.isConnected) button.disabled = false;
       }
@@ -7063,7 +7499,7 @@
     }
 
     refresh().catch(error => {
-      document.getElementById("app").innerHTML = `<main class="page"><div class="card" style="margin:60px auto;padding:24px;max-width:500px"><div class="eyebrow">連線錯誤</div><h1>工作室還沒準備好</h1><p class="subtitle">${esc(error.message)}<br>請確認 Rust 伺服器正在執行，再重新整理頁面。</p></div></main>`;
+      document.getElementById("app").innerHTML = `<main class="page"><div class="card" style="margin:60px auto;padding:24px;max-width:500px"><div class="eyebrow">連線錯誤</div><h1>工作室還沒準備好</h1><p class="subtitle">${esc(error.message)}<br>請確認工作室伺服器正在執行，再重新整理頁面。</p></div></main>`;
     });
   </script>
 </body>

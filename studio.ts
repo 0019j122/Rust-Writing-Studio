@@ -214,6 +214,14 @@ export interface CharacterItem {
   status: string;
   affection: number;
   note: string;
+  notes?: string;
+  archetype?: string;
+  age?: string;
+  appearance?: string;
+  personality?: string;
+  goal?: string;
+  weakness?: string;
+  relationship?: string;
 }
 
 export interface DailyStat {
