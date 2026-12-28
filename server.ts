@@ -1072,21 +1072,99 @@ app.post(
   })
 );
 
+interface ChapterSnapshot {
+  id: string;
+  label: string;
+  title: string;
+  content: string;
+  words: number;
+  created: number;
+  auto?: boolean;
+}
+
+function snapshotFilePath(dir: string, chapterId: string): string {
+  if (!chapterId || !/^[a-zA-Z0-9-]+$/.test(chapterId)) {
+    throw ApiError.badRequest("無效的章節識別碼。");
+  }
+  return path.join(dir, "snapshots", `${chapterId}.json`);
+}
+
+async function readSnapshots(dir: string, chapterId: string): Promise<ChapterSnapshot[]> {
+  try {
+    const raw = await fs.readFile(snapshotFilePath(dir, chapterId), "utf8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeSnapshots(dir: string, chapterId: string, list: ChapterSnapshot[]): Promise<void> {
+  const file = snapshotFilePath(dir, chapterId);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, JSON.stringify(list.slice(0, 25), null, 2), "utf8");
+}
+
+async function pushSnapshot(
+  dir: string,
+  chapterId: string,
+  entry: { label: string; title: string; content: string; auto?: boolean },
+  skipIfIdentical = false
+): Promise<ChapterSnapshot | null> {
+  const list = await readSnapshots(dir, chapterId);
+  if (skipIfIdentical && list[0] && list[0].content === entry.content) {
+    return null;
+  }
+  const snap: ChapterSnapshot = {
+    id: `snap-${nowMillis()}-${Math.floor(Math.random() * 900 + 100)}`,
+    label: truncateChars(entry.label.trim() || "手動快照", 40),
+    title: entry.title || "未命名章節",
+    content: entry.content,
+    words: countNonWs(stripHeading(entry.content)),
+    created: nowSeconds(),
+    auto: Boolean(entry.auto),
+  };
+  await writeSnapshots(dir, chapterId, [snap, ...list]);
+  return snap;
+}
+
+function summarizeSnapshot(s: ChapterSnapshot) {
+  const body = stripHeading(s.content).replace(/\s+/g, " ").trim();
+  return {
+    id: s.id,
+    label: s.label,
+    title: s.title,
+    words: s.words,
+    created: s.created,
+    auto: Boolean(s.auto),
+    preview: truncateChars(body, 110),
+  };
+}
+
 app.put(
   "/api/chapter/:id",
   asyncRoute(async (req, res) => {
     const { dir } = await activeBookContext(ROOT);
     const id = String(req.params.id || "");
     const file = chapterFilePath(dir, id);
+    let oldContent = "";
     let oldWords = 0;
     try {
-      oldWords = countNonWs(await fs.readFile(file, "utf8"));
+      oldContent = await fs.readFile(file, "utf8");
+      oldWords = countNonWs(oldContent);
     } catch {
       throw ApiError.notFound("找不到這個章節。");
     }
     const title = String(req.body?.title || "未命名章節").trim() || "未命名章節";
     const raw = typeof req.body?.content === "string" ? req.body.content : "";
     const fullContent = raw.trimStart().startsWith("#") ? raw : `# ${title}\n\n${raw}`;
+    // Auto-backup before overwriting meaningful edits (Scrivener-style safety net)
+    const oldBody = stripHeading(oldContent).trim();
+    const newBody = stripHeading(fullContent).trim();
+    if (oldBody && oldBody !== newBody && Math.abs(oldContent.length - fullContent.length) >= 40) {
+      const oldTitle = (oldContent.split(/\r?\n/)[0] || "未命名章節").replace(/^#+/, "").trim() || "未命名章節";
+      await pushSnapshot(dir, id, { label: "存檔前自動備份", title: oldTitle, content: oldContent, auto: true }, true);
+    }
     await fs.writeFile(file, fullContent, "utf8");
     const newWords = countNonWs(fullContent);
     const tracker = await recordDailyDelta(dir, newWords - oldWords);
@@ -1104,12 +1182,226 @@ app.put(
   })
 );
 
+app.get(
+  "/api/chapter/:id/snapshots",
+  asyncRoute(async (req, res) => {
+    const { dir } = await activeBookContext(ROOT);
+    const id = String(req.params.id || "");
+    const list = await readSnapshots(dir, id);
+    res.json({ chapter_id: id, snapshots: list.map(summarizeSnapshot) });
+  })
+);
+
+app.get(
+  "/api/chapter/:id/snapshots/:snapId",
+  asyncRoute(async (req, res) => {
+    const { dir } = await activeBookContext(ROOT);
+    const id = String(req.params.id || "");
+    const snapId = String(req.params.snapId || "");
+    const list = await readSnapshots(dir, id);
+    const snap = list.find((s) => s.id === snapId);
+    if (!snap) throw ApiError.notFound("找不到這個版本快照。");
+    res.json({ snapshot: { ...snap, body: stripHeading(snap.content) } });
+  })
+);
+
+app.post(
+  "/api/chapter/:id/snapshots",
+  asyncRoute(async (req, res) => {
+    const { dir } = await activeBookContext(ROOT);
+    const id = String(req.params.id || "");
+    const file = chapterFilePath(dir, id);
+    const saved = await fs.readFile(file, "utf8").catch(() => {
+      throw ApiError.notFound("找不到這個章節。");
+    });
+    const label = String(req.body?.label || "").trim() || "手動快照";
+    const providedContent = typeof req.body?.content === "string" ? req.body.content : null;
+    const providedTitle = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+    const title = providedTitle || (saved.split(/\r?\n/)[0] || "未命名章節").replace(/^#+/, "").trim() || "未命名章節";
+    const content =
+      providedContent !== null
+        ? providedContent.trimStart().startsWith("#")
+          ? providedContent
+          : `# ${title}\n\n${providedContent}`
+        : saved;
+    const snap = await pushSnapshot(dir, id, { label, title, content, auto: false });
+    const list = await readSnapshots(dir, id);
+    res.json({ ok: true, snapshot: snap ? summarizeSnapshot(snap) : null, snapshots: list.map(summarizeSnapshot) });
+  })
+);
+
+app.post(
+  "/api/chapter/:id/snapshots/:snapId/restore",
+  asyncRoute(async (req, res) => {
+    const { dir } = await activeBookContext(ROOT);
+    const id = String(req.params.id || "");
+    const snapId = String(req.params.snapId || "");
+    const list = await readSnapshots(dir, id);
+    const snap = list.find((s) => s.id === snapId);
+    if (!snap) throw ApiError.notFound("找不到這個版本快照。");
+    const file = chapterFilePath(dir, id);
+    const current = await fs.readFile(file, "utf8").catch(() => "");
+    const oldWords = countNonWs(current);
+    if (current.trim() && current !== snap.content) {
+      const curTitle = (current.split(/\r?\n/)[0] || "未命名章節").replace(/^#+/, "").trim() || "未命名章節";
+      await pushSnapshot(dir, id, { label: "還原前自動備份", title: curTitle, content: current, auto: true }, true);
+    }
+    await fs.writeFile(file, snap.content, "utf8");
+    const newWords = countNonWs(snap.content);
+    await recordDailyDelta(dir, newWords - oldWords);
+    const updatedList = await readSnapshots(dir, id);
+    res.json({
+      ok: true,
+      chapter: {
+        id,
+        title: snap.title,
+        content: snap.content,
+        body: stripHeading(snap.content),
+        words: newWords,
+        updated: nowSeconds(),
+      },
+      snapshots: updatedList.map(summarizeSnapshot),
+    });
+  })
+);
+
+app.delete(
+  "/api/chapter/:id/snapshots/:snapId",
+  asyncRoute(async (req, res) => {
+    const { dir } = await activeBookContext(ROOT);
+    const id = String(req.params.id || "");
+    const snapId = String(req.params.snapId || "");
+    const list = await readSnapshots(dir, id);
+    const next = list.filter((s) => s.id !== snapId);
+    await writeSnapshots(dir, id, next);
+    res.json({ ok: true, snapshots: next.map(summarizeSnapshot) });
+  })
+);
+
+// Cross-project search & safe replace (Scrivener-inspired)
+function countOccurrences(haystack: string, needle: string): number {
+  if (!needle) return 0;
+  let count = 0;
+  let idx = 0;
+  const lowHay = haystack.toLowerCase();
+  const lowNeedle = needle.toLowerCase();
+  while ((idx = lowHay.indexOf(lowNeedle, idx)) !== -1) {
+    count++;
+    idx += lowNeedle.length;
+  }
+  return count;
+}
+
+function makeSnippet(text: string, needle: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  const pos = flat.toLowerCase().indexOf(needle.toLowerCase());
+  if (pos === -1) return truncateChars(flat, 90);
+  const start = Math.max(0, pos - 28);
+  const end = Math.min(flat.length, pos + needle.length + 46);
+  return `${start > 0 ? "…" : ""}${flat.slice(start, end)}${end < flat.length ? "…" : ""}`;
+}
+
+app.get(
+  "/api/search",
+  asyncRoute(async (req, res) => {
+    const q = String(req.query?.q || "").trim();
+    if (!q) return res.json({ query: "", total_hits: 0, results: [] });
+    const { dir } = await activeBookContext(ROOT);
+    const [chapters, bible, outline] = await Promise.all([
+      readChapters(dir),
+      readBible(dir),
+      readOutline(dir),
+    ]);
+    const results: Array<{
+      kind: "chapter" | "bible" | "outline";
+      id: string;
+      title: string;
+      count: number;
+      snippet: string;
+      chapter_id?: string;
+    }> = [];
+    let totalHits = 0;
+    for (const ch of chapters) {
+      const body = stripHeading(ch.content);
+      const count = countOccurrences(ch.title, q) + countOccurrences(body, q);
+      if (count > 0) {
+        totalHits += count;
+        results.push({
+          kind: "chapter",
+          id: ch.id,
+          chapter_id: ch.id,
+          title: ch.title,
+          count,
+          snippet: makeSnippet(body || ch.title, q),
+        });
+      }
+    }
+    const bibleCount = countOccurrences(bible, q);
+    if (bibleCount > 0) {
+      totalHits += bibleCount;
+      results.push({
+        kind: "bible",
+        id: "bible",
+        title: "故事聖經",
+        count: bibleCount,
+        snippet: makeSnippet(bible, q),
+      });
+    }
+    for (const ch of chapters) {
+      const co = outline.chapters[ch.id];
+      if (!co) continue;
+      const joined = [co.goal, co.obstacle, co.turn, co.cost, co.hook, ...(co.beats || []).map((b) => b.text)].join(" ");
+      const count = countOccurrences(joined, q);
+      if (count > 0) {
+        totalHits += count;
+        results.push({
+          kind: "outline",
+          id: `outline-${ch.id}`,
+          chapter_id: ch.id,
+          title: `章綱：${ch.title}`,
+          count,
+          snippet: makeSnippet(joined, q),
+        });
+      }
+    }
+    res.json({ query: q, total_hits: totalHits, results });
+  })
+);
+
+app.post(
+  "/api/search/replace",
+  asyncRoute(async (req, res) => {
+    const query = String(req.body?.query || "");
+    const replacement = String(req.body?.replacement ?? "");
+    const targetChapterId = typeof req.body?.chapter_id === "string" ? req.body.chapter_id.trim() : "";
+    if (!query) throw ApiError.badRequest("請輸入要搜尋的文字。");
+    if (query === replacement) throw ApiError.badRequest("取代文字與搜尋文字相同。");
+    const { dir } = await activeBookContext(ROOT);
+    const chapters = await readChapters(dir);
+    const targets = targetChapterId ? chapters.filter((c) => c.id === targetChapterId) : chapters;
+    let replacedCount = 0;
+    let changedChapters = 0;
+    for (const ch of targets) {
+      const parts = ch.content.split(query);
+      const count = parts.length - 1;
+      if (count <= 0) continue;
+      await pushSnapshot(dir, ch.id, { label: `取代前備份（${truncateChars(query, 10)}）`, title: ch.title, content: ch.content, auto: true }, true);
+      const nextContent = parts.join(replacement);
+      await fs.writeFile(chapterFilePath(dir, ch.id), nextContent, "utf8");
+      replacedCount += count;
+      changedChapters += 1;
+    }
+    res.json({ ok: true, replaced_count: replacedCount, changed_chapters: changedChapters });
+  })
+);
+
 app.delete(
   "/api/chapter/:id",
   asyncRoute(async (req, res) => {
     const { dir } = await activeBookContext(ROOT);
     const id = String(req.params.id || "");
     await fs.unlink(chapterFilePath(dir, id)).catch(() => undefined);
+    await fs.unlink(snapshotFilePath(dir, id)).catch(() => undefined);
     const meta = await readChapterMeta(dir);
     delete meta[id];
     await persistChapterMeta(dir, meta);
