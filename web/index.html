@@ -29,6 +29,7 @@
       --danger-soft: #f8e9e7;
       --shadow: 0 12px 32px rgba(68, 54, 34, 0.06);
       --radius: 13px;
+      --editor-font-size: 16px;
       font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
       font-synthesis: none;
     }
@@ -204,7 +205,12 @@
     .text-input, .select-input { height: 36px; padding: 0 10px; }
     .text-area { min-height: 110px; padding: 11px 12px; line-height: 1.75; resize: vertical; }
     .text-input:focus, .select-input:focus, .text-area:focus { border-color: #b490a7; box-shadow: 0 0 0 3px rgba(114, 75, 102, 0.12); }
-    .editor-area { width: 100%; min-height: 430px; padding: 18px 24px 26px; border: 0; outline: 0; background: #fffefa; color: #2d2d2a; font-family: "Noto Serif TC", "Songti TC", Georgia, serif; font-size: 15.5px; line-height: 2.05; resize: vertical; }
+    .editor-area { width: 100%; min-height: 430px; padding: 18px 24px 26px; border: 0; outline: 0; background: #fffefa; color: #2d2d2a; font-family: "Noto Serif TC", "Songti TC", Georgia, serif; font-size: var(--editor-font-size, 16px); line-height: 2.05; resize: vertical; }
+    .font-size-ctrl { display: inline-flex; align-items: center; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: #fffefa; overflow: hidden; }
+    .font-size-ctrl button { height: 100%; padding: 0 7px; border: 0; background: transparent; color: var(--ink-soft); font-size: 11px; font-weight: 600; line-height: 1; transition: background .12s, color .12s; }
+    .font-size-ctrl button:hover:not(:disabled) { background: var(--plum-soft); color: var(--plum-dark); }
+    .font-size-ctrl button:disabled { opacity: .38; cursor: default; }
+    .font-size-ctrl .font-size-val { min-width: 38px; padding: 0 5px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); color: var(--ink); font-variant-numeric: tabular-nums; font-size: 11px; }
     .editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 20px; border-top: 1px solid #efeae1; background: #fcfaf6; color: var(--muted); font-size: 11px; flex-wrap: wrap; }
     .target-meter { display: flex; align-items: center; gap: 8px; min-width: 190px; }
     .target-meter .progress-bar { width: 100px; height: 6px; }
@@ -316,6 +322,7 @@
     .name-card .member-name { font-size: 13px; }
     .name-card .member-role { margin-top: 0; font-size: 10.5px; }
     .name-card .member-group { margin-top: 0; font-size: 10px; }
+    .name-card-style { margin-top: 2px; font-size: 9.5px; line-height: 1.35; color: var(--ink-soft); max-height: 2.7em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 100%; }
     .name-card-hint { color: var(--plum); font-size: 9.5px; font-weight: 600; opacity: .78; }
     .member-card { display: flex; align-items: flex-start; gap: 12px; padding: 15px; }
     .member-avatar { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 13px 13px 13px 4px; background: #f0e5ed; color: var(--plum); font-family: "Noto Serif TC", serif; font-size: 15px; font-weight: 700; }
@@ -906,7 +913,7 @@
     .focus-column { width: min(720px, 100%); display: flex; flex-direction: column; gap: 14px; }
     .focus-title-input { border: 0; background: transparent; font-family: "Noto Serif TC", Georgia, serif; font-size: 28px; font-weight: 700; color: var(--ink); outline: none; padding: 4px 0; border-bottom: 1px solid transparent; }
     .focus-title-input:focus { border-bottom-color: var(--line); }
-    .focus-textarea { flex: 1; min-height: calc(100vh - 220px); border: 0; background: transparent; font-family: "Noto Serif TC", Georgia, serif; font-size: 17px; line-height: 2.05; color: #2a2622; resize: none; outline: none; }
+    .focus-textarea { flex: 1; min-height: calc(100vh - 220px); border: 0; background: transparent; font-family: "Noto Serif TC", Georgia, serif; font-size: var(--editor-font-size, 16px); line-height: 2.05; color: #2a2622; resize: none; outline: none; }
 
     .char-tpl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: #f8f4ed; border: 1px solid #ede6da; }
     .char-detail-grid { display: grid; gap: 3px; font-size: 11.5px; color: var(--ink-soft); line-height: 1.55; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #ece6dc; }
@@ -969,6 +976,11 @@
       genStage: localStorage.getItem("gen-stage") || "人物角色設定",
       genLength: localStorage.getItem("gen-length") || "1200",
       genRating: localStorage.getItem("gen-rating") || "general",
+      genRoleId: localStorage.getItem("gen-role-id") || "",
+      editorFontSize: (() => {
+        const saved = Number(localStorage.getItem("editor-font-size"));
+        return Number.isFinite(saved) && saved >= 12 && saved <= 28 ? Math.round(saved) : 16;
+      })(),
       language: localStorage.getItem("output-language") || "zh-TW",
       prevChapterId: "auto",
       dragId: null,
@@ -1054,36 +1066,94 @@
     // 職務權限（與後端 PERMISSIONS 一致）
     const PERMISSION_LABELS = {
       outline: "章綱建立",
-      plot_options: "劇情推演",
+      plot: "劇情推演",
       hook_review: "鉤子審核",
-      write_scene: "場景撰寫",
+      draft: "撰寫正文",
+      dialogue: "對話強化",
       revise: "局部修訂",
       review: "退修單審稿",
-      recheck: "修訂複核",
       proofread: "校對潤飾",
       lore: "設定提取",
     };
     // Skill → 預設職務／任務（後端會再依職務權限檢查一次）
     const SKILL_ROLES = {
       outline: { role: "chief_editor", task: "outline" },
-      chapter: { role: "lead_writer", task: "write_scene" },
-      dialogue: { role: "lead_writer", task: "write_scene" },
+      chapter: { role: "lead_writer", task: "draft" },
+      dialogue: { role: "lead_writer", task: "dialogue" },
       revision: { role: "lead_writer", task: "revise" },
       review: { role: "harsh_editor", task: "review" },
       proofread: { role: "harsh_editor", task: "proofread" },
     };
     const TASK_LABELS = {
       outline: "章綱建立",
-      plot_options: "劇情推演",
+      plot: "劇情推演",
       hook_review: "鉤子審核",
-      write_scene: "場景撰寫",
+      draft: "撰寫正文",
+      dialogue: "對話強化",
       revise: "局部修訂",
       review: "退修單審稿",
-      recheck: "修訂複核",
       proofread: "校對潤飾",
       lore: "設定提取",
     };
     const TICKET_TYPES = ["節奏", "設定衝突", "角色OOC", "因果", "鉤子", "文筆", "錯字", "資訊量", "其他"];
+
+    // 工作室寫作／審稿文風範本（一鍵套用後仍可自由微調，實際注入 AI 提示詞）
+    const TEAM_STYLE_PRESETS = [
+      {
+        label: "電影畫面派",
+        style: "電影畫面派：長短句交錯，先給光影、聲音與身體微動作，讓情緒從行為與對話潛台詞自然滲出，避免空泛形容詞。",
+        personality: "觀察力極強、偏執於感官細節與留白，把文字當成攝影機運鏡來寫。",
+        voice: "簡潔有節奏感，常用具體畫面與物件取代抽象情緒詞。",
+        quirks: "下筆前會先確定這場戲的光線、站位與主角的身體小動作。",
+        taboo: "禁止用「他感到很憤怒」這類貼標籤寫法，避免資訊灌水與說教。",
+        temperature: 0.85,
+      },
+      {
+        label: "快節奏爽文派",
+        style: "商業連載快節奏：每段聚焦一個明確目標、阻礙與代價，善用資訊差與懸念鉤子推動追讀，章尾收在高張力轉折。",
+        personality: "結果導向、重視讀者黏著度與爽點兌現，討厭拖泥帶水。",
+        voice: "俐落明快、短句有衝擊力，關鍵轉折精準落拍。",
+        quirks: "習慣先檢查本章前 300 字有無鉤子、章尾會不會讓人想點下一話。",
+        taboo: "禁止冗長景物鋪陳與毫無推進的過場對話，不給沒有代價的勝利。",
+        temperature: 0.8,
+      },
+      {
+        label: "冷冽文學派",
+        style: "冷冽克制派：語氣疏離而精準，重意象對照與心理暗流，擅長用平靜的敘事承載尖銳的矛盾與餘韻。",
+        personality: "內斂敏銳、講究文字質感與結構對稱，喜歡留白勝過滿版宣洩。",
+        voice: "節制凝練，每句話都留有呼吸空間，不輕易用感嘆號。",
+        quirks: "寫完會刻意刪去一半修飾語，確認剩下的句子依然有力量。",
+        taboo: "禁止廉價煽情、過度解釋角色動機，以及千篇一律的網文套句。",
+        temperature: 0.78,
+      },
+      {
+        label: "犀利幽默派",
+        style: "犀利機智派：節奏輕快、善用角色反差與冷麵吐糟製造戲劇張力，對話帶有機鋒與生活感。",
+        personality: "反應敏捷、愛觀察人性荒謬面，擅長用幽默包裝真實衝突。",
+        voice: "靈動俐落、帶點恰到好處的俏皮與自嘲，絕不強行玩爛梗。",
+        quirks: "喜歡在最嚴肅的瞬間塞入一句符合角色個性的真實反應。",
+        taboo: "禁止尷尬硬搞笑或脫離角色身分的現代網路迷因。",
+        temperature: 0.9,
+      },
+      {
+        label: "溫柔細膩派",
+        style: "溫柔細膩派：專注關係張力與日常細節，善於描寫微妙的心動、退縮與和解，讓情感有真實溫度與層次。",
+        personality: "同理心強、細心體察角色沒說出口的顧慮，珍惜安靜的陪伴感。",
+        voice: "柔和自然、節奏舒緩，像在燈下娓娓道來一段真實記憶。",
+        quirks: "會特別留意角色的視線停頓、稱呼變化與語氣軟硬轉換。",
+        taboo: "禁止生硬推進關係、過度狗血誤會，以及無視角色心理底線的轉折。",
+        temperature: 0.85,
+      },
+      {
+        label: "懸疑冷硬派",
+        style: "懸疑冷硬派：嚴控資訊揭露節奏，透過線索埋設、視角盲區與反常細節營造壓迫感，每一段都暗藏問題。",
+        personality: "多疑縝密、像偵探一樣檢驗每個行動的動機與合理性。",
+        voice: "緊湊克制、敘述帶點冷硬質感，擅長製造疑點而不提前破梗。",
+        quirks: "落筆時會在腦中標記「已知事實／誤導訊號／尚未揭開的底牌」。",
+        taboo: "禁止天降線索、強行降智反派，或提前把謎底解釋得太白。",
+        temperature: 0.72,
+      },
+    ];
 
     const BRIEF_TEMPLATES = [
       { label: "延續場景", skill: "chapter", stage: "撰寫", length: "600", text: "自然承接上一句畫面與情緒，推進這個場景的衝突，不要重複前面已經說過的資訊。" },
@@ -1505,7 +1575,7 @@
     // 與後端 today_key() 相同的 UTC+8 日期鍵
     const twDateKey = (date = new Date()) => new Date(date.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
     const teamMember = id => (state.team || []).find(member => member.id === id) || null;
-    const roleForSkill = skillId => SKILL_ROLES[skillId] || { role: "lead_writer", task: "write_scene" };
+    const roleForSkill = skillId => SKILL_ROLES[skillId] || { role: "lead_writer", task: "draft" };
     const chapterById = id => state.chapters.find(ch => ch.id === id) || null;
     const chapterOutline = id => (state.outline?.chapters || {})[id] || null;
     const chapterVolume = id => {
@@ -1561,12 +1631,52 @@
     function foreshadowStatusLabel(value) {
       return { open: "未回收", paid: "已回收", dropped: "棄置" }[value] || "未回收";
     }
-    function roleHintHtml(skillId) {
+    function roleCandidatesForSkill(skillId) {
       const meta = roleForSkill(skillId);
-      const member = teamMember(meta.role);
-      const name = member ? `${member.name}・${member.title}` : meta.role;
+      const team = state.team || [];
+      const authorized = team.filter(member => (member.permissions || []).includes(meta.task));
+      const defMember = teamMember(meta.role);
+      const list = [...authorized];
+      if (defMember && !list.some(item => item.id === defMember.id)) {
+        list.unshift(defMember);
+      }
+      if (!list.length && team.length) return team;
+      return list;
+    }
+    function resolveGenRoleId(skillId) {
+      const meta = roleForSkill(skillId);
+      const candidates = roleCandidatesForSkill(skillId);
+      if (state.genRoleId && candidates.some(member => member.id === state.genRoleId)) {
+        return state.genRoleId;
+      }
+      if (candidates.some(member => member.id === meta.role)) return meta.role;
+      return candidates[0]?.id || meta.role;
+    }
+    function genRoleOptionsHtml(skillId, selectedRoleId) {
+      const meta = roleForSkill(skillId);
+      const candidates = roleCandidatesForSkill(skillId);
+      const chosen = selectedRoleId || resolveGenRoleId(skillId);
+      if (!candidates.length) {
+        return `<option value="${esc(meta.role)}">${esc(meta.role)}</option>`;
+      }
+      return candidates.map(member => {
+        const allowed = (member.permissions || []).includes(meta.task);
+        const tag = allowed ? "" : "（未授權）";
+        const styleHead = (member.style || "").split(/[：；。\n]/)[0].slice(0, 10);
+        const suffix = styleHead ? `｜${styleHead}` : "";
+        return `<option value="${esc(member.id)}" ${member.id === chosen ? "selected" : ""}>${esc(member.name)}・${esc(member.title || "")}${esc(suffix)}${tag}</option>`;
+      }).join("");
+    }
+    function roleHintHtml(skillId, selectedRoleId) {
+      const meta = roleForSkill(skillId);
+      const roleId = selectedRoleId || resolveGenRoleId(skillId);
+      const member = teamMember(roleId) || teamMember(meta.role);
+      const name = member ? `${member.name}・${member.title}` : roleId;
       const allowed = !member || (member.permissions || []).includes(meta.task);
-      return `<span>本次由</span><b>${esc(name)}</b><span>負責「${esc(TASK_LABELS[meta.task] || meta.task)}」</span>${allowed ? "" : `<span style="color:var(--danger)">目前職務未被授予這項權限，生成會被後端拒絕；請到「工作室編制」調整。</span>`}`;
+      const stylePreview = (member?.style || member?.personality || member?.focus || "").trim();
+      const shortStyle = stylePreview.length > 52 ? `${stylePreview.slice(0, 52)}…` : stylePreview;
+      const tempBadge = member?.temperature != null ? `<span>（溫度 ${Number(member.temperature).toFixed(2)}）</span>` : "";
+      return `<span>本次由</span><b>${esc(name)}</b>${tempBadge}<span>負責「${esc(TASK_LABELS[meta.task] || meta.task)}」</span>${shortStyle ? `<span style="color:var(--ink-soft)">· ${esc(shortStyle)}</span>` : ""}${allowed ? "" : `<span style="color:var(--danger)">目前職務未被授予這項權限，生成會被後端拒絕；請到「工作室編制」調整。</span>`}`;
     }
     const PANEL_LABELS = {
       harsh_editor: "結構節奏",
@@ -3345,10 +3455,12 @@
       return `<div class="focus-overlay" role="dialog" aria-modal="true" aria-label="專注寫作模式">
         <div class="focus-topbar">
           <div class="focus-meta">
+            <span class="save-dot ${state.drafts[ch.id] ? "dirty" : ""}" id="focus-save-dot" title="${state.drafts[ch.id] ? "有未儲存修改" : "已儲存"}"></span>
             <strong>${esc(draft.title || "未命名章節")}</strong>
             <span id="focus-word-stats">${stats.chars.toLocaleString()} 字 · 本次 ${deltaText} 字 · 對話 ${stats.dialoguePct}%</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            ${fontSizeControlHtml()}
             <div class="focus-pomo" title="25 分鐘專注番茄鐘">
               <span id="focus-pomo-clock">${formatPomoClock(state.pomoSeconds)}</span>
               <button type="button" id="focus-pomo-toggle" data-action="toggle-pomo">${state.pomoRunning ? "暫停" : "開始"}</button>
@@ -3744,16 +3856,23 @@
               </select>
             </div>
           </div>
-          ${sortedChapters().length ? sortedChapters().map((ch, index) => `
+          ${sortedChapters().length ? sortedChapters().map((ch, index) => {
+            const co = chapterOutline(ch.id) || {};
+            const hasOutline = Boolean((co.goal || "").trim() || (co.hook || "").trim() || (Array.isArray(co.beats) ? co.beats : []).length);
+            const rev = state.reviewsLatest?.[ch.id];
+            const openTk = rev ? (rev.tickets || []).filter(t => t.id === 0 || !(rev.resolved_ids || []).includes(t.id)).length : 0;
+            const hintTags = [hasOutline ? "有綱" : "缺綱", openTk ? `待修${openTk}` : ""].filter(Boolean).join(" · ");
+            return `
             <div class="chapter-choice ${state.selected === ch.id ? "active" : ""}" ${state.sort === "order" ? `draggable="true" data-drag-chapter="${esc(ch.id)}"` : ""}>
               <span class="chapter-order">${String(index + 1).padStart(2, "0")}</span>
               <button class="chapter-open" data-open="${esc(ch.id)}">
                 <strong>${esc(ch.title)}${state.drafts[ch.id] ? " •" : ""}</strong>
-                <span>${ch.words.toLocaleString()} 字 · ${statusLabel(ch.status)}</span>
+                <span>${ch.words.toLocaleString()} 字 · ${statusLabel(ch.status)}${hintTags ? ` · ${hintTags}` : ""}</span>
               </button>
               ${state.sort === "order" ? `<div class="chapter-move"><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="-1" title="上移" aria-label="上移" ${index === 0 ? "disabled" : ""}>↑</button><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="1" title="下移" aria-label="下移" ${index === sortedChapters().length - 1 ? "disabled" : ""}>↓</button></div>` : ""}
               <button class="chapter-delete" data-delete-chapter="${esc(ch.id)}" title="刪除章節" aria-label="刪除章節">✕</button>
-            </div>`).join("") : `<div class="empty">還沒有章節<br>點擊「＋ 新章節」開始寫作</div>`}
+            </div>`;
+          }).join("") : `<div class="empty">還沒有章節<br>點擊「＋ 新章節」開始寫作</div>`}
         </aside>
         <div>
           <section class="card editor-card">
@@ -3762,6 +3881,7 @@
                 <span class="save-dot ${hasUnsavedDraft ? "dirty" : ""}" id="save-dot"></span>
                 <span id="save-state">${hasUnsavedDraft ? "有未儲存的修改" : chapter ? "已儲存至本機" : "尚未選取章節"}</span>
                 ${chapter ? `<select id="chapter-status" class="select-input" style="height:28px;width:auto;padding:0 8px;font-size:11px"><option value="draft" ${chapter.status === "draft" ? "selected" : ""}>草稿</option><option value="review" ${chapter.status === "review" ? "selected" : ""}>待檢討</option><option value="final" ${chapter.status === "final" ? "selected" : ""}>定稿</option></select>` : ""}
+                ${fontSizeControlHtml()}
               </div>
               <div class="toolbar-actions">
                 ${canUndo ? `<button class="button secondary small" data-action="undo-gen">↩ 還原生成前</button>` : ""}
@@ -3808,8 +3928,9 @@
               <label class="field">目標篇幅<select id="length-select" class="select-input"><option value="600" ${currentLength === "600" ? "selected" : ""}>短段落 · 約 600 字（最快）</option><option value="1200" ${currentLength === "1200" ? "selected" : ""}>一節 · 約 1,200 字（建議）</option><option value="2000" ${currentLength === "2000" ? "selected" : ""}>長節 · 約 2,000 字（較慢）</option></select></label>
               <label class="field">輸出語言<select id="output-language" class="select-input">${languageOptions(state.language)}</select></label>
               <label class="field">寫入方式<select id="gen-mode" class="select-input"><option value="append" ${state.genMode === "append" ? "selected" : ""}>接到文末</option><option value="replace" ${state.genMode === "replace" ? "selected" : ""}>取代目前正文</option></select></label>
-              <label class="field" style="grid-column:span 3">銜接上一章<select id="prev-chapter-select" class="select-input">${prevChapterOptions(chapter)}</select></label>
-              <label class="field" style="grid-column:span 2">內容分級<select id="rating-select" class="select-input"><option value="general" ${currentRating === "general" ? "selected" : ""}>一般</option><option value="r18" ${currentRating === "r18" ? "selected" : ""}>R18</option></select></label>
+              <label class="field" style="grid-column:span 2">銜接上一章<select id="prev-chapter-select" class="select-input">${prevChapterOptions(chapter)}</select></label>
+              <label class="field" style="grid-column:span 2">執勤成員／文風<select id="gen-role-select" class="select-input">${genRoleOptionsHtml(currentSkill)}</select></label>
+              <label class="field">內容分級<select id="rating-select" class="select-input"><option value="general" ${currentRating === "general" ? "selected" : ""}>一般</option><option value="r18" ${currentRating === "r18" ? "selected" : ""}>R18</option></select></label>
               <label class="field full">故事構想（留空時自動套用大綱；Ctrl+Enter 直接生成）<textarea id="story-brief" class="text-area" placeholder="這一節要發生什麼？主角想要什麼、遇上什麼阻礙，又會付出什麼代價？">${esc(briefValue)}</textarea></label>
             </div>
             <div class="gen-actions">
@@ -4717,15 +4838,20 @@
           </div>
         </div>
         <div class="team-section">
-          <div class="team-section-title">人格角色設定<span class="eyebrow">PERSONA</span></div>
+          <div class="team-section-title">人格角色與文風設定<span class="eyebrow">PERSONA & STYLE</span></div>
+          <div class="chip-row" style="margin-bottom:10px">
+            <span class="hint">一鍵套用文風範本：</span>
+            ${TEAM_STYLE_PRESETS.map((preset, idx) => `<button type="button" class="chip" data-team-style-preset="${idx}" data-team-id="${esc(member.id)}">${esc(preset.label)}</button>`).join("")}
+          </div>
           <div class="team-persona-grid">
             <label class="field">姓名<input class="text-input" maxlength="40" data-team-field="name" value="${esc(member.name || "")}"></label>
             <label class="field">職稱<input class="text-input" maxlength="30" data-team-field="title" value="${esc(member.title || "")}"></label>
             <label class="field">部門<input class="text-input" maxlength="40" data-team-field="department" value="${esc(member.department || "")}"></label>
-            <label class="field">組別<input class="text-input" maxlength="40" data-team-field="group" value="${esc(member.group || "")}"></label>
+            <label class="field">組別<input class="text-input" maxlength="40" data-team-field="group" value="${esc(member.group || member.department || "")}"></label>
             <label class="field full">專注範圍<input class="text-input" maxlength="300" data-team-field="focus" value="${esc(member.focus || "")}"></label>
-            <label class="field full">人格特質<textarea class="text-area persona-area" maxlength="300" data-team-field="personality" placeholder="例如：冷靜、毒舌、結果導向…">${esc(member.personality || "")}</textarea></label>
-            <label class="field">說話風格／語氣<textarea class="text-area persona-area" maxlength="300" data-team-field="voice" placeholder="例如：簡報式短句，常說「先講結論」…">${esc(member.voice || "")}</textarea></label>
+            <label class="field full">寫作／審稿文風（實際注入 AI）<textarea class="text-area persona-area" maxlength="400" data-team-field="style" placeholder="描述這位成員下筆或審稿的風格，例如：電影畫面派、長短句交錯、重潛台詞與光影細節…">${esc(member.style || "")}</textarea></label>
+            <label class="field full">人格特質<textarea class="text-area persona-area" maxlength="300" data-team-field="personality" placeholder="例如：冷靜、毒舌、結果導向…">${esc(member.personality || member.persona || "")}</textarea></label>
+            <label class="field">說話風格／語氣<textarea class="text-area persona-area" maxlength="300" data-team-field="voice" placeholder="例如：簡報式短句，常說「先講結論」…">${esc(member.voice || member.catchphrase || "")}</textarea></label>
             <label class="field">習慣與小動作<textarea class="text-area persona-area" maxlength="300" data-team-field="quirks" placeholder="例如：思考時用筆尾輕敲桌面…">${esc(member.quirks || "")}</textarea></label>
             <label class="field full">底線與雷點<textarea class="text-area persona-area" maxlength="300" data-team-field="taboo" placeholder="例如：籠統讚美、拖戲、沒有代價的爽點…">${esc(member.taboo || "")}</textarea></label>
           </div>
@@ -4745,7 +4871,7 @@
           </div>
         </div>
         <div class="team-edit-foot">
-          <span class="hint">職務規範（系統提示詞）、檢核表與受控的內在工作人格會注入模型；人格中的口頭禪先以「口頭禪略」遮蔽，生成與局部重寫的交付內容另有防外洩攔截，定稿前再檢查，避免員工台詞混進正文。未授權的任務後端一律拒絕。</span>
+          <span class="hint">寫作／審稿文風、人格特質、語氣與習慣會實際注入生成與審稿提示詞，讓總編、主筆與責編各具筆調；同時設有防外洩攔截，避免員工自稱或口癖混入小說正文。</span>
           <div class="team-foot-actions">
             <button class="button secondary small" data-action="cancel-team-edit">關閉履歷表</button>
             ${member.core ? "" : `<button class="button secondary small" data-action="delete-team" data-id="${esc(member.id)}">裁員</button>`}
@@ -4760,11 +4886,13 @@
     }
 
     function teamNameCard(member, active) {
-      return `<button type="button" class="name-card${active ? " active" : ""}" data-action="edit-team" data-id="${esc(member.id)}" title="點擊開啟履歷表：${esc(member.name)}">
+      const styleSnippet = (member.style || member.focus || "").trim();
+      return `<button type="button" class="name-card${active ? " active" : ""}" data-action="edit-team" data-id="${esc(member.id)}" title="${esc((member.name || "") + (styleSnippet ? "｜" + styleSnippet : ""))}">
         <div class="member-avatar">${esc((member.name || "?").slice(0, 1))}</div>
         <div class="member-name">${esc(member.name)}</div>
         <div class="member-role">${esc(member.title || "")}</div>
         <div class="member-group">${esc(member.group || member.department || "")}</div>
+        ${styleSnippet ? `<div class="name-card-style">${esc(styleSnippet)}</div>` : ""}
         <div class="name-card-hint">點擊修改</div>
       </button>`;
     }
@@ -4781,13 +4909,18 @@
           </div>
         </div>
         <div class="team-section">
-          <div class="team-section-title">人格角色設定<span class="eyebrow">PERSONA</span></div>
+          <div class="team-section-title">人格角色與文風設定<span class="eyebrow">PERSONA & STYLE</span></div>
+          <div class="chip-row" style="margin-bottom:10px">
+            <span class="hint">一鍵套用文風範本：</span>
+            ${TEAM_STYLE_PRESETS.map((preset, idx) => `<button type="button" class="chip" data-hire-style-preset="${idx}">${esc(preset.label)}</button>`).join("")}
+          </div>
           <div class="team-persona-grid">
             <label class="field">姓名 *<input id="hire-name" class="text-input" maxlength="40" placeholder="例如：星野遥"></label>
             <label class="field">職稱<input id="hire-title" class="text-input" maxlength="30" value="讀者"></label>
             <label class="field">部門<input id="hire-department" class="text-input" maxlength="40" value="閱讀檢討組"></label>
             <label class="field">組別（留空同部門）<input id="hire-group" class="text-input" maxlength="40" placeholder="閱讀檢討組"></label>
             <label class="field full">專注範圍<input id="hire-focus" class="text-input" maxlength="300" placeholder="例如：讀者視角：節奏是否拖沓、哪裡想棄追。"></label>
+            <label class="field full">寫作／審稿文風（實際注入 AI）<textarea id="hire-style" class="text-area persona-area" maxlength="400" placeholder="描述這位新成員的寫作或審稿風格，例如：電影畫面派、快節奏爽文派、冷冽文學派…"></textarea></label>
             <label class="field full">人格特質 *<textarea id="hire-personality" class="text-area persona-area" maxlength="300" placeholder="例如：直率、沒耐心、很吃章尾鉤子。"></textarea></label>
             <label class="field">說話風格／語氣<textarea id="hire-voice" class="text-area persona-area" maxlength="300" placeholder="例如：口語直白，常說「斷在這裡我會睡不著」。"></textarea></label>
             <label class="field">習慣與小動作<textarea id="hire-quirks" class="text-area persona-area" maxlength="300" placeholder="例如：先翻到章尾偷看最後一句，再回頭讀正文。"></textarea></label>
@@ -5358,8 +5491,23 @@
       document.getElementById("skill-select")?.addEventListener("change", (event) => {
         state.genSkill = event.target.value;
         localStorage.setItem("gen-skill", state.genSkill);
+        const roleEl = document.getElementById("gen-role-select");
+        if (roleEl) {
+          const nextRoleId = resolveGenRoleId(event.target.value);
+          roleEl.innerHTML = genRoleOptionsHtml(event.target.value, nextRoleId);
+          roleEl.value = nextRoleId;
+          state.genRoleId = nextRoleId;
+          localStorage.setItem("gen-role-id", nextRoleId);
+        }
         const hint = document.getElementById("role-hint");
-        if (hint) hint.innerHTML = roleHintHtml(event.target.value);
+        if (hint) hint.innerHTML = roleHintHtml(event.target.value, state.genRoleId);
+      });
+      document.getElementById("gen-role-select")?.addEventListener("change", (event) => {
+        state.genRoleId = event.target.value;
+        localStorage.setItem("gen-role-id", state.genRoleId);
+        const skillVal = document.getElementById("skill-select")?.value || state.genSkill;
+        const hint = document.getElementById("role-hint");
+        if (hint) hint.innerHTML = roleHintHtml(skillVal, state.genRoleId);
       });
       document.getElementById("stage-select")?.addEventListener("change", (event) => {
         state.genStage = event.target.value;
@@ -5436,9 +5584,43 @@
         localStorage.setItem("gen-stage", state.genStage);
         localStorage.setItem("gen-length", state.genLength);
         if (state.selected) state.briefs[state.selected] = tpl.text;
+        const roleEl = document.getElementById("gen-role-select");
+        if (roleEl) {
+          const nextRoleId = resolveGenRoleId(tpl.skill);
+          roleEl.innerHTML = genRoleOptionsHtml(tpl.skill, nextRoleId);
+          roleEl.value = nextRoleId;
+          state.genRoleId = nextRoleId;
+          localStorage.setItem("gen-role-id", nextRoleId);
+        }
         const hint = document.getElementById("role-hint");
-        if (hint) hint.innerHTML = roleHintHtml(tpl.skill);
+        if (hint) hint.innerHTML = roleHintHtml(tpl.skill, state.genRoleId);
         toast(`已套用範本「${tpl.label}」。`);
+      }));
+      document.querySelectorAll("[data-team-style-preset]").forEach(el => el.addEventListener("click", () => {
+        const preset = TEAM_STYLE_PRESETS[Number(el.dataset.teamStylePreset)];
+        const tid = el.dataset.teamId;
+        const card = [...document.querySelectorAll("[data-team-card]")].find(c => c.dataset.teamCard === tid);
+        if (!preset || !card) return;
+        const setField = (name, val) => { const input = card.querySelector(`[data-team-field="${name}"]`); if (input) input.value = val; };
+        setField("style", preset.style);
+        setField("personality", preset.personality);
+        setField("voice", preset.voice);
+        setField("quirks", preset.quirks);
+        setField("taboo", preset.taboo);
+        setField("temperature", String(preset.temperature));
+        toast(`已套用文風範本「${preset.label}」，記得按「儲存職務設定」生效。`);
+      }));
+      document.querySelectorAll("[data-hire-style-preset]").forEach(el => el.addEventListener("click", () => {
+        const preset = TEAM_STYLE_PRESETS[Number(el.dataset.hireStylePreset)];
+        if (!preset) return;
+        const setVal = (id, val) => { const input = document.getElementById(id); if (input) input.value = val; };
+        setVal("hire-style", preset.style);
+        setVal("hire-personality", preset.personality);
+        setVal("hire-voice", preset.voice);
+        setVal("hire-quirks", preset.quirks);
+        setVal("hire-taboo", preset.taboo);
+        setVal("hire-temperature", String(preset.temperature));
+        toast(`已帶入文風範本「${preset.label}」，填妥姓名即可聘用。`);
       }));
       document.querySelectorAll("[data-brief-auto]").forEach(el => el.addEventListener("click", () => {
         if (!state.selected) return;
@@ -5573,6 +5755,8 @@
         const delta = stats.chars - state.focusStartWords;
         const statEl = document.getElementById("focus-word-stats");
         if (statEl) statEl.textContent = `${stats.chars.toLocaleString()} 字 · 本次 ${delta >= 0 ? `+${delta}` : delta} 字 · 對話 ${stats.dialoguePct}%`;
+        const dotEl = document.getElementById("focus-save-dot");
+        if (dotEl) { dotEl.classList.add("dirty"); dotEl.title = "有未儲存修改"; }
       };
       focusArea?.addEventListener("input", syncFocusDraft);
       focusTitle?.addEventListener("input", syncFocusDraft);
@@ -5960,6 +6144,9 @@
         if (action === "toggle-pomo") return togglePomodoro();
         if (action === "reset-pomo") return resetPomodoro();
         if (action === "toggle-codex") return toggleCodexDrawer();
+        if (action === "font-dec") return applyEditorFontSize(state.editorFontSize - 1, true);
+        if (action === "font-inc") return applyEditorFontSize(state.editorFontSize + 1, true);
+        if (action === "font-reset") return applyEditorFontSize(16, true);
         if (action === "open-compile") return openCompileModal();
         if (action === "close-compile") return closeCompileModal();
         if (action === "confirm-compile") return executeCompileDownload();
@@ -6688,6 +6875,7 @@
         department: field("department")?.value.trim() || "",
         group: field("group")?.value.trim() || "",
         focus: field("focus")?.value.trim() || "",
+        style: field("style")?.value.trim() || "",
         personality: field("personality")?.value.trim() || "",
         voice: field("voice")?.value.trim() || "",
         quirks: field("quirks")?.value.trim() || "",
@@ -6711,6 +6899,7 @@
         const result = await api(`/api/team/${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
         syncTeamMembers(result.team);
         if (state.teamEditing === id) state.teamEditing = null;
+        recordActivity(`更新成員「${result.member?.name || payload.name}」職務設定`, "team");
         render();
         toast(`${result.member?.name || "成員"}的職務設定已儲存。`);
       } finally {
@@ -6727,6 +6916,7 @@
         department: val("hire-department"),
         group: val("hire-group"),
         focus: val("hire-focus"),
+        style: val("hire-style"),
         personality: val("hire-personality"),
         voice: val("hire-voice"),
         quirks: val("hire-quirks"),
@@ -6743,6 +6933,7 @@
         const result = await api("/api/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
         syncTeamMembers(result.team);
         state.teamHiring = false;
+        recordActivity(`招募新進成員「${result.member?.name || payload.name}」`, "team");
         render();
         toast(`新進人員「${result.member?.name || payload.name}」已加入工作室。`);
       } finally {
@@ -7122,13 +7313,15 @@
       const context = buildGenerationContext(prevBody, true);
       const skillId = document.getElementById("skill-select").value;
       const roleMeta = roleForSkill(skillId);
+      const selectedRoleId = document.getElementById("gen-role-select")?.value || resolveGenRoleId(skillId);
+      const activeMember = teamMember(selectedRoleId) || teamMember(roleMeta.role);
       state.briefs[chapterId] = brief;
       if (state.busy) return toast("AI 引擎忙碌中，請稍候。", true);
       const engInfo = engineReadySummary();
       state.busy = true;
-      state.studioActivityLabel = `${engInfo.title} 撰寫「${title.slice(0, 8)}」`;
+      state.studioActivityLabel = `${activeMember ? activeMember.name : engInfo.title} 撰寫「${title.slice(0, 8)}」`;
       button.disabled = true;
-      startGenTimer(button, `${engInfo.title} 生成中`);
+      startGenTimer(button, `${activeMember ? `${activeMember.name}・` : ""}${engInfo.title} 生成中`);
       try {
         const result = await api("/api/generate", {
           method: "POST",
@@ -7138,7 +7331,7 @@
             brief,
             context,
             skill: skillId,
-            role: roleMeta.role,
+            role: selectedRoleId,
             task: roleMeta.task,
             chapter_id: chapterId,
             stage: document.getElementById("stage-select").value,
@@ -7149,7 +7342,7 @@
         });
         state.undo[chapterId] = { title, body: prevBody };
         state.lastGenMeta = { chapterId, ...(result.meta || {}) };
-        recordActivity(`主筆已生成「${title}」（${countWords(result.draft)} 字）`, "write", chapterId);
+        recordActivity(`${activeMember ? `${activeMember.name}（${activeMember.title}）` : "主筆"}已生成「${title}」（${countWords(result.draft)} 字）`, "write", chapterId);
         const nextBody = mode === "replace"
           ? result.draft.trim()
           : `${prevBody.trimEnd()}${prevBody.trim() ? "\n\n" : ""}${result.draft.trim()}`;
@@ -7498,6 +7691,26 @@
       }
     }
 
+    function fontSizeControlHtml() {
+      const size = Math.min(28, Math.max(12, Number(state.editorFontSize) || 16));
+      return `<div class="font-size-ctrl" role="group" aria-label="文章字型大小">` +
+        `<button type="button" data-action="font-dec" data-font-dec title="縮小文章字型" ${size <= 12 ? "disabled" : ""}>A−</button>` +
+        `<button type="button" class="font-size-val" data-action="font-reset" data-font-size-label title="重設為預設字型大小（16px）">${size}px</button>` +
+        `<button type="button" data-action="font-inc" data-font-inc title="放大文章字型" ${size >= 28 ? "disabled" : ""}>A+</button>` +
+        `</div>`;
+    }
+
+    function applyEditorFontSize(nextSize, persist = true) {
+      const size = Math.min(28, Math.max(12, Math.round(Number(nextSize) || 16)));
+      state.editorFontSize = size;
+      document.documentElement.style.setProperty("--editor-font-size", `${size}px`);
+      if (persist) localStorage.setItem("editor-font-size", String(size));
+      document.querySelectorAll("[data-font-size-label]").forEach(el => { el.textContent = `${size}px`; });
+      document.querySelectorAll("[data-font-dec]").forEach(el => { el.disabled = size <= 12; });
+      document.querySelectorAll("[data-font-inc]").forEach(el => { el.disabled = size >= 28; });
+    }
+
+    applyEditorFontSize(state.editorFontSize, false);
     refresh().catch(error => {
       document.getElementById("app").innerHTML = `<main class="page"><div class="card" style="margin:60px auto;padding:24px;max-width:500px"><div class="eyebrow">連線錯誤</div><h1>工作室還沒準備好</h1><p class="subtitle">${esc(error.message)}<br>請確認工作室伺服器正在執行，再重新整理頁面。</p></div></main>`;
     });

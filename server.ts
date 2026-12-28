@@ -1446,6 +1446,55 @@ app.post(
   })
 );
 
+function normalizeTeamUpdate(body: Record<string, any>, fallback?: TeamMember): TeamMember {
+  const pick = (key: string, prev = "") =>
+    typeof body[key] === "string" ? body[key].trim() : prev;
+  const department = pick("department", fallback?.department || "讀者陪審團");
+  const title = pick("title", fallback?.title || "試讀員");
+  const name = pick("name", fallback?.name || "");
+  const group = pick("group", fallback?.group || department);
+  const focus = pick("focus", fallback?.focus || "");
+  const personality = pick("personality", pick("persona", fallback?.personality || fallback?.persona || ""));
+  const style = pick("style", fallback?.style || "");
+  const voice = pick("voice", fallback?.voice || fallback?.catchphrase || "");
+  const quirks = pick("quirks", fallback?.quirks || "");
+  const taboo = pick("taboo", fallback?.taboo || "");
+  const catchphrase = pick("catchphrase", fallback?.catchphrase || "");
+  const rawSys = pick("system_prompt", fallback?.system_prompt || "");
+  const system_prompt =
+    rawSys ||
+    `你是${department}的${title}「${name}」${focus ? `，專注於：${focus}` : ""}。${personality ? `人格特質：${personality}。` : ""}${style ? `文風：${style}。` : ""}${taboo ? `底線：${taboo}。` : ""}請給出符合角色性格與風格的內容。`;
+  return {
+    id: fallback?.id || `member-${nowMillis()}`,
+    department,
+    title,
+    name,
+    group,
+    focus,
+    persona: personality || pick("persona", fallback?.persona || ""),
+    personality,
+    style,
+    voice,
+    quirks,
+    taboo,
+    catchphrase,
+    system_prompt,
+    checklist: Array.isArray(body.checklist)
+      ? body.checklist.map((x: any) => String(x).trim()).filter(Boolean)
+      : fallback?.checklist || [],
+    permissions: Array.isArray(body.permissions)
+      ? body.permissions.map(String)
+      : fallback?.permissions || ["review"],
+    temperature:
+      typeof body.temperature === "number" && Number.isFinite(body.temperature)
+        ? clamp(body.temperature, 0.05, 1.5)
+        : Number.isFinite(Number(body.temperature)) && body.temperature !== undefined
+          ? clamp(Number(body.temperature), 0.05, 1.5)
+          : fallback?.temperature ?? 0.6,
+    core: fallback?.core ?? false,
+  };
+}
+
 // Team endpoints
 app.post(
   "/api/team",
@@ -1454,19 +1503,7 @@ app.post(
     const team = await readTeam(ROOT);
     const name = String(body.name || "").trim();
     if (!name) throw ApiError.badRequest("請填寫成員名稱。");
-    const member: TeamMember = {
-      id: `member-${nowMillis()}`,
-      department: String(body.department || "讀者陪審團").trim(),
-      title: String(body.title || "試讀員").trim(),
-      name,
-      persona: String(body.persona || "").trim(),
-      catchphrase: String(body.catchphrase || "").trim(),
-      system_prompt: String(body.system_prompt || "").trim(),
-      checklist: Array.isArray(body.checklist) ? body.checklist.map(String) : [],
-      permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : ["review"],
-      temperature: clamp(Number(body.temperature) || 0.6, 0.1, 1.5),
-      core: false,
-    };
+    const member = normalizeTeamUpdate({ ...body, name });
     team.push(member);
     await persistTeam(ROOT, team);
     res.json({ ok: true, member, team });
@@ -1482,18 +1519,7 @@ app.put(
     const idx = team.findIndex((m) => m.id === id);
     if (idx < 0) throw ApiError.notFound("找不到這位成員。");
     const cur = team[idx];
-    team[idx] = {
-      ...cur,
-      department: typeof body.department === "string" ? body.department.trim() : cur.department,
-      title: typeof body.title === "string" ? body.title.trim() : cur.title,
-      name: typeof body.name === "string" && body.name.trim() ? body.name.trim() : cur.name,
-      persona: typeof body.persona === "string" ? body.persona.trim() : cur.persona,
-      catchphrase: typeof body.catchphrase === "string" ? body.catchphrase.trim() : cur.catchphrase,
-      system_prompt: typeof body.system_prompt === "string" ? body.system_prompt.trim() : cur.system_prompt,
-      checklist: Array.isArray(body.checklist) ? body.checklist.map(String) : cur.checklist,
-      permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : cur.permissions,
-      temperature: typeof body.temperature === "number" ? clamp(body.temperature, 0.1, 1.5) : cur.temperature,
-    };
+    team[idx] = normalizeTeamUpdate(body, cur);
     await persistTeam(ROOT, team);
     res.json({ ok: true, member: team[idx], team });
   })
@@ -2437,7 +2463,17 @@ app.post(
     const task = typeof body.task === "string" && body.task.trim() ? body.task.trim() : taskForSkill(skillId);
     const roleId = typeof body.role === "string" && body.role.trim() ? body.role.trim() : roleForSkill(skillId);
     const member = findMember(team, roleId) || memberOrDefault(team, "lead_writer");
-    if (!member.permissions.includes(task)) {
+    const permAliases: Record<string, string[]> = {
+      draft: ["draft", "write_scene"],
+      write_scene: ["write_scene", "draft"],
+      dialogue: ["dialogue", "write_scene", "draft"],
+      plot: ["plot", "plot_options"],
+      plot_options: ["plot_options", "plot"],
+      review: ["review", "recheck"],
+      recheck: ["recheck", "review"],
+    };
+    const acceptedPerms = permAliases[task] || [task];
+    if (!acceptedPerms.some((perm) => member.permissions.includes(perm))) {
       throw ApiError.badRequest(
         `權限不足：${member.name}（${member.department}・${member.title}）無權執行「${taskLabel(task)}」。`
       );
