@@ -753,6 +753,10 @@
       bible: "",
       sort: localStorage.getItem("chapter-sort") || "order",
       genMode: localStorage.getItem("gen-mode") || "append",
+      genSkill: localStorage.getItem("gen-skill") || "chapter",
+      genStage: localStorage.getItem("gen-stage") || "人物角色設定",
+      genLength: localStorage.getItem("gen-length") || "1200",
+      genRating: localStorage.getItem("gen-rating") || "general",
       language: localStorage.getItem("output-language") || "zh-TW",
       prevChapterId: "auto",
       dragId: null,
@@ -1440,6 +1444,7 @@
       if (!state.selected || !state.chapters.some(ch => ch.id === state.selected)) state.selected = state.chapters[0]?.id || null;
       if (!state.reviewChapterId || !state.chapters.some(ch => ch.id === state.reviewChapterId)) state.reviewChapterId = state.selected;
       if (!state.outlineChapterId || !state.chapters.some(ch => ch.id === state.outlineChapterId)) state.outlineChapterId = state.selected;
+      if (state.prevChapterId !== "auto" && state.prevChapterId !== "none" && !state.chapters.some(ch => ch.id === state.prevChapterId)) state.prevChapterId = "auto";
       if (state.volumeEditing && !(state.outline.volumes || []).some(volume => volume.id === state.volumeEditing)) state.volumeEditing = null;
       if (state.foreshadowEditing && !(state.tracker.foreshadowing || []).some(item => item.id === state.foreshadowEditing)) state.foreshadowEditing = null;
       if (state.characterEditing && !(state.tracker.characters || []).some(item => item.id === state.characterEditing)) state.characterEditing = null;
@@ -1780,7 +1785,11 @@
       const targetMin = 1500;
       const pct = Math.min(100, Math.round((words / targetMin) * 100));
       const stages = ["人物角色設定", "大綱劇情", "情節", "撰寫"];
-      const skillOptions = state.skills.map(skill => `<option value="${esc(skill.id)}">${skill.custom ? "自訂 · " : ""}${esc(skill.name)}</option>`).join("");
+      const currentSkill = state.skills.some(skill => skill.id === state.genSkill) ? state.genSkill : (state.skills[0]?.id || "chapter");
+      const currentStage = stages.includes(state.genStage) ? state.genStage : stages[0];
+      const currentLength = ["600", "1200", "2000"].includes(String(state.genLength)) ? String(state.genLength) : "1200";
+      const currentRating = state.genRating === "r18" ? "r18" : "general";
+      const skillOptions = state.skills.map(skill => `<option value="${esc(skill.id)}" ${skill.id === currentSkill ? "selected" : ""}>${skill.custom ? "自訂 · " : ""}${esc(skill.name)}</option>`).join("");
       const canUndo = chapter && Boolean(state.undo[chapter.id]);
       const outline = chapter ? chapterOutline(chapter.id) : null;
       const chosen = outline?.chosen_option || null;
@@ -1869,20 +1878,20 @@
               <div><div class="card-title">故事生成器</div><div class="card-sub">自動過濾舊章節的 CLI 雜訊與英文思考，精準銜接「上一章真實尾段 + 本章草稿」</div></div>
               <span class="eyebrow">LOCAL INFERENCE</span>
             </div>
-            <div class="role-hint" id="role-hint">${roleHintHtml("chapter")}</div>
+            <div class="role-hint" id="role-hint">${roleHintHtml(currentSkill)}</div>
             <div class="chip-row" style="margin-bottom:11px">
               <span class="hint">快速指令：</span>
               ${BRIEF_TEMPLATES.map((tpl, i) => `<button type="button" class="chip" data-brief-tpl="${i}">${esc(tpl.label)}</button>`).join("")}
               ${autoBrief ? `<button type="button" class="chip" data-brief-auto>↺ 由大綱帶入構想</button>` : ""}
             </div>
             <div class="gen-grid">
-              <label class="field">本章節奏<select id="stage-select" class="select-input">${stages.map(stage => `<option>${stage}</option>`).join("")}</select></label>
+              <label class="field">本章節奏<select id="stage-select" class="select-input">${stages.map(stage => `<option ${stage === currentStage ? "selected" : ""}>${stage}</option>`).join("")}</select></label>
               <label class="field">執行 Skill<select id="skill-select" class="select-input">${skillOptions}</select></label>
-              <label class="field">目標篇幅<select id="length-select" class="select-input"><option value="600">短段落 · 約 600 字（最快）</option><option value="1200" selected>一節 · 約 1,200 字（建議）</option><option value="2000">長節 · 約 2,000 字（較慢）</option></select></label>
+              <label class="field">目標篇幅<select id="length-select" class="select-input"><option value="600" ${currentLength === "600" ? "selected" : ""}>短段落 · 約 600 字（最快）</option><option value="1200" ${currentLength === "1200" ? "selected" : ""}>一節 · 約 1,200 字（建議）</option><option value="2000" ${currentLength === "2000" ? "selected" : ""}>長節 · 約 2,000 字（較慢）</option></select></label>
               <label class="field">輸出語言<select id="output-language" class="select-input">${languageOptions(state.language)}</select></label>
               <label class="field">寫入方式<select id="gen-mode" class="select-input"><option value="append" ${state.genMode === "append" ? "selected" : ""}>接到文末</option><option value="replace" ${state.genMode === "replace" ? "selected" : ""}>取代目前正文</option></select></label>
               <label class="field" style="grid-column:span 3">銜接上一章<select id="prev-chapter-select" class="select-input">${prevChapterOptions(chapter)}</select></label>
-              <label class="field" style="grid-column:span 2">內容分級<select id="rating-select" class="select-input"><option value="general" selected>一般</option><option value="r18">R18</option></select></label>
+              <label class="field" style="grid-column:span 2">內容分級<select id="rating-select" class="select-input"><option value="general" ${currentRating === "general" ? "selected" : ""}>一般</option><option value="r18" ${currentRating === "r18" ? "selected" : ""}>R18</option></select></label>
               <label class="field full">故事構想（留空時自動套用大綱；Ctrl+Enter 直接生成）<textarea id="story-brief" class="text-area" placeholder="這一節要發生什麼？主角想要什麼、遇上什麼阻礙，又會付出什麼代價？">${esc(briefValue)}</textarea></label>
             </div>
             <div class="gen-actions">
@@ -3149,7 +3158,24 @@
       document.getElementById("prev-chapter-select")?.addEventListener("change", (event) => { state.prevChapterId = event.target.value; });
       document.getElementById("review-chapter-select")?.addEventListener("change", (event) => { state.reviewChapterId = event.target.value; state.selected = event.target.value; state.outlineChapterId = event.target.value; state.review = ""; render(); });
       document.getElementById("outline-chapter-select")?.addEventListener("change", (event) => { state.outlineChapterId = event.target.value; render(); });
-      document.getElementById("skill-select")?.addEventListener("change", (event) => { const hint = document.getElementById("role-hint"); if (hint) hint.innerHTML = roleHintHtml(event.target.value); });
+      document.getElementById("skill-select")?.addEventListener("change", (event) => {
+        state.genSkill = event.target.value;
+        localStorage.setItem("gen-skill", state.genSkill);
+        const hint = document.getElementById("role-hint");
+        if (hint) hint.innerHTML = roleHintHtml(event.target.value);
+      });
+      document.getElementById("stage-select")?.addEventListener("change", (event) => {
+        state.genStage = event.target.value;
+        localStorage.setItem("gen-stage", state.genStage);
+      });
+      document.getElementById("length-select")?.addEventListener("change", (event) => {
+        state.genLength = event.target.value;
+        localStorage.setItem("gen-length", state.genLength);
+      });
+      document.getElementById("rating-select")?.addEventListener("change", (event) => {
+        state.genRating = event.target.value;
+        localStorage.setItem("gen-rating", state.genRating);
+      });
       document.getElementById("story-brief")?.addEventListener("input", (event) => { if (state.selected) state.briefs[state.selected] = event.target.value; });
       document.getElementById("skill-filter")?.addEventListener("input", (event) => {
         const query = event.target.value.trim().toLowerCase();
@@ -3206,6 +3232,12 @@
         if (skillEl) skillEl.value = tpl.skill;
         if (stageEl) stageEl.value = tpl.stage;
         if (lenEl) lenEl.value = tpl.length;
+        state.genSkill = tpl.skill;
+        state.genStage = tpl.stage;
+        state.genLength = tpl.length;
+        localStorage.setItem("gen-skill", state.genSkill);
+        localStorage.setItem("gen-stage", state.genStage);
+        localStorage.setItem("gen-length", state.genLength);
         if (state.selected) state.briefs[state.selected] = tpl.text;
         const hint = document.getElementById("role-hint");
         if (hint) hint.innerHTML = roleHintHtml(tpl.skill);
@@ -3444,7 +3476,7 @@
         const position = ordered.findIndex((item) => item.chapter.id === current.id);
         let previous = [];
         if (pinned) {
-          previous = [pinned];
+          previous = [{ chapter: pinned, draft: state.drafts[pinned.id] || pinned }];
         } else if (position > 0) {
           const n = Math.max(1, Number(state.settings.context_previous_chapters) || 3);
           previous = ordered.slice(Math.max(0, position - n), position);
@@ -3453,7 +3485,7 @@
         const budgetPrev = Math.floor(ctxLimit * 0.4);
         previous.forEach((item, index) => {
           const perPrev = Math.max(150, Math.floor(budgetPrev / Math.max(1, previous.length)));
-          const text = cleanCliNoise(stripChapterHeading(item.draft.content));
+          const text = cleanCliNoise(stripChapterHeading(item.draft?.content ?? item.chapter?.content ?? ""));
           const tail = stripPlaceholderDialogue(text).slice(-perPrev);
           if (tail) {
             const label =
@@ -4527,13 +4559,18 @@
         const nextBody = mode === "replace"
           ? result.draft.trim()
           : `${prevBody.trimEnd()}${prevBody.trim() ? "\n\n" : ""}${result.draft.trim()}`;
+        const sourceChapter = state.chapters.find(c => c.id === chapterId) || { id: chapterId, status: "draft", order: 999999 };
         state.drafts[chapterId] = {
-          ...state.chapters.find(c => c.id === chapterId),
+          ...sourceChapter,
           title,
           content: `# ${title}\n\n${nextBody}`,
           words: countWords(nextBody),
         };
-        if (state.page === "write" && state.selected === chapterId) render();
+        if (state.page === "write" && state.selected === chapterId) {
+          const scrollY = window.scrollY;
+          render();
+          window.scrollTo(0, scrollY);
+        }
         toast("初稿已生成（若不滿意可點「還原生成前」）。");
       } finally {
         state.busy = false;
