@@ -39,15 +39,50 @@ struct EngineStats {
 /// 職務權限：每個核心職務只能執行自己被授權的任務，避免「單一模型換皮」。
 const PERMISSIONS: &[&str] = &[
     "outline",
-    "plot_options",
+    "plot",
     "hook_review",
-    "write_scene",
+    "draft",
+    "dialogue",
     "revise",
     "review",
-    "recheck",
     "proofread",
     "lore",
 ];
+
+/// 舊版 team.json 與舊前端使用過的權限代碼，讀取時轉成目前標準代碼。
+/// 舊的 write_scene 同時涵蓋正文與對話能力，避免既有主筆升版後突然不能執行對話 Skill。
+fn permission_aliases(raw: &str) -> Option<Vec<&'static str>> {
+    match raw.trim() {
+        "plot_options" => return Some(vec!["plot"]),
+        "write_scene" => return Some(vec!["draft", "dialogue"]),
+        "recheck" => return Some(vec!["review"]),
+        other => PERMISSIONS
+            .iter()
+            .copied()
+            .find(|permission| *permission == other)
+            .map(|permission| vec![permission]),
+    }
+}
+
+fn canonical_permission(raw: &str) -> Option<&'static str> {
+    permission_aliases(raw).map(|items| items[0])
+}
+
+fn normalize_permissions(permissions: &[String]) -> Vec<String> {
+    let mut cleaned: Vec<String> = Vec::new();
+    for permission in permissions {
+        let Some(aliases) = permission_aliases(permission) else {
+            continue;
+        };
+        for alias in aliases {
+            let item = alias.to_owned();
+            if !cleaned.contains(&item) {
+                cleaned.push(item);
+            }
+        }
+    }
+    cleaned
+}
 
 fn default_temperature() -> f64 {
     0.8
@@ -64,6 +99,8 @@ struct TeamMember {
     group: String,
     #[serde(default)]
     focus: String,
+    #[serde(default)]
+    style: String,
     #[serde(default)]
     personality: String,
     #[serde(default)]
@@ -104,6 +141,22 @@ fn default_team() -> Vec<TeamMember> {
         department: department.to_owned(),
         group: group.to_owned(),
         focus: focus.to_owned(),
+        style: match id {
+            "chief_editor" => {
+                "商業連載快節奏：每段聚焦一個明確目標與代價，善用資訊差與懸念鉤子推動追讀。"
+            }
+            "lead_writer" => {
+                "電影畫面派：長短句交錯，先給光影、聲音與身體微動作，讓情緒從行為與對話潛台詞自然滲出。"
+            }
+            "lore_keeper" => {
+                "檔案館條列派：客觀精確、零腦補，每項補充皆附原文依據與分類標籤。"
+            }
+            "harsh_editor" => {
+                "手術刀診斷派：先點死穴、引用真實原文，再給一條立刻能動刀的修訂方向。"
+            }
+            _ => "",
+        }
+        .to_owned(),
         personality: personality.to_owned(),
         voice: voice.to_owned(),
         quirks: quirks.to_owned(),
@@ -135,7 +188,7 @@ fn default_team() -> Vec<TeamMember> {
                 "章尾鉤子必須迫使讀者翻下一章",
                 "不代替主筆撰寫正文",
             ],
-            &["outline", "plot_options", "hook_review"],
+            &["outline", "plot", "hook_review"],
             0.75,
             true,
         ),
@@ -159,7 +212,7 @@ fn default_team() -> Vec<TeamMember> {
                 "至少一個具體感官細節",
                 "段尾留下推進力",
             ],
-            &["write_scene", "revise"],
+            &["draft", "dialogue", "revise"],
             0.85,
             true,
         ),
@@ -208,7 +261,7 @@ fn default_team() -> Vec<TeamMember> {
                 "每條含段落位置、原文引用與可執行修改指令",
                 "檢查設定衝突與角色 OOC",
             ],
-            &["review", "recheck", "proofread"],
+            &["review", "proofread"],
             0.45,
             true,
         ),
@@ -305,10 +358,11 @@ fn member_or_default(team: &[TeamMember], id: &str) -> TeamMember {
 fn task_for_skill(skill: &str) -> &'static str {
     match skill {
         "outline" => "outline",
+        "dialogue" => "dialogue",
         "review" => "review",
         "revision" => "revise",
         "proofread" => "proofread",
-        _ => "write_scene",
+        _ => "draft",
     }
 }
 
@@ -323,12 +377,12 @@ fn role_for_skill(skill: &str) -> &'static str {
 fn task_label(task: &str) -> &str {
     match task {
         "outline" => "章綱建立",
-        "plot_options" => "劇情推演",
+        "plot" => "劇情推演",
         "hook_review" => "鉤子審核",
-        "write_scene" => "場景撰寫",
+        "draft" => "撰寫正文",
+        "dialogue" => "對話強化",
         "revise" => "局部修訂",
         "review" => "退修單審稿",
-        "recheck" => "修訂複核",
         "proofread" => "校對潤飾",
         "lore" => "設定提取",
         other => other,
@@ -379,6 +433,7 @@ fn role_block(member: &TeamMember) -> String {
     );
     let persona: Vec<String> = [
         ("人格特質", &member.personality),
+        ("寫作／審稿文風", &member.style),
         ("說話風格", &member.voice),
         ("習慣／小動作", &member.quirks),
         ("底線／雷點", &member.taboo),
@@ -1370,6 +1425,7 @@ struct UpdateTeamRequest {
     department: Option<String>,
     group: Option<String>,
     focus: Option<String>,
+    style: Option<String>,
     personality: Option<String>,
     voice: Option<String>,
     quirks: Option<String>,
@@ -1391,6 +1447,8 @@ struct CreateTeamRequest {
     group: String,
     #[serde(default)]
     focus: String,
+    #[serde(default)]
+    style: String,
     #[serde(default)]
     personality: String,
     #[serde(default)]
@@ -2470,6 +2528,7 @@ async fn read_team(root: &FsPath) -> Vec<TeamMember> {
     };
     let defaults = default_team();
     for member in &mut team {
+        member.permissions = normalize_permissions(&member.permissions);
         let Some(fallback) = defaults.iter().find(|item| item.id == member.id) else {
             continue;
         };
@@ -3659,13 +3718,18 @@ async fn generate(
         _ => return Err(ApiError::bad_request("指定的 Skill 不存在或識別碼無效。")),
     };
     // 職務權限：有帶 role 時，必須具備對應 task 的權限才可執行。
-    let task = request
-        .task
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_owned)
-        .unwrap_or_else(|| task_for_skill(skill_id).to_owned());
+    let task = {
+        let raw = request
+            .task
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| task_for_skill(skill_id).to_owned());
+        canonical_permission(&raw)
+            .map(str::to_owned)
+            .unwrap_or(raw)
+    };
     // 未指定角色時，依 Skill 套用預設職務（大綱→總編、審稿／校對→毒舌責編、其餘→主筆）；
     // 一律經過權限檢查，誰都不能繞過職務限制。
     let role_id = request
@@ -3783,7 +3847,7 @@ async fn generate(
             "[本章三級大綱／必須遵守]\n{}\n",
             outline_trimmed.trim()
         ));
-        if task == "write_scene" {
+        if matches!(task.as_str(), "draft" | "dialogue") {
             prompt.push_str(
                 "大綱使用規則：採用「已拍板劇情走向」；依序完成 [ ] 待寫的場景細綱，[x] 已完成的拍只供銜接、不要重寫；卷綱是本卷的長線方向，不可提前透支卷尾高潮。\n",
             );
@@ -3801,7 +3865,7 @@ async fn generate(
     let mut draft = run_llama(&state, &settings, &prompt, n_predict, temperature, ctx_size).await?;
     draft = strip_repeated_context(&draft, &safe_context);
     draft = strip_placeholder_dialogue(&draft);
-    if matches!(task.as_str(), "write_scene" | "revise" | "proofread") {
+    if matches!(task.as_str(), "draft" | "dialogue" | "revise" | "proofread") {
         let leak_phrases = persona_leak_phrases(role_member.as_ref());
         draft = strip_persona_leak(&draft, &leak_phrases);
         if draft.trim().is_empty() {
@@ -4484,12 +4548,55 @@ mod tests {
         assert!(block.contains("本職務為紙鳶工作室主筆（創作部）"));
         assert!(block.contains("[內在工作人格"));
         assert!(block.contains("人格特質"));
+        assert!(block.contains("寫作／審稿文風"));
         assert!(block.contains("說話風格"));
         assert!(block.contains("句長有節奏"));
         assert!(block.contains("口頭禪略"));
         assert!(!block.contains("讓我再寫一句就好"));
         assert!(block.contains("[交付檢核表]"));
         assert!(!block.starts_with("你是"));
+    }
+
+    #[test]
+    fn legacy_permissions_are_normalized_to_current_schema() {
+        let legacy = vec![
+            "outline".to_owned(),
+            "plot_options".to_owned(),
+            "hook_review".to_owned(),
+            "write_scene".to_owned(),
+            "revise".to_owned(),
+            "review".to_owned(),
+            "recheck".to_owned(),
+            "proofread".to_owned(),
+        ];
+        assert_eq!(
+            normalize_permissions(&legacy),
+            vec![
+                "outline",
+                "plot",
+                "hook_review",
+                "draft",
+                "dialogue",
+                "revise",
+                "review",
+                "proofread",
+            ]
+        );
+        assert_eq!(canonical_permission("write_scene"), Some("draft"));
+        assert_eq!(canonical_permission("dialogue"), Some("dialogue"));
+        assert_eq!(canonical_permission("unknown"), None);
+    }
+
+    #[test]
+    fn skill_task_mapping_matches_frontend_schema() {
+        assert_eq!(task_for_skill("chapter"), "draft");
+        assert_eq!(task_for_skill("dialogue"), "dialogue");
+        assert_eq!(task_for_skill("outline"), "outline");
+        assert_eq!(task_for_skill("review"), "review");
+        assert_eq!(task_for_skill("revision"), "revise");
+        assert_eq!(task_for_skill("proofread"), "proofread");
+        assert_eq!(task_label("draft"), "撰寫正文");
+        assert_eq!(task_label("dialogue"), "對話強化");
     }
 
     #[test]

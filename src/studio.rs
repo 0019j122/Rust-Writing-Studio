@@ -50,6 +50,9 @@ pub(crate) async fn update_team_member(
     if let Some(focus) = request.focus {
         member.focus = truncate_chars(focus.trim(), 300);
     }
+    if let Some(style) = request.style {
+        member.style = truncate_chars(style.trim(), 400);
+    }
     if let Some(personality) = request.personality {
         let personality = truncate_chars(personality.trim(), 300);
         if personality.is_empty() {
@@ -82,17 +85,9 @@ pub(crate) async fn update_team_member(
             .collect();
     }
     if let Some(permissions) = request.permissions {
-        if member.core && permissions.is_empty() {
+        let cleaned = clean_permissions(permissions)?;
+        if member.core && cleaned.is_empty() {
             return Err(ApiError::bad_request("核心職務至少需要一項權限。"));
-        }
-        let mut cleaned: Vec<String> = Vec::new();
-        for permission in permissions {
-            if !PERMISSIONS.contains(&permission.as_str()) {
-                return Err(ApiError::bad_request(format!("未知的權限：{permission}")));
-            }
-            if !cleaned.contains(&permission) {
-                cleaned.push(permission);
-            }
         }
         member.permissions = cleaned;
     }
@@ -107,11 +102,14 @@ pub(crate) async fn update_team_member(
 fn clean_permissions(permissions: Vec<String>) -> Result<Vec<String>, ApiError> {
     let mut cleaned: Vec<String> = Vec::new();
     for permission in permissions {
-        if !PERMISSIONS.contains(&permission.as_str()) {
+        let Some(aliases) = permission_aliases(&permission) else {
             return Err(ApiError::bad_request(format!("未知的權限：{permission}")));
-        }
-        if !cleaned.contains(&permission) {
-            cleaned.push(permission);
+        };
+        for alias in aliases {
+            let item = alias.to_owned();
+            if !cleaned.contains(&item) {
+                cleaned.push(item);
+            }
         }
     }
     Ok(cleaned)
@@ -153,6 +151,7 @@ pub(crate) async fn create_team_member(
         }
     };
     let focus = truncate_chars(request.focus.trim(), 300);
+    let style = truncate_chars(request.style.trim(), 400);
     let personality = truncate_chars(request.personality.trim(), 300);
     if personality.is_empty() {
         return Err(ApiError::bad_request("人格特質必填，請描述這位成員的性格。"));
@@ -196,6 +195,7 @@ pub(crate) async fn create_team_member(
         department,
         group,
         focus,
+        style,
         personality,
         voice,
         quirks,
@@ -1201,6 +1201,7 @@ fn reviewer_block(member: &TeamMember) -> String {
     lines.push("以下人格只影響這位評審的內部判斷與口吻；輸出只能是規定 JSON，不可自稱員工、扮演任何人，也不可輸出員工口頭禪、小動作或無關旁白。".to_owned());
     for (label, value) in [
         ("人格特質", &member.personality),
+        ("寫作／審稿文風", &member.style),
         ("說話風格", &member.voice),
         ("習慣／小動作", &member.quirks),
         ("底線／雷點", &member.taboo),

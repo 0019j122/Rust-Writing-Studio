@@ -748,10 +748,10 @@ pub(crate) fn build_report(
 
     // 6. 公司治理：核心職務、陪審團與職務分工
     let required_roles: [(&str, &str, &[&str]); 4] = [
-        ("chief_editor", "總編", &["outline", "plot_options", "hook_review"]),
-        ("lead_writer", "主筆", &["write_scene", "revise"]),
+        ("chief_editor", "總編", &["outline", "plot", "hook_review"]),
+        ("lead_writer", "主筆", &["draft", "dialogue", "revise"]),
         ("lore_keeper", "設定師", &["lore"]),
-        ("harsh_editor", "毒舌責編", &["review", "recheck", "proofread"]),
+        ("harsh_editor", "毒舌責編", &["review", "proofread"]),
     ];
     let mut staffing_problems: Vec<String> = Vec::new();
     for (id, label, permissions) in required_roles {
@@ -842,9 +842,9 @@ pub(crate) fn build_report(
             let writes = member
                 .permissions
                 .iter()
-                .any(|permission| permission == "write_scene" || permission == "revise");
+                .any(|permission| matches!(permission.as_str(), "draft" | "dialogue" | "revise"));
             let reviews = member.permissions.iter().any(|permission| {
-                permission == "review" || permission == "recheck" || permission == "proofread"
+                matches!(permission.as_str(), "review" | "proofread")
             });
             writes && reviews
         })
@@ -1069,6 +1069,7 @@ mod tests {
             department: "創作部".to_owned(),
             group: "創作部".to_owned(),
             focus: String::new(),
+            style: String::new(),
             personality: "可靠".to_owned(),
             voice: String::new(),
             quirks: String::new(),
@@ -1076,7 +1077,7 @@ mod tests {
             system_prompt: String::new(),
             checklist: Vec::new(),
             permissions: vec![
-                "write_scene".to_owned(),
+                "draft".to_owned(),
                 "revise".to_owned(),
                 "review".to_owned(),
             ],
