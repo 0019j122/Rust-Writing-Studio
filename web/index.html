@@ -1354,6 +1354,7 @@
       const panel = Array.isArray(record.panel) ? record.panel : [];
       const source = record.mode === "panel" ? `評審團 ${panel.length} 組` : "毒舌責編";
       const lines = [`【${source}檢討紀錄】${record.chapter_title || ""}（第 ${record.round || 1} 輪・${record.golden_three ? "黃金三章・" : ""}${record.verdict === "pass" ? "通過" : "退修"}・綜合 ${record.score} 分）`];
+      if (Array.isArray(record.context_chapters) && record.context_chapters.length) lines.push(`參考前文尾段：${record.context_chapters.join("、")}（只讀對照，未改寫前文）`);
       if (record.gate_note) lines.push(`門檻：${record.gate_note}`);
       if (record.summary) lines.push(`總評：${record.summary}`);
       panel.forEach(report => {
@@ -1899,6 +1900,15 @@
       const chapter = saved && state.drafts[saved.id] ? state.drafts[saved.id] : saved;
       const checks = (chapter && state.reviewChecks[chapter.id]) || {};
       const record = saved ? latestReview(saved.id) : null;
+      const referenced = Array.isArray(record?.context_chapters) ? record.context_chapters : [];
+      const previousCount = Math.max(1, Number(state.settings.context_previous_chapters) || 3);
+      const targetIndex = saved ? state.chapters.findIndex(ch => ch.id === saved.id) : -1;
+      const previousTitles = targetIndex > 0 ? state.chapters.slice(Math.max(0, targetIndex - previousCount), targetIndex).map(ch => ch.title) : [];
+      const contextHint = targetIndex < 0
+        ? "請先選取章節；審稿時會自動帶入前文章節尾段對照跨章節連貫性。"
+        : targetIndex === 0
+          ? "本章是第一順位，沒有前文章節可帶入；後續章節會自動帶入前文尾段對照。"
+          : `會自動帶入前文章節尾段（依設定最多 ${previousCount} 章，受上下文預算限制；以已儲存章節為準）：${previousTitles.join("、")}。前文只讀，只用來抓跨章節矛盾，不會被退修或改寫。`;
       const tickets = record?.tickets || [];
       const resolved = record?.resolved_ids || [];
       const unresolved = tickets.filter(ticket => !resolved.includes(ticket.id));
@@ -1992,6 +2002,7 @@
             <span class="hint">第 ${record.round || 1} 輪・${stamp(record.created)}</span>
             <span class="record-score" style="margin-left:auto">${record.score}<small style="font-family:inherit;font-size:11px;font-weight:500;color:var(--muted)"> / 100</small></span>
           </div>
+          ${referenced.length ? `<div class="hint" style="margin-top:6px">本次檢討已參考前文尾段：${esc(referenced.join("、"))}（只讀對照，未改寫前文）</div>` : ""}
           ${record.summary ? `<p class="record-summary">${esc(record.summary)}</p>` : ""}
           ${record.gate_note ? `<div class="record-gate ${record.verdict === "pass" ? "ok" : "fail"}"><b>${record.verdict === "pass" ? "✓ 門檻達標" : "✕ 尚未過關"}</b>｜${esc(record.gate_note)}</div>` : ""}
           ${tickets.length ? `<div class="row-between" style="margin-top:10px"><span class="hint">勾選要交給主筆局部重寫的退修點（跨組合併處理；已重寫的自動鎖定）</span><span class="toolbar-actions"><button class="button ghost xs" data-ticket-toggle="all" ${unresolved.length ? "" : "disabled"}>全選</button><button class="button ghost xs" data-ticket-toggle="none" ${unresolved.length ? "" : "disabled"}>全不選</button></span></div>` : ""}
@@ -2006,8 +2017,8 @@
           </div>`
         : "";
       const stages = [
-        ["1", "陪審團・獨立審稿", `毒舌責編＋${Math.max(0, jurors.length - 1)} 位個性讀者各用自己的視角、聲線與溫度審稿；先說亮點，再列真實問題，最多 3 條、不硬湊。`, `<button class="button small" data-action="review-panel" ${hasBody && selectedIds.length >= 2 ? "" : "disabled"}>◉ 召開評審團</button>`],
-        ["2", "主筆・局部重寫", "只重寫被勾選的退修點所在段落，其餘原文一字不動；修訂稿進寫作台草稿，不覆寫原檔。", `<button class="button sage small" data-action="review-revise" ${hasBody && unresolved.length ? "" : "disabled"}>✎ 局部重寫勾選項目</button>`],
+        ["1", "陪審團・獨立審稿", `毒舌責編＋${Math.max(0, jurors.length - 1)} 位個性讀者各用自己的視角、聲線與溫度審稿，並自動對照前文尾段抓跨章節矛盾；先說亮點，再列真實問題，最多 3 條、不硬湊。`, `<button class="button small" data-action="review-panel" ${hasBody && selectedIds.length >= 2 ? "" : "disabled"}>◉ 召開評審團</button>`],
+        ["2", "主筆・局部重寫", "只重寫被勾選的退修點所在段落，其餘原文一字不動，並對照前文尾段維持跨章節連續性；修訂稿進寫作台草稿，不覆寫原檔。", `<button class="button sage small" data-action="review-revise" ${hasBody && unresolved.length ? "" : "disabled"}>✎ 局部重寫勾選項目</button>`],
         ["3", "陪審團・複核", "原班人馬只確認自己上一輪的退修點是否真的解決；已解決不再重列，未解決標「未解決：」。", `<button class="button secondary small" data-action="review-recheck" ${hasBody && selectedIds.length >= 2 ? "" : "disabled"}>✓ 複核修訂稿</button>`],
       ];
       const stageCards = stages.map(stage => `<article class="card review-card"><div class="review-icon">${stage[0]}</div><h3>${stage[1]}</h3><p>${stage[2]}</p>${stage[3]}</article>`).join("");
@@ -2043,6 +2054,7 @@
         ${isGolden
           ? `<div class="golden-banner"><b>黃金三章・定生死：</b>本章是前三章之一。過關門檻：全體評審都通過、無嚴重退修點、綜合分 ≥80；未過關不得標記定稿。寧可慢，不要為了量產放水。</div>`
           : `<div class="hint" style="margin-top:9px">一般章節門檻：至少 60% 組別通過、無嚴重退修點、綜合分 ≥75。前三章會自動升級為「黃金三章・定生死」嚴格門檻。</div>`}
+        <div class="hint" style="margin-top:6px"><b>跨章節對照：</b>${esc(contextHint)}</div>
       </div>
       <div class="grid review-grid">${stageCards}</div>
       <div class="card section-gap" style="padding:14px 18px">
@@ -2991,7 +3003,7 @@
             <label class="field">Temperature<input id="temp" class="text-input" type="number" step="0.05" min="0.1" max="1.5" value="${esc(String(temp))}"></label>
             <label class="field">Repeat Penalty<input id="repeat-penalty" class="text-input" type="number" step="0.05" min="0.8" max="2.0" value="${esc(String(rp))}"></label>
             <label class="field">Top-p<input id="top-p" class="text-input" type="number" step="0.01" min="0.1" max="1.0" value="${esc(String(topP))}"></label>
-          <label class="field">參考前文章節數（防止崩盤）<input id="context-previous-chapters" class="text-input" type="number" min="1" max="20" value="${esc(String(state.settings.context_previous_chapters ?? 3))}"></label>
+          <label class="field">參考前文章節數（續寫與檢討共用）<input id="context-previous-chapters" class="text-input" type="number" min="1" max="20" value="${esc(String(state.settings.context_previous_chapters ?? 3))}"></label>
             <div class="runtime-advanced-title">AI 生成引擎進階參數（留白＝自動；可用上方「套用最佳化設定」一鍵填入）</div>
             <label class="field">CPU 執行緒 -t（0＝自動）<input id="engine-threads" class="text-input" type="number" min="0" max="64" placeholder="自動" value="${esc(String(threads))}"></label>
             <label class="field">Batch 執行緒 -tb（0＝自動）<input id="engine-threads-batch" class="text-input" type="number" min="0" max="64" placeholder="自動" value="${esc(String(threadsBatch))}"></label>

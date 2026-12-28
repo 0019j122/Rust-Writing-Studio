@@ -1119,6 +1119,9 @@ struct ReviewRecord {
     gate_note: String,
     #[serde(default)]
     panel: Vec<PanelReport>,
+    /// 本輪審稿實際帶入的前文章節標題（供 UI 與紀錄核對跨章節連貫性）。
+    #[serde(default)]
+    context_chapters: Vec<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize, Default)]
@@ -1653,14 +1656,14 @@ fn prompt_budget(ctx_size: u32) -> (usize, usize, usize) {
     }
 }
 
-/// 審稿需要看到整章，預算比續寫寬一點：(正文, 聖經)。
-fn review_budget(ctx_size: u32) -> (usize, usize) {
+/// 審稿需要看到整章，預算比續寫寬一點：(正文, 聖經, 前文章節尾段)。
+fn review_budget(ctx_size: u32) -> (usize, usize, usize) {
     if ctx_size <= 4096 {
-        (2400, 900)
+        (2100, 780, 420)
     } else if ctx_size <= 8192 {
-        (4800, 1300)
+        (4300, 1100, 700)
     } else {
-        (7000, 1800)
+        (6200, 1500, 1100)
     }
 }
 
@@ -1996,6 +1999,43 @@ async fn load_chapters(root: &FsPath) -> Result<Vec<Chapter>, ApiError> {
             .then_with(|| right.updated.cmp(&left.updated))
     });
     Ok(chapters)
+}
+
+/// 取出指定章節之前的前文章節尾段，供審稿／局部重寫核對跨章節連貫性。
+/// 回傳（可直接注入提示詞的尾段文字、實際帶入的章節標題）。
+fn format_previous_context(
+    chapters: &[Chapter],
+    chapter_id: &str,
+    count: usize,
+    budget: usize,
+) -> (String, Vec<String>) {
+    if count == 0 || budget == 0 {
+        return (String::new(), Vec::new());
+    }
+    let Some(index) = chapters.iter().position(|chapter| chapter.id == chapter_id) else {
+        return (String::new(), Vec::new());
+    };
+    if index == 0 {
+        return (String::new(), Vec::new());
+    }
+    let available = &chapters[..index];
+    let max_chapters = (budget / 120).max(1);
+    let take = count.min(max_chapters).min(available.len());
+    let selected = &available[available.len() - take..];
+    let per_chapter = (budget / selected.len()).max(1);
+    let mut blocks = Vec::new();
+    let mut titles = Vec::new();
+    for chapter in selected {
+        let body = clean_llama_output(&strip_heading(&chapter.content));
+        let tail = char_slice_tail(body.trim(), per_chapter);
+        if tail.trim().is_empty() {
+            continue;
+        }
+        let title = chapter.title.trim();
+        titles.push(title.to_owned());
+        blocks.push(format!("〈{title}〉尾段：\n{tail}"));
+    }
+    (blocks.join("\n\n"), titles)
 }
 
 fn model_file_exists(settings: &Settings) -> Option<bool> {
@@ -3683,5 +3723,36 @@ mod tests {
             neutralize_duty_prompt("你是校稿專員，只檢查錯字。"),
             "本職務範圍：校稿專員，只檢查錯字。"
         );
+    }
+
+    #[test]
+    fn previous_context_takes_ordered_tails_before_current_chapter() {
+        let make = |id: &str, title: &str, body: &str| Chapter {
+            id: id.to_owned(),
+            title: title.to_owned(),
+            content: format!("# {title}\n\n{body}"),
+            words: body.chars().count(),
+            updated: Some(1),
+            status: "draft".to_owned(),
+            order: None,
+        };
+        let chapters = vec![
+            make("c1", "第一章", "第一章的前文內容。"),
+            make("c2", "第二章", &format!("第二章開頭。{}", "中間段落。".repeat(40))),
+            make("c3", "第三章", &format!("第三章開頭。{}", "尾聲內容。".repeat(40))),
+            make("c4", "第四章", "本章正文。"),
+        ];
+        let (context, titles) = format_previous_context(&chapters, "c4", 2, 240);
+        assert_eq!(titles, vec!["第二章".to_owned(), "第三章".to_owned()]);
+        assert!(context.contains("〈第二章〉尾段"));
+        assert!(context.contains("〈第三章〉尾段"));
+        assert!(context.contains("尾聲內容。"));
+        assert!(!context.contains("第一章的前文內容"));
+        assert!(!context.contains("本章正文"));
+        assert!(context.chars().count() < 500);
+
+        let (first_context, first_titles) = format_previous_context(&chapters, "c1", 3, 240);
+        assert!(first_context.is_empty());
+        assert!(first_titles.is_empty());
     }
 }

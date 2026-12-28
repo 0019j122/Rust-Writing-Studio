@@ -912,6 +912,7 @@ fn parse_review_record(
         golden_three: false,
         gate_note: String::new(),
         panel: Vec::new(),
+        context_chapters: Vec::new(),
     })
 }
 
@@ -922,13 +923,14 @@ fn build_review_prompt(
     body: &str,
     bible: &str,
     outline_text: &str,
+    previous_context: &str,
     previous: Option<&ReviewRecord>,
     round: u32,
     lang_label: &str,
     lang_rule: &str,
     ctx_size: u32,
 ) -> String {
-    let (body_limit, bible_limit) = review_budget(ctx_size);
+    let (body_limit, bible_limit, _) = review_budget(ctx_size);
     let body_block = if body.chars().count() > body_limit {
         format!(
             "{}\n…（後段省略，請只針對提供的內容審稿）",
@@ -979,6 +981,7 @@ fn build_review_prompt(
     prompt.push_str("[只輸出 JSON] 格式：{\"verdict\":\"revise\",\"score\":58,\"summary\":\"30字內總評\",\"tickets\":[{\"type\":\"節奏\",\"severity\":\"high\",\"location\":\"第2段\",\"quote\":\"原文10到30字\",\"issue\":\"具體問題\",\"instruction\":\"可直接執行的修改指令\"}]}\n");
     prompt.push_str("verdict 只填 revise 或 pass（可出貨才填 pass，pass 時 tickets 可為空陣列）；type 用：節奏／設定衝突／角色OOC／因果／鉤子／文筆／錯字／資訊量；severity 用 high／medium／low。\n");
     prompt.push_str("location 必須用「第N段」（以空行分段計算）或「開頭」「結尾」；quote 必須是正文中真實存在的原文。\n");
+    prompt.push_str("跨章節連貫：前文章節尾段只讀、不可退修前文；若本章的人物位置、傷勢、道具、時間線、關係、稱謂或能力代價與前文矛盾，必須列為「設定衝突」或「因果」退修點，quote 只引用本章原文。\n");
     prompt.push_str(&format!("[章節]{chapter_title}\n"));
     prompt.push_str(&format!(
         "[故事聖經節選]\n{}\n",
@@ -988,6 +991,12 @@ fn build_review_prompt(
         prompt.push_str(&format!(
             "[本章章綱]\n{}\n",
             truncate_chars(outline_text.trim(), 600)
+        ));
+    }
+    if !previous_context.trim().is_empty() {
+        prompt.push_str(&format!(
+            "[前文章節尾段（只讀，用於跨章節連貫性核對；不要退修前文）]\n{}\n",
+            previous_context.trim()
         ));
     }
     prompt.push_str(&format!("[待審正文（以空行分段）]\n{body_block}\n"));
@@ -1011,6 +1020,11 @@ pub(crate) async fn review_tickets(
     }
     let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
     let ctx_size = settings.ctx_size.unwrap_or(8192).clamp(2048, 32768);
+    let previous_count = settings.context_previous_chapters.unwrap_or(3).clamp(1, 20) as usize;
+    let (_, _, previous_limit) = review_budget(ctx_size);
+    let chapters = load_chapters(&state.root).await.unwrap_or_default();
+    let (previous_context, context_chapters) =
+        format_previous_context(&chapters, &request.chapter_id, previous_count, previous_limit);
     let team = read_team(&state.root).await;
     let editor = member_or_default(&team, "harsh_editor");
     let round = request.round.clamp(1, 3);
@@ -1029,6 +1043,7 @@ pub(crate) async fn review_tickets(
         &body,
         &bible,
         &outline_text,
+        &previous_context,
         previous.as_ref(),
         round,
         &lang_label,
@@ -1044,12 +1059,13 @@ pub(crate) async fn review_tickets(
         ctx_size,
     )
     .await?;
-    let record = parse_review_record(&raw, &request.chapter_id, &chapter_title, round)
+    let mut record = parse_review_record(&raw, &request.chapter_id, &chapter_title, round)
         .map_err(|preview| {
             ApiError::bad_request(format!(
                 "毒舌責編沒有回傳可解析的退修單（JSON）。原始輸出節錄：{preview}"
             ))
         })?;
+    record.context_chapters = context_chapters;
     let mut reviews = read_reviews(&state.root).await;
     reviews
         .latest
@@ -1240,6 +1256,7 @@ fn build_persona_review_prompt(
     body: &str,
     bible: &str,
     outline_text: &str,
+    previous_context: &str,
     previous: Option<&ReviewRecord>,
     round: u32,
     golden_three: bool,
@@ -1247,7 +1264,7 @@ fn build_persona_review_prompt(
     lang_rule: &str,
     ctx_size: u32,
 ) -> String {
-    let (body_limit, bible_limit) = review_budget(ctx_size);
+    let (body_limit, bible_limit, _) = review_budget(ctx_size);
     let body_block = if body.chars().count() > body_limit {
         format!(
             "{}\n…（後段省略，請只針對提供的內容審稿）",
@@ -1314,6 +1331,7 @@ fn build_persona_review_prompt(
         lens.types
     ));
     prompt.push_str("8. JSON 字串內禁止出現未轉義的半形雙引號（原文引號請用「」）；不要用 markdown 圍欄；務必把 JSON 完整閉合。\n");
+    prompt.push_str("9. 跨章節連貫：前文章節尾段只讀、不可退修前文；若本章的人物位置、傷勢、道具、時間線、關係、稱謂或能力代價與前文矛盾，依你的視角標為「設定衝突」或「因果」退修點，quote 只引用本章原文。\n");
     prompt.push_str("[只輸出 JSON] 格式：{\"verdict\":\"revise\",\"score\":72,\"drop_risk\":35,\"summary\":\"30字內總評\",\"highlight\":\"一句話具體亮點\",\"tickets\":[{\"type\":\"情緒\",\"severity\":\"medium\",\"location\":\"第2段\",\"quote\":\"原文8到30字\",\"issue\":\"具體問題與讀者感受\",\"instruction\":\"可直接執行的修改指令\"}]}\n");
     prompt.push_str(&format!("[章節]{chapter_title}\n"));
     prompt.push_str(&format!(
@@ -1324,6 +1342,12 @@ fn build_persona_review_prompt(
         prompt.push_str(&format!(
             "[本章章綱]\n{}\n",
             truncate_chars(outline_text.trim(), 500)
+        ));
+    }
+    if !previous_context.trim().is_empty() {
+        prompt.push_str(&format!(
+            "[前文章節尾段（只讀，用於跨章節連貫性核對；不要退修前文）]\n{}\n",
+            previous_context.trim()
         ));
     }
     prompt.push_str(&format!("[待審正文（以空行分段）]\n{body_block}\n"));
@@ -1463,6 +1487,11 @@ pub(crate) async fn review_panel(
     let outline = read_outline(&state.root).await;
     let outline_text = outline_block(&outline, &request.chapter_id);
     let bible = read_bible(&state.root).await;
+    let previous_count = settings.context_previous_chapters.unwrap_or(3).clamp(1, 20) as usize;
+    let (_, _, previous_limit) = review_budget(ctx_size);
+    let chapters = load_chapters(&state.root).await.unwrap_or_default();
+    let (previous_context, context_chapters) =
+        format_previous_context(&chapters, &request.chapter_id, previous_count, previous_limit);
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
 
     let mut reports: Vec<PanelReport> = Vec::new();
@@ -1477,6 +1506,7 @@ pub(crate) async fn review_panel(
             &body,
             &bible,
             &outline_text,
+            &previous_context,
             previous.as_ref(),
             round,
             golden_three,
@@ -1596,6 +1626,7 @@ pub(crate) async fn review_panel(
         golden_three,
         gate_note,
         panel: reports,
+        context_chapters,
     };
     let mut reviews = read_reviews(&state.root).await;
     reviews
@@ -1955,6 +1986,15 @@ pub(crate) async fn review_revise(
     let outline = read_outline(&state.root).await;
     let outline_text = outline_block(&outline, &request.chapter_id);
     let (bible_limit, context_limit, _) = prompt_budget(ctx_size);
+    let previous_count = settings.context_previous_chapters.unwrap_or(3).clamp(1, 20) as usize;
+    let (_, _, previous_limit) = review_budget(ctx_size);
+    let chapters = load_chapters(&state.root).await.unwrap_or_default();
+    let (previous_context, _) = format_previous_context(
+        &chapters,
+        &request.chapter_id,
+        previous_count,
+        previous_limit.min(450),
+    );
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
 
     let leak_phrases = persona_leak_phrases(Some(&writer));
@@ -2010,6 +2050,12 @@ pub(crate) async fn review_revise(
             prompt.push_str(&format!(
                 "[本章章綱]\n{}\n",
                 truncate_chars(outline_text.trim(), 500)
+            ));
+        }
+        if !previous_context.trim().is_empty() {
+            prompt.push_str(&format!(
+                "[前文章節尾段（只讀，用於維持跨章節連續性；不要重寫前文）]\n{}\n",
+                previous_context.trim()
             ));
         }
         prompt.push_str(&format!(
@@ -2231,7 +2277,7 @@ pub(crate) async fn extract_lore(
     let keeper = member_or_default(&team, "lore_keeper");
     let bible = read_bible(&state.root).await;
     let (bible_limit, _, _) = prompt_budget(ctx_size);
-    let (body_limit, _) = review_budget(ctx_size);
+    let (body_limit, _, _) = review_budget(ctx_size);
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
     let body_block = truncate_chars(body.trim(), body_limit);
 
@@ -2654,5 +2700,71 @@ mod tests {
         assert!(task_block.contains("口頭禪略"));
         assert!(!task_block.contains("讓我再寫一句就好"));
         assert!(task_block.contains("本職務為紙鳶工作室主筆（創作部）"));
+    }
+
+    #[test]
+    fn review_prompts_include_previous_chapter_context() {
+        let team = default_team();
+        let editor = member_or_default(&team, "harsh_editor");
+        let reader = team
+            .iter()
+            .find(|member| member.id == "reader_naoko")
+            .cloned()
+            .expect("reader_naoko default");
+        let lens = review_lens_for(&reader);
+        let previous_context = "〈第一章・雪線〉尾段：\n艾莉絲左肩受傷，把短刀交給米拉保管。";
+
+        let legacy = build_review_prompt(
+            &editor,
+            "第二章・夜襲",
+            "米拉握著短刀衝進雪地。",
+            "故事聖經",
+            "章綱",
+            previous_context,
+            None,
+            1,
+            "繁體中文",
+            "語言規則",
+            8192,
+        );
+        assert!(legacy.contains("[前文章節尾段（只讀"));
+        assert!(legacy.contains("艾莉絲左肩受傷"));
+        assert!(legacy.contains("跨章節連貫"));
+
+        let panel = build_persona_review_prompt(
+            &reader,
+            &lens,
+            "第二章・夜襲",
+            "米拉握著短刀衝進雪地。",
+            "故事聖經",
+            "章綱",
+            previous_context,
+            None,
+            1,
+            false,
+            "繁體中文",
+            "語言規則",
+            8192,
+        );
+        assert!(panel.contains("[前文章節尾段（只讀"));
+        assert!(panel.contains("艾莉絲左肩受傷"));
+        assert!(panel.contains("不可退修前文"));
+
+        let no_previous = build_persona_review_prompt(
+            &reader,
+            &lens,
+            "第一章・雪線",
+            "艾莉絲走進雪地。",
+            "故事聖經",
+            "章綱",
+            "",
+            None,
+            1,
+            false,
+            "繁體中文",
+            "語言規則",
+            8192,
+        );
+        assert!(!no_previous.contains("[前文章節尾段"));
     }
 }
