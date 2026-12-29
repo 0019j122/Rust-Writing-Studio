@@ -405,13 +405,76 @@ fn neutralize_duty_prompt(raw: &str) -> String {
     trimmed.to_owned()
 }
 
-/// 把人格欄位裡被引號包住的短句（員工口頭禪）替換掉，避免提示詞直接教模型輸出。
+/// 角色扮演提示曾把員工口頭禪遮成「口頭禪略」，模型會把佔位字當成台詞照抄進正文；
+/// 故事聖經的空白角色卡欄位與範本提示也會被模型誤當成正文內容。
+const PERSONA_META_LEAKS: &[&str] = &[
+    "口頭禪略",
+    "說話習慣 / 口頭禪",
+    "說話習慣／口頭禪",
+    "依人格特質補一句",
+    "補一項角色底線",
+    "替主角取個名字",
+];
+
+/// 員工口頭禪只供內部辨識，不注入提示詞：直接移除含引號短句的整個分句，
+/// 不留「口頭禪略」之類的佔位字讓模型照抄。
 fn mask_catchphrases(text: &str) -> String {
-    let mut masked = text.to_owned();
-    for phrase in quoted_catchphrases(text) {
-        masked = masked.replace(&phrase, "口頭禪略");
+    if quoted_catchphrases(text).is_empty() {
+        return text.trim().to_owned();
     }
-    masked
+    let mut clauses: Vec<String> = Vec::new();
+    let mut current = String::new();
+    let mut quote_depth = 0usize;
+    let flush = |current: &mut String, clauses: &mut Vec<String>| {
+        if current.trim().is_empty() {
+            current.clear();
+        } else {
+            clauses.push(std::mem::take(current));
+        }
+    };
+    for ch in text.chars() {
+        match ch {
+            '「' | '『' => quote_depth += 1,
+            '」' | '』' => quote_depth = quote_depth.saturating_sub(1),
+            _ => {}
+        }
+        current.push(ch);
+        if quote_depth == 0
+            && matches!(
+                ch,
+                '，' | ',' | '；' | ';' | '。' | '！' | '？' | '!' | '?' | '\n'
+            )
+        {
+            flush(&mut current, &mut clauses);
+        }
+    }
+    flush(&mut current, &mut clauses);
+    let joined: String = clauses
+        .into_iter()
+        .filter(|clause| {
+            !clause.contains('「')
+                && !clause.contains('『')
+                && !clause.contains('」')
+                && !clause.contains('』')
+        })
+        .collect::<Vec<_>>()
+        .join("");
+    let kept = joined
+        .trim()
+        .trim_end_matches(|ch: char| matches!(ch, '，' | ',' | '；' | ';' | '、'))
+        .trim();
+    if kept.is_empty() {
+        return String::new();
+    }
+    let mut out = kept.to_owned();
+    if !out
+        .chars()
+        .last()
+        .is_some_and(|ch| matches!(ch, '。' | '！' | '？' | '!' | '?' | '.' | '…'))
+    {
+        out.push('。');
+    }
+    out
 }
 
 /// 受控的員工角色扮演：把職務規範、內在工作人格與檢核表注入模型，讓每位員工
@@ -439,8 +502,10 @@ fn role_block(member: &TeamMember) -> String {
         ("底線／雷點", &member.taboo),
     ]
     .into_iter()
-    .filter(|(_, value)| !value.trim().is_empty())
-    .map(|(label, value)| format!("- {label}：{}", mask_catchphrases(value.trim())))
+    .filter_map(|(label, value)| {
+        let cleaned = mask_catchphrases(value.trim());
+        (!cleaned.is_empty()).then(|| format!("- {label}：{cleaned}"))
+    })
     .collect();
     if !persona.is_empty() {
         block.push_str(&format!(
@@ -483,22 +548,8 @@ struct LlamaFlags {
     cache_type: bool,
 }
 
-/// Different llama.cpp builds use different conversation flags:
-/// older builds use `-no-cnv`, newer builds use `--single-turn` and removed `-no-cnv`.
-/// Probe `--help` once per binary so generation works across versions.
-fn detect_llama_flags(llama_cli: &str) -> LlamaFlags {
+fn llama_flags_from_help(help: &str) -> LlamaFlags {
     let mut flags = LlamaFlags::default();
-    let help = Command::new(llama_cli)
-        .arg("--help")
-        .output()
-        .map(|output| {
-            format!(
-                "{}{}",
-                String::from_utf8_lossy(&output.stdout),
-                String::from_utf8_lossy(&output.stderr)
-            )
-        })
-        .unwrap_or_default();
     if help.contains("--single-turn") {
         flags.extra.push("--single-turn".to_owned());
     } else if help.contains("-no-cnv") {
@@ -507,7 +558,15 @@ fn detect_llama_flags(llama_cli: &str) -> LlamaFlags {
     if help.contains("--no-display-prompt") {
         flags.extra.push("--no-display-prompt".to_owned());
     }
-    if help.contains("--reasoning-budget") {
+    // `--reasoning-budget 0` alone does not stop some thinking templates (e.g. Gemma 4 SFT)
+    // from emitting an English "Thinking Process"; explicitly turn reasoning off when supported.
+    if help.contains("-rea,") || help.contains("-rea ") {
+        flags.extra.push("-rea".to_owned());
+        flags.extra.push("off".to_owned());
+    } else if help.contains("--reasoning [") || help.contains("--reasoning=") {
+        flags.extra.push("--reasoning".to_owned());
+        flags.extra.push("off".to_owned());
+    } else if help.contains("--reasoning-budget") {
         flags.extra.push("--reasoning-budget".to_owned());
         flags.extra.push("0".to_owned());
     }
@@ -521,6 +580,24 @@ fn detect_llama_flags(llama_cli: &str) -> LlamaFlags {
         .unwrap_or(false);
     flags.cache_type = help.contains("--cache-type-k") || help.contains("-ctk");
     flags
+}
+
+/// Different llama.cpp builds use different conversation flags:
+/// older builds use `-no-cnv`, newer builds use `--single-turn` and removed `-no-cnv`.
+/// Probe `--help` once per binary so generation works across versions.
+fn detect_llama_flags(llama_cli: &str) -> LlamaFlags {
+    let help = Command::new(llama_cli)
+        .arg("--help")
+        .output()
+        .map(|output| {
+            format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            )
+        })
+        .unwrap_or_default();
+    llama_flags_from_help(&help)
 }
 
 /// Strip llama.cpp CLI banners, echoed prompts, thinking blocks (`[Start thinking]...[End thinking]`
@@ -631,14 +708,20 @@ fn quoted_catchphrases(text: &str) -> Vec<String> {
     phrases
 }
 
-/// 只取「實際負責這次任務的成員」說話風格／習慣／人格／雷點裡的引號短句，
+/// 只取「實際負責這次任務的成員」文風／說話風格／習慣／人格／雷點裡的引號短句，
 /// 作為正文外洩攔截名單；不跨員工收集，避免誤刪故事裡正常的巧合台詞。
 fn persona_leak_phrases(member: Option<&TeamMember>) -> Vec<String> {
     let Some(member) = member else {
         return Vec::new();
     };
     let mut phrases: Vec<String> = Vec::new();
-    for field in [&member.voice, &member.quirks, &member.personality, &member.taboo] {
+    for field in [
+        &member.style,
+        &member.voice,
+        &member.quirks,
+        &member.personality,
+        &member.taboo,
+    ] {
         for phrase in quoted_catchphrases(field) {
             if !phrases.contains(&phrase) {
                 phrases.push(phrase);
@@ -688,9 +771,20 @@ fn split_sentences_keep(line: &str) -> Vec<&str> {
     sentences
 }
 
-/// 攔截員工角色扮演台詞外洩：只刪掉含指定口頭禪的句子；若整段都是外洩就整段刪除。
+fn sentence_has_persona_leak(sentence: &str, phrases: &[String]) -> bool {
+    phrases.iter().any(|phrase| sentence.contains(phrase.as_str()))
+        || PERSONA_META_LEAKS
+            .iter()
+            .any(|marker| sentence.contains(marker))
+}
+
+/// 攔截員工角色扮演台詞與提示佔位字外洩：只刪掉含指定口頭禪或佔位字的句子；
+/// 若整段都是外洩就整段刪除。
 fn strip_persona_leak(text: &str, phrases: &[String]) -> String {
-    if phrases.is_empty() || text.trim().is_empty() {
+    if text.trim().is_empty() {
+        return String::new();
+    }
+    if phrases.is_empty() && !PERSONA_META_LEAKS.iter().any(|marker| text.contains(marker)) {
         return text.trim().to_owned();
     }
     let normalized = text.replace("\r\n", "\n");
@@ -700,13 +794,13 @@ fn strip_persona_leak(text: &str, phrases: &[String]) -> String {
             kept_lines.push(String::new());
             continue;
         }
-        if !phrases.iter().any(|phrase| line.contains(phrase.as_str())) {
+        if !sentence_has_persona_leak(line, phrases) {
             kept_lines.push(line.trim_end().to_owned());
             continue;
         }
         let kept: String = split_sentences_keep(line)
             .into_iter()
-            .filter(|sentence| !phrases.iter().any(|phrase| sentence.contains(phrase.as_str())))
+            .filter(|sentence| !sentence_has_persona_leak(sentence, phrases))
             .collect();
         if !kept.trim().is_empty() {
             kept_lines.push(kept.trim_end().to_owned());
@@ -744,6 +838,9 @@ fn clean_llama_output_inner(raw: &str, expected_prompt_lines: Option<usize>) -> 
         if let Some(idx) = text.find(marker) {
             text = text[..idx].to_owned();
         }
+    }
+    if text.trim_start().starts_with("Thinking Process:") {
+        text.clear();
     }
 
     // 3. Remove trailing llama-cli stats / exit prompt (`[ Prompt: ... ]`, `>`, `Exiting...`).
@@ -2401,10 +2498,83 @@ fn append_lore_part(parts: &mut Vec<String>, used: &mut usize, text: &str, limit
     }
 }
 
+fn is_bible_template_placeholder_line(line: &str) -> bool {
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let content = trimmed
+        .trim_start_matches(|ch: char| matches!(ch, '-' | '*' | '>' | '·' | '•') || ch.is_whitespace())
+        .trim();
+    let Some((label, value)) = content
+        .split_once('：')
+        .or_else(|| content.split_once(':'))
+    else {
+        return false;
+    };
+    let label = label.trim();
+    let value = value.trim();
+    if value.is_empty() {
+        return matches!(
+            label,
+            "說話習慣 / 口頭禪"
+                | "說話習慣／口頭禪"
+                | "絕對不會做的事"
+                | "成長弧線"
+                | "姓名 / 年齡"
+                | "外在目標"
+                | "內在缺口"
+        );
+    }
+    ["依人格特質補一句", "補一項角色底線", "替主角取個名字"]
+        .iter()
+        .any(|hint| value.contains(hint))
+}
+
+/// 故事聖經進提示詞前先去掉空白角色卡欄位與範本提示字，
+/// 避免模型把「說話習慣 / 口頭禪：」這類表單標籤當成正文素材。
+fn sanitize_bible_for_prompt(bible: &str) -> String {
+    let mut blocks: Vec<String> = Vec::new();
+    let mut current: Vec<String> = Vec::new();
+    let mut current_is_sub = false;
+    let flush = |current: &mut Vec<String>, current_is_sub: bool, blocks: &mut Vec<String>| {
+        while current.first().is_some_and(|line| line.trim().is_empty()) {
+            current.remove(0);
+        }
+        while current.last().is_some_and(|line| line.trim().is_empty()) {
+            current.pop();
+        }
+        if current.is_empty() {
+            return;
+        }
+        if current_is_sub && !current.iter().skip(1).any(|line| !line.trim().is_empty()) {
+            current.clear();
+            return;
+        }
+        blocks.push(current.join("\n"));
+        current.clear();
+    };
+    for line in bible.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("## ") || trimmed.starts_with("# ") {
+            flush(&mut current, current_is_sub, &mut blocks);
+            current_is_sub = trimmed.starts_with("## ");
+            current.push(line.replace("（替主角取個名字）", "（待命名）"));
+            continue;
+        }
+        if !is_bible_template_placeholder_line(line) {
+            current.push(line.to_owned());
+        }
+    }
+    flush(&mut current, current_is_sub, &mut blocks);
+    blocks.join("\n\n")
+}
+
 /// 依「本章掃描文字」聚焦注入故事聖經：通則（沒有關鍵字的條目）永遠保留，
 /// 具名條目優先注入命中關鍵字者，其次才用剩餘預算補其他條目。
 fn inject_bible_lore(bible: &str, scan_text: &str, limit: usize) -> LoreInjection {
-    let trimmed = bible.trim();
+    let cleaned = sanitize_bible_for_prompt(bible);
+    let trimmed = cleaned.trim();
     if trimmed.is_empty() || limit == 0 {
         return LoreInjection::default();
     }
@@ -2844,8 +3014,40 @@ async fn load_chapters(root: &FsPath) -> Result<Vec<Chapter>, ApiError> {
     Ok(chapters)
 }
 
-/// 取出指定章節之前的前文章節尾段，供審稿／局部重寫核對跨章節連貫性。
-/// 回傳（可直接注入提示詞的尾段文字、實際帶入的章節標題）。
+/// 判斷一章內容其實是整份故事聖經（例如誤存成〈設定〉的章節）。
+/// 不依賴單一標題：舊版匯入的聖經可能沒有「## 一句話賣點」，但會含多個聖經區段。
+fn looks_like_bible(content: &str) -> bool {
+    const BIBLE_SECTIONS: &[&str] = &[
+        "## 一句話賣點",
+        "## 世界觀",
+        "## 故事基調",
+        "## 主角卡",
+        "## 角色卡",
+        "## 推進模式",
+        "## 商業章節規格",
+        "## 文風與禁忌",
+        "## 章節規格",
+        "## 故事大綱",
+    ];
+    let hits = BIBLE_SECTIONS
+        .iter()
+        .filter(|section| content.contains(**section))
+        .count();
+    if hits >= 2 {
+        return true;
+    }
+    if hits == 0 {
+        return false;
+    }
+    let trimmed = content.trim_start();
+    trimmed.starts_with("# 設定")
+        || trimmed.starts_with("# 故事聖經")
+        || trimmed
+            .lines()
+            .take(6)
+            .any(|line| line.trim() == "故事聖經")
+}
+
 fn format_previous_context(
     chapters: &[Chapter],
     chapter_id: &str,
@@ -2861,7 +3063,13 @@ fn format_previous_context(
     if index == 0 {
         return (String::new(), Vec::new());
     }
-    let available = &chapters[..index];
+    let available: Vec<&Chapter> = chapters[..index]
+        .iter()
+        .filter(|chapter| !looks_like_bible(&chapter.content))
+        .collect();
+    if available.is_empty() {
+        return (String::new(), Vec::new());
+    }
     let max_chapters = (budget / 120).max(1);
     let take = count.min(max_chapters).min(available.len());
     let selected = &available[available.len() - take..];
@@ -3102,9 +3310,14 @@ async fn set_chapter_status(
         let team = read_team(&state.root).await;
         let writer = member_or_default(&team, "lead_writer");
         let phrases = persona_leak_phrases(Some(&writer));
-        if let Some(phrase) = phrases.iter().find(|phrase| content.contains(phrase.as_str())) {
+        let leaked = phrases
+            .iter()
+            .map(String::as_str)
+            .chain(PERSONA_META_LEAKS.iter().copied())
+            .find(|phrase| content.contains(phrase));
+        if let Some(phrase) = leaked {
             return Err(ApiError::bad_request(format!(
-                "章節仍含員工口癖外洩（「{phrase}」），不能設為定稿；請先局部重寫或手動刪除該句，再送出審查。"
+                "章節仍含員工口癖或提示佔位字外洩（「{phrase}」），不能設為定稿；請先局部重寫或手動刪除該句，再送出審查。"
             )));
         }
     }
@@ -3687,9 +3900,12 @@ async fn run_llama(
     }
     let draft = clean_llama_output_against_prompt(&raw_stdout, prompt);
     if draft.is_empty() {
-        if raw_stdout.contains("[Start thinking]") || raw_stdout.contains("<think>") {
+        if raw_stdout.contains("[Start thinking]")
+            || raw_stdout.contains("<think>")
+            || raw_stdout.trim_start().starts_with("Thinking Process:")
+        {
             return Err(ApiError::bad_request(
-                "模型把 token 預算全部花在英文思考過程（Thinking Process），尚未輸出正文。請提高「目標字數」、改用非推理型 4B 模型，或確認 llama-cli 支援 --reasoning-budget 0。",
+                "模型把 token 預算花在思考過程（Thinking Process），尚未輸出正文。請提高「目標字數」、改用非推理型 4B 模型，或更新 llama-cli 以支援關閉推理模式。",
             ));
         }
         return Err(ApiError::bad_request(
@@ -3784,7 +4000,15 @@ async fn generate(
     let bible = read_bible(&state.book_root()).await;
     // Keep prompt compact for 8GB VRAM local models and strip any historical CLI noise.
     let cleaned_context = clean_llama_output(&safe_context);
-    let context_trimmed = strip_placeholder_dialogue(&char_slice_tail(cleaned_context.trim(), context_limit));
+    let context_clean = if matches!(task.as_str(), "draft" | "dialogue" | "revise" | "proofread") {
+        sanitize_bible_for_prompt(&strip_persona_leak(&cleaned_context, &[]))
+    } else {
+        cleaned_context.clone()
+    };
+    let context_trimmed = strip_placeholder_dialogue(&char_slice_tail(
+        context_clean.trim(),
+        context_limit,
+    ));
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
 
     // 若帶了 chapter_id，自動注入三級大綱（所屬卷綱＋章綱＋已拍板走向＋場景細綱），主筆不必靠猜。
@@ -3870,7 +4094,7 @@ async fn generate(
         draft = strip_persona_leak(&draft, &leak_phrases);
         if draft.trim().is_empty() {
             return Err(ApiError::bad_request(
-                "模型只輸出了員工角色扮演台詞（已由防外洩守門員攔截），請再生成一次。",
+                "模型只輸出了員工角色扮演台詞或提示佔位字（已由防外洩守門員攔截），請再生成一次。",
             ));
         }
     }
@@ -4506,6 +4730,36 @@ mod tests {
     }
 
     #[test]
+    fn drops_unmarked_thinking_process_prefix() {
+        let raw = "Thinking Process:\n\n1. **Analyze the Request:** write a rainy street scene.\n2. Still thinking...";
+        assert_eq!(clean_llama_output(raw), "");
+    }
+
+    #[test]
+    fn disables_reasoning_mode_when_cli_supports_it() {
+        let help = "  --single-turn\n  --no-display-prompt\n  -rea,  --reasoning [on|off|auto] (default: auto)\n  --reasoning-budget N\n";
+        let flags = llama_flags_from_help(help);
+        assert!(flags.extra.contains(&"--single-turn".to_owned()));
+        assert!(flags.extra.contains(&"--no-display-prompt".to_owned()));
+        let rea_at = flags.extra.iter().position(|arg| arg == "-rea").expect("-rea flag");
+        assert_eq!(flags.extra[rea_at + 1], "off");
+        assert!(!flags.extra.contains(&"--reasoning-budget".to_owned()));
+    }
+
+    #[test]
+    fn falls_back_to_reasoning_budget_for_older_cli() {
+        let help = "  -no-cnv\n  --reasoning-budget N  token budget for thinking (default: -1)\n";
+        let flags = llama_flags_from_help(help);
+        assert!(flags.extra.contains(&"-no-cnv".to_owned()));
+        let budget_at = flags
+            .extra
+            .iter()
+            .position(|arg| arg == "--reasoning-budget")
+            .expect("budget flag");
+        assert_eq!(flags.extra[budget_at + 1], "0");
+    }
+
+    #[test]
     fn strips_truncated_prompt_echo_directly_followed_by_answer() {
         let raw = "Loading model...\n\nbuild : b13709\navailable commands:\n  /exit stop\n\n\n> 你是紙鳶工作室的專業審稿團隊成員。\n【語言強制規定】…\n[輸出語言]繁體中文\n[職務角色] 月縞澪・毒舌責編 ... (truncated)\n{\n\"verdict\": \"revise\"\n}\n\n[ Prompt: 725.6 t/s | Generation: 28.5 t/s ]\n\nExiting...";
         assert_eq!(clean_llama_output(raw), "{\n\"verdict\": \"revise\"\n}");
@@ -4551,7 +4805,7 @@ mod tests {
         assert!(block.contains("寫作／審稿文風"));
         assert!(block.contains("說話風格"));
         assert!(block.contains("句長有節奏"));
-        assert!(block.contains("口頭禪略"));
+        assert!(!block.contains("口頭禪略"));
         assert!(!block.contains("讓我再寫一句就好"));
         assert!(block.contains("[交付檢核表]"));
         assert!(!block.starts_with("你是"));
@@ -4601,9 +4855,17 @@ mod tests {
 
     #[test]
     fn masks_quoted_catchphrases_before_prompt_injection() {
+        let masked = mask_catchphrases("直率、帶點撒嬌，常說「斷在這裡？我會睡不著」。");
+        assert_eq!(masked, "直率、帶點撒嬌。");
+        assert!(!masked.contains("口頭禪略"));
+        assert!(!masked.contains("斷在這裡"));
         assert_eq!(
-            mask_catchphrases("直率、帶點撒嬌，常說「斷在這裡？我會睡不著」。"),
-            "直率、帶點撒嬌，常說「口頭禪略」。"
+            mask_catchphrases("句長有節奏，畫面感強，常低聲自語「讓我再寫一句就好」。"),
+            "句長有節奏，畫面感強。"
+        );
+        assert_eq!(
+            mask_catchphrases("口語化、帶情緒，常說「這裡我心跳漏一拍」或「這段我滑過去了」。"),
+            "口語化、帶情緒。"
         );
         assert_eq!(mask_catchphrases("冷靜、結果導向。"), "冷靜、結果導向。");
     }
@@ -4614,9 +4876,16 @@ mod tests {
             .into_iter()
             .find(|member| member.id == "lead_writer")
             .expect("lead_writer default");
+        writer.style = "畫面派，常說「先讓場景呼吸」。".to_owned();
         writer.voice = "句長有節奏，常低聲自語「讓我再寫一句就好」。".to_owned();
         let phrases = persona_leak_phrases(Some(&writer));
-        assert_eq!(phrases, vec!["讓我再寫一句就好".to_owned()]);
+        assert_eq!(
+            phrases,
+            vec![
+                "先讓場景呼吸".to_owned(),
+                "讓我再寫一句就好".to_owned()
+            ]
+        );
         assert!(persona_leak_phrases(None).is_empty());
     }
 
@@ -4630,6 +4899,74 @@ mod tests {
         let mixed = "他握緊門把。他低聲說：「讓我再寫一句就好。」走廊的燈熄滅了。";
         assert_eq!(strip_persona_leak(mixed, &phrases), "他握緊門把。走廊的燈熄滅了。");
         assert_eq!(strip_persona_leak("走廊的燈熄滅了。", &phrases), "走廊的燈熄滅了。");
+    }
+
+    #[test]
+    fn strips_prompt_placeholder_and_template_leaks_from_output() {
+        let leaked = "蕾娜塔沒有回答，只是輕聲自語：「口頭禪略。」\n\n海浪拍上船殼。";
+        assert_eq!(strip_persona_leak(leaked, &[]), "海浪拍上船殼。");
+        let template = "櫻桃歪著頭。\n- 說話習慣 / 口頭禪：\n她跳上甲板。";
+        assert_eq!(strip_persona_leak(template, &[]), "櫻桃歪著頭。\n她跳上甲板。");
+    }
+
+    #[test]
+    fn bible_template_placeholders_are_not_injected() {
+        let bible = "# 故事聖經\n\n## 世界觀\n- 魔法有代價。\n\n## 角色卡\n- 姓名 / 年齡：蕾娜塔 / 60 歲\n- 外在目標：魔法師\n- 說話習慣 / 口頭禪：\n- 絕對不會做的事：\n\n## 角色卡\n- 姓名 / 年齡：\n- 外在目標：\n- 內在缺口：\n- 說話習慣 / 口頭禪：（依人格特質補一句，讓對話一聽就知道是他）\n- 絕對不會做的事：（補一項角色底線，防止 OOC）\n";
+        let lore = inject_bible_lore(bible, "蕾娜塔", 1800);
+        assert!(lore.text.contains("蕾娜塔 / 60 歲"));
+        assert!(lore.text.contains("魔法有代價"));
+        assert!(!lore.text.contains("說話習慣 / 口頭禪"));
+        assert!(!lore.text.contains("依人格特質補一句"));
+        assert!(!lore.text.contains("補一項角色底線"));
+        assert!(!lore.text.contains("絕對不會做的事"));
+    }
+
+    #[test]
+    fn context_bible_sanitizer_drops_blank_template_fields_without_marker() {
+        let context = "# 設定\n\n## 世界觀｜異世界\n- 世界規則：魔法有代價。\n\n## 角色卡\n- 姓名 / 年齡：蕾娜塔 / 60 歲\n- 說話習慣 / 口頭禪：\n- 絕對不會做的事：\n\n## 角色卡\n- 姓名 / 年齡：\n- 外在目標：\n- 說話習慣 / 口頭禪：（依人格特質補一句，讓對話一聽就知道是他）\n";
+        let cleaned = sanitize_bible_for_prompt(context);
+        assert!(cleaned.contains("蕾娜塔 / 60 歲"));
+        assert!(cleaned.contains("魔法有代價"));
+        assert!(!cleaned.contains("說話習慣 / 口頭禪"));
+        assert!(!cleaned.contains("絕對不會做的事："));
+        assert!(!cleaned.contains("姓名 / 年齡：\n"));
+        assert!(!cleaned.contains("依人格特質補一句"));
+    }
+
+    #[test]
+    fn previous_context_skips_bible_like_chapter() {
+        let make = |id: &str, title: &str, body: &str| Chapter {
+            id: id.to_owned(),
+            title: title.to_owned(),
+            content: body.to_owned(),
+            words: body.chars().count(),
+            updated: Some(1),
+            status: "draft".to_owned(),
+            order: None,
+        };
+        let bible_chapter = make(
+            "setting",
+            "設定",
+            "# 設定\n\n故事聖經\n\n簡介: 冒險故事\n\n## 世界觀｜異世界\n- 世界規則。\n\n## 故事基調｜搞笑\n- 輕鬆。\n\n## 主角卡｜山田太郎\n- 外在目標：保護夥伴。\n\n## 推進模式｜探索冒險\n- 推進單元。\n\n## 商業章節規格\n- 每章 1,500–2,500 字\n\n## 文風與禁忌\n- 不要 OOC\n\n## 角色卡\n- 說話習慣 / 口頭禪：\n",
+        );
+        let chapters = vec![
+            make("c1", "第一章", "# 第一章\n\n第一章正文尾句。"),
+            bible_chapter,
+            make("c3", "第二話", "# 第二話\n\n第二話正文。"),
+        ];
+        let (context, titles) = format_previous_context(&chapters, "c3", 3, 500);
+        assert_eq!(titles, vec!["第一章".to_owned()]);
+        assert!(context.contains("第一章正文尾句"));
+        assert!(!context.contains("說話習慣 / 口頭禪"));
+        assert!(!context.contains("設定"));
+    }
+
+    #[test]
+    fn detects_legacy_bible_chapter_without_logline_heading() {
+        let legacy = "# 設定\n\n故事聖經\n\n簡介:\n冒險。\n\n## 世界觀｜異世界\n- 世界規則\n\n## 故事基調｜搞笑\n- 輕鬆\n\n## 推進模式｜探索冒險（成長冒險）\n- 推進單元\n\n## 商業章節規格\n- 每章 1,500 字\n\n## 文風與禁忌\n- 不要說教\n\n## 角色卡\n- 姓名 / 年齡：蕾娜塔\n";
+        assert!(looks_like_bible(legacy));
+        let normal = "# 第一章\n\n主角看著牆上的地圖。\n\n## 世界觀\n這只是角色口中所說的一段傳聞。\n\n故事繼續推進。";
+        assert!(!looks_like_bible(normal));
     }
 
     #[test]

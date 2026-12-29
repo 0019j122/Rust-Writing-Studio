@@ -986,9 +986,9 @@
       dragId: null,
       models: [],
       modelDir: "",
+      modelRepairTried: false,
       engine: null,
       aiStatus: null,
-      aiTestResult: null,
       generating: false,
       genSeconds: 0,
       genTimer: null,
@@ -1819,6 +1819,24 @@
       return payload;
     }
 
+    function pickReplacementModel(oldPath, models) {
+      const oldBase = String(oldPath || "").split(/[\\/]/).pop().toLowerCase();
+      let best = null;
+      let bestScore = -1;
+      for (const item of models || []) {
+        if (!item || !item.name) continue;
+        const name = String(item.name).toLowerCase();
+        let common = 0;
+        while (common < name.length && common < oldBase.length && name[common] === oldBase[common]) common += 1;
+        const score = common * 1e12 + Number(item.updated || 0);
+        if (score > bestScore) {
+          bestScore = score;
+          best = item;
+        }
+      }
+      return best;
+    }
+
     async function refresh() {
       const refreshSeq = ++state.refreshSeq;
       const bookEpoch = state.bookEpoch;
@@ -1862,6 +1880,24 @@
       if (state.volumeEditing && !(state.outline.volumes || []).some(volume => volume.id === state.volumeEditing)) state.volumeEditing = null;
       if (state.foreshadowEditing && !(state.tracker.foreshadowing || []).some(item => item.id === state.foreshadowEditing)) state.foreshadowEditing = null;
       if (state.characterEditing && !(state.tracker.characters || []).some(item => item.id === state.characterEditing)) state.characterEditing = null;
+      if (!state.modelRepairTried && engine && engine.model && engine.model.exists === false && state.models.length) {
+        state.modelRepairTried = true;
+        const replacement = pickReplacementModel(state.settings.model_path || "", state.models);
+        if (replacement) {
+          try {
+            const selected = await api("/api/model/select", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ path: replacement.path }),
+            });
+            state.settings.model_path = selected.path;
+            state.engine = await api("/api/engine").catch(() => state.engine);
+            toast(`原設定的模型檔案不存在，已自動選用「${replacement.name}」。`);
+          } catch (_) {
+            // 保留原本的錯誤提示，讓使用者手動選用模型。
+          }
+        }
+      }
       render();
     }
 
@@ -2532,40 +2568,47 @@
     }
 
     function engineReadySummary() {
-      const activeEngine = state.settings.ai_engine === "local" ? "local" : "gemini";
-      const localBackend = state.settings.local_backend === "cli" ? "cli" : "server";
-      const geminiReady = Boolean(state.engine?.gemini?.configured ?? state.aiStatus?.gemini_configured);
-      const serverOnline = Boolean(state.engine?.llama_server?.online ?? state.aiStatus?.llama_server_online);
-      const hasModel = Boolean(state.settings.model_path);
-      if (activeEngine === "gemini") {
-        const shortModel = (state.settings.gemini_model || "gemini-helium").replace("gemini-", "");
+      const modelPath = state.settings.model_path || "";
+      const modelName = modelPath ? (modelPath.split(/[\\/]/).pop() || "").slice(0, 26) : "";
+      const modelInfo = state.engine?.model || {};
+      const llamaFound = state.engine?.llama?.found !== false;
+      if (!modelPath) {
         return {
-          ready: geminiReady,
-          engine: "gemini",
-          title: geminiReady ? "Gemini 雲端" : "待設金鑰",
-          pill: geminiReady ? `Gemini · ${shortModel}` : "Gemini 待設金鑰",
-          detail: geminiReady ? `雙層路由 · ${state.settings.gemini_model || "gemini-helium"}` : "請在 Secrets 設定 GEMINI_API_KEY",
-          alert: geminiReady ? "" : "Gemini 雲端引擎尚未設定 GEMINI_API_KEY（或可切換至本機 llama-server）",
+          ready: false,
+          engine: "llama-cli",
+          title: "未載入模型",
+          pill: "未設定模型",
+          detail: "請先選擇本機 GGUF 模型路徑",
+          alert: "尚未設定本機 GGUF 模型路徑",
         };
       }
-      if (localBackend === "server") {
+      if (modelInfo.exists === false) {
         return {
-          ready: serverOnline,
-          engine: "llama-server",
-          title: serverOnline ? "常駐連線中" : "服務未連線",
-          pill: serverOnline ? "llama-server 常駐" : "llama-server 離線",
-          detail: serverOnline ? `${state.settings.llama_server_url || "http://127.0.0.1:8080"} · KV Cache 重用` : `無法連線 ${state.settings.llama_server_url || "http://127.0.0.1:8080"}`,
-          alert: serverOnline ? "" : "本機 llama-server 尚未連線，請啟動常駐服務或切換至 Gemini 雲端",
+          ready: false,
+          engine: "llama-cli",
+          title: "模型檔案不存在",
+          pill: "模型遺失",
+          detail: modelName,
+          alert: `找不到設定的模型檔案「${modelName}」，請到引擎頁重新選用現有 GGUF 模型`,
         };
       }
-      const modelName = hasModel ? (state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 22) : "";
+      if (!llamaFound) {
+        return {
+          ready: false,
+          engine: "llama-cli",
+          title: "找不到 llama-cli",
+          pill: "引擎未就緒",
+          detail: "請設定 llama-cli 路徑",
+          alert: "找不到 llama-cli，請到引擎頁設定執行檔路徑",
+        };
+      }
       return {
-        ready: hasModel,
+        ready: true,
         engine: "llama-cli",
-        title: hasModel ? "CLI 已設定" : "未載入模型",
-        pill: hasModel ? modelName : "未設定模型",
-        detail: hasModel ? modelName : "請先選擇本機 GGUF 模型路徑",
-        alert: hasModel ? "" : "尚未設定本機 GGUF 模型路徑",
+        title: "本機引擎就緒",
+        pill: modelName || "本機引擎",
+        detail: modelName ? `${modelName} · llama-cli` : "llama-cli",
+        alert: "",
       };
     }
 
@@ -3174,8 +3217,7 @@
         { group: "中央快捷操作", label: "章節版本快照與比對還原", hint: "Snapshots", run: () => { closeCommandHub(); openSnapshotsModal(); } },
         { group: "中央快捷操作", label: "聖經速查抽屜（Codex）", hint: "側邊欄", run: () => { closeCommandHub(); toggleCodexDrawer(); } },
         { group: "中央快捷操作", label: "出版級編譯匯出（HTML/MD/TXT）", hint: "Compile", run: () => { closeCommandHub(); openCompileModal(); } },
-        { group: "中央快捷操作", label: "切換至 Gemini 雲端 API", hint: "雙引擎", run: () => { closeCommandHub(); switchAiEngine(null, "gemini"); } },
-        { group: "中央快捷操作", label: "切換至本機 llama-server 常駐", hint: "雙引擎", run: () => { closeCommandHub(); switchAiEngine(null, "local"); } },
+        { group: "中央快捷操作", label: "開啟本機引擎與模型設定", hint: "本機引擎", run: () => { closeCommandHub(); state.page = "integrations"; render(); } },
         { group: "中央快捷操作", label: "立即執行工作室健檢", hint: "品管", run: () => { closeCommandHub(); state.page = "audit"; render(); refreshAudit(); } },
         { group: "中央快捷操作", label: "建立新章節", hint: "創作", run: () => { closeCommandHub(); createChapter(); } },
         { group: "中央快捷操作", label: "小工作室：切換「自動 / 放風箏 / 趕稿」", hint: "左下動畫", run: () => { cycleStudioMode(); closeCommandHub(); } }
@@ -3199,7 +3241,7 @@
         <div class="cmd-dialog">
           <div class="cmd-input-wrap">
             <span style="color:var(--muted);font-size:13px">搜尋</span>
-            <input id="cmd-input" class="cmd-input" placeholder="輸入頁面、章節名稱或動作（例如：大綱、Gemini、健檢）…" value="${esc(state.cmdQuery)}">
+            <input id="cmd-input" class="cmd-input" placeholder="輸入頁面、章節名稱或動作（例如：大綱、引擎、健檢）…" value="${esc(state.cmdQuery)}">
             <button type="button" class="button ghost xs" data-action="close-cmd-hub">ESC</button>
           </div>
           <div class="cmd-list" id="cmd-list">
@@ -3253,9 +3295,9 @@
             <div class="breadcrumb">紙鳶 Studio　/　<strong>${esc(title)}</strong>${unsavedCount ? `　·　<span style="color:var(--gold);font-weight:600">${unsavedCount} 份未儲存</span>` : ""}</div>
             <div class="top-actions">
               <div class="book-switch" title="切換作品或開新書專案"><span class="book-switch-label">作品</span><select id="book-select" class="book-select" aria-label="切換作品">${bookOptions}</select><button type="button" id="book-manage" class="book-manage" title="管理作品：改名／刪除">管理</button></div>
-              <button class="cmd-trigger" data-action="open-cmd-hub" title="快速跳轉頁面、章節與雙引擎 (Ctrl+K)">中央連動 <kbd>⌘K</kbd></button>
+              <button class="cmd-trigger" data-action="open-cmd-hub" title="快速跳轉頁面、章節與本機引擎 (Ctrl+K)">中央連動 <kbd>⌘K</kbd></button>
               <button class="topbar-metric" data-page="sop" title="今日累計產出字數（UTC+8），點擊查看看板"><span>${icon("pen", "icon-inline")}</span>今日 <b>${signed(todayWords())}</b> 字</button>
-              <button class="status-pill ${eng.ready ? "" : "warn"}" data-page="integrations" title="點擊管理雙引擎與硬體設定"><i></i>${esc(eng.pill)}</button>
+              <button class="status-pill ${eng.ready ? "" : "warn"}" data-page="integrations" title="點擊管理本機引擎與硬體設定"><i></i>${esc(eng.pill)}</button>
             </div>
           </header>
           <section class="page ${state.page === "write" ? "write-page" : ""}">${content}</section>
@@ -3540,7 +3582,7 @@
           <div>
             <div class="eyebrow">工作室中央總控台</div>
             <h1>讓故事，長出自己的翅膀。</h1>
-            <p>串聯故事聖經、三級大綱、雙引擎寫作、陪審團檢討與定稿出貨。切換一次章節，所有工具同步對焦，創作節奏不中斷。</p>
+            <p>串聯故事聖經、三級大綱、本機引擎寫作、陪審團檢討與定稿出貨。切換一次章節，所有工具同步對焦，創作節奏不中斷。</p>
             <div class="hub-meta-line">
               <span>${esc(state.activeBookTitle || "預設作品")}</span>
               <span>·</span>
@@ -3584,21 +3626,21 @@
               <span class="hub-link-go">審稿 →</span>
             </button>
             <button type="button" class="hub-link-row" data-page="integrations">
-              <span class="hub-link-key">AI 雙引擎</span>
+              <span class="hub-link-key">本機引擎</span>
               <span class="hub-link-val">${esc(eng.detail)}</span>
-              <span class="hub-link-go">切換 →</span>
+              <span class="hub-link-go">管理 →</span>
             </button>
-          </div>` : `<div class="hub-focus-empty">目前還沒有章節。建立第一章後，這裡會即時串聯本章的大綱、聖經、稿件、審稿分數與雙引擎狀態。<br><button class="button small" style="margin-top:12px" data-action="new-chapter">＋ 建立第一章</button></div>`}
+          </div>` : `<div class="hub-focus-empty">目前還沒有章節。建立第一章後，這裡會即時串聯本章的大綱、聖經、稿件、審稿分數與本機引擎狀態。<br><button class="button small" style="margin-top:12px" data-action="new-chapter">＋ 建立第一章</button></div>`}
         </section>
       </div>` +
       (alerts.length
         ? `<div class="alert-bar"><span><strong>產線提醒：</strong>${esc(alerts.join("　·　"))}</span><button class="button secondary xs" data-page="${alertPage}">立即處理 →</button></div>`
-        : `<div class="alert-bar ok"><span><strong>全線就緒：</strong>雙引擎與故事聖經都已備妥，可以穩定進行分段創作與陪審團審稿。</span><button class="button secondary xs" data-page="sop">開啟看板 →</button></div>`) +
+        : `<div class="alert-bar ok"><span><strong>全線就緒：</strong>本機引擎與故事聖經都已備妥，可以穩定進行分段創作與陪審團審稿。</span><button class="button secondary xs" data-page="sop">開啟看板 →</button></div>`) +
       `<div class="grid stats">
         <div class="card stat"><div class="stat-top"><span>作品章節</span><span class="stat-symbol">${icon("book")}</span></div><div class="stat-number">${total}</div><div class="stat-note">定稿 ${finals} · 待檢討 ${reviews} · 草稿 ${drafts}</div></div>
         <div class="card stat"><div class="stat-top"><span>累計字數</span><span class="stat-symbol">${icon("pen")}</span></div><div class="stat-number">${words.toLocaleString()}</div><div class="stat-note">今日 ${signed(todayWords())} 字（目標 ${fmtGoal(state.tracker.daily_goal)}）· ${Math.round((words / Math.max(1, state.tracker.book_goal)) * 100)}%</div></div>
         <div class="card stat"><div class="stat-top"><span>故事聖經</span><span class="stat-symbol">${icon("target")}</span></div><div class="stat-number" style="font-size:21px">${bibleReady ? `${bibleWords.toLocaleString()} 字` : "未建立"}</div><div class="stat-note">${state.lorePending.length ? `${state.lorePending.length} 筆設定提案待審` : bibleReady ? "生成與審稿自動聚焦注入" : "先補世界觀與角色"}</div></div>
-        <div class="card stat"><div class="stat-top"><span>雙引擎狀態</span><span class="stat-symbol">${icon("cpu")}</span></div><div class="stat-number" style="font-size:20px">${esc(eng.title)}</div><div class="stat-note">${esc(eng.detail)}</div></div>
+        <div class="card stat"><div class="stat-top"><span>本機引擎狀態</span><span class="stat-symbol">${icon("cpu")}</span></div><div class="stat-number" style="font-size:20px">${esc(eng.title)}</div><div class="stat-note">${esc(eng.detail)}</div></div>
       </div>` +
       `<div class="hub-pipeline">${pipelineNodes.map(node => `<button type="button" class="pipe-node ${node.done ? "ready" : ""}" ${node.ch && node.page === "write" ? `data-open="${esc(node.ch)}"` : node.ch && node.page === "outline" ? `data-outline-open="${esc(node.ch)}"` : node.ch && node.page === "review" ? `data-review-open="${esc(node.ch)}"` : `data-page="${node.page}"`}>
         <span class="pipe-index">${node.num} · ${node.done ? "已就緒" : "進行中"}</span>
@@ -3644,7 +3686,7 @@
               <span class="activity-time">${esc(item.time)}</span>
               <span class="activity-text">${esc(item.text)}</span>
               ${item.page ? `<button type="button" class="activity-jump" ${item.chapterId && item.page === "write" ? `data-open="${esc(item.chapterId)}"` : item.chapterId && item.page === "review" ? `data-review-open="${esc(item.chapterId)}"` : item.chapterId && item.page === "outline" ? `data-outline-open="${esc(item.chapterId)}"` : `data-page="${esc(item.page)}"`}>前往</button>` : `<span></span>`}
-            </div>`).join("")}</div>` : `<div style="padding:14px 2px;color:var(--muted);font-size:12px;line-height:1.65">工作室目前安靜待命中，左下角的小人物正在雪地放紙鳶。開始打字、儲存章節、切換雙引擎或執行健檢後，這裡會即時留下連動紀錄。</div>`}
+            </div>`).join("")}</div>` : `<div style="padding:14px 2px;color:var(--muted);font-size:12px;line-height:1.65">工作室目前安靜待命中，左下角的小人物正在雪地放紙鳶。開始打字、儲存章節、切換模型或執行健檢後，這裡會即時留下連動紀錄。</div>`}
           </div>
         </article>
       </div>`;
@@ -3951,7 +3993,9 @@
       const referenced = Array.isArray(record?.context_chapters) ? record.context_chapters : [];
       const previousCount = Math.max(1, Number(state.settings.context_previous_chapters) || 3);
       const targetIndex = saved ? state.chapters.findIndex(ch => ch.id === saved.id) : -1;
-      const previousTitles = targetIndex > 0 ? state.chapters.slice(Math.max(0, targetIndex - previousCount), targetIndex).map(ch => ch.title) : [];
+      const previousTitles = targetIndex > 0
+        ? state.chapters.slice(0, targetIndex).filter(ch => !chapterIsBibleLike(ch)).slice(-previousCount).map(ch => ch.title)
+        : [];
       const contextHint = targetIndex < 0
         ? "請先選取章節；審稿時會自動帶入前文章節尾段對照跨章節連貫性。"
         : targetIndex === 0
@@ -5073,8 +5117,6 @@
       const tips = engine.tips || [];
       const mode = est.mode || "—";
       const modeClass = mode.includes("就緒") || mode.includes("全 GPU") ? "" : mode.includes("混合") ? " mix" : " off";
-      const gemini = engine.gemini || {};
-      const llamaServer = engine.llama_server || {};
       const pct = (used, total) => total > 0 ? Math.min(100, Math.max(0, Math.round((used / total) * 100))) : 0;
       const vramTotal = Number(hw.vram_total_mb || 0);
       const vramFree = Number(hw.vram_free_mb || 0);
@@ -5096,8 +5138,8 @@
           <div class="engine-title">
             <div class="engine-mark">AI</div>
             <div>
-              <h2>AI 雙引擎遙測面板</h2>
-              <p>Gemini 雲端 API ＋ 本機 llama-server 常駐模式（支援 KV Cache 重用）</p>
+              <h2>AI 本機引擎遙測面板</h2>
+              <p>本機 llama-cli 單次推論；生成、檢討與修訂共用同一個已選模型</p>
             </div>
           </div>
           <div class="engine-mode${modeClass}">${esc(mode)}</div>
@@ -5123,12 +5165,10 @@
           </div>
         </div>
         <div class="engine-fit">
-          <span class="engine-chip"><em>Gemini</em><b>${gemini.configured ? `已就緒 · ${esc(gemini.model || "gemini-helium")}` : "待設定 GEMINI_API_KEY"}</b></span>
-          <span class="engine-chip"><em>llama-server</em><b>${llamaServer.online ? `在線 · ${Number(llamaServer.latency_ms || 0)} ms` : `離線（${esc(llamaServer.status || "offline")}）`}</b></span>
-          <span class="engine-chip"><em>模型</em><b>${esc(model.name || llamaServer.model || "未選擇")}</b></span>
-          ${model.size_mb ? `<span class="engine-chip"><em>權重</em><b>${model.size_mb} MB${model.quant ? ` · ${esc(model.quant)}` : ""}</b></span>` : ""}
+          <span class="engine-chip"><em>模型</em><b>${model.exists ? esc(model.name || "未選擇") : (model.path ? `檔案不存在：${esc(model.name || model.path)}` : "未選擇")}</b></span>
+          ${model.exists && model.size_mb ? `<span class="engine-chip"><em>權重</em><b>${model.size_mb} MB${model.quant ? ` · ${esc(model.quant)}` : ""}</b></span>` : ""}
           ${model.architecture ? `<span class="engine-chip"><em>結構</em><b>${esc(model.architecture)}${model.layers ? ` · ${model.layers} 層` : ""}${model.head_count && model.head_count_kv ? ` · GQA ${model.head_count_kv}/${model.head_count}` : ""}</b></span>` : ""}
-          ${model.size_mb ? `<span class="engine-chip"><em>KV cache 8K</em><b>f16 ${est.kv_f16_8k_mb || 0} MB / q8_0 ${est.kv_q8_8k_mb || 0} MB</b></span>` : ""}
+          ${model.exists && model.size_mb ? `<span class="engine-chip"><em>KV cache 8K</em><b>f16 ${est.kv_f16_8k_mb || 0} MB / q8_0 ${est.kv_q8_8k_mb || 0} MB</b></span>` : ""}
           ${est.total_at_recommended_mb ? `<span class="engine-chip"><em>建議總需求</em><b>${est.total_at_recommended_mb} MB</b></span>` : ""}
           <span class="engine-chip"><em>llama-cli</em><b>${esc((llama.found || llama.available) ? (llama.version || "已安裝") : "未安裝")}</b></span>
         </div>
@@ -5158,21 +5198,8 @@
     }
 
     function integrationsPage() {
-      const activeEngine = state.settings.ai_engine === "local" ? "local" : "gemini";
-      const geminiModel = state.settings.gemini_model || "gemini-helium";
-      const localBackend = state.settings.local_backend === "cli" ? "cli" : "server";
-      const llamaServerUrl = state.settings.llama_server_url || "http://127.0.0.1:8080";
-      const llamaServerPath = state.settings.llama_server_path || "";
-      const llamaServerAutostart = Boolean(state.settings.llama_server_autostart);
-      const geminiInfo = state.engine?.gemini || {};
-      const geminiReady = Boolean(geminiInfo.configured ?? state.aiStatus?.gemini_configured);
-      const routingRows = Array.isArray(geminiInfo.routing) ? geminiInfo.routing : [];
-      const serverInfo = state.engine?.llama_server || {};
-      const serverOnline = Boolean(serverInfo.online ?? state.aiStatus?.llama_server_online);
-      const managedPid = serverInfo.managed_pid || null;
-      const testResult = state.aiTestResult;
-
       const model = state.settings.model_path || "";
+      const modelInfo = state.engine?.model || {};
       const vault = state.settings.vault_path || "";
       const llamaCli = state.settings.llama_cli_path || "";
       const gpuLayers = Number.isInteger(state.settings.gpu_layers) ? state.settings.gpu_layers : 999;
@@ -5190,74 +5217,16 @@
       const cacheV = state.settings.cache_type_v || "auto";
       const engineSelect = (id, value, options) => `<select id="${id}" class="select-input">${options.map(([val, label]) => `<option value="${val}" ${String(value) === String(val) ? "selected" : ""}>${label}</option>`).join("")}</select>`;
 
-      const dualEngineCard = `<section class="card dual-engine-card">
-        <div class="dual-engine-head">
-          <div>
-            <div class="eyebrow">DUAL ENGINE ROUTER</div>
-            <h2>雙引擎調度中心</h2>
-            <p>自由切換雲端 Gemini 雙層路由或本機 llama-server 常駐模式；創作資料始終保留在工作室。</p>
-          </div>
-          <div class="engine-dot ${activeEngine === "gemini" ? (geminiReady ? "ok" : "warn") : (serverOnline || (localBackend === "cli" && model) ? "ok" : "warn")}">
-            <i></i>${activeEngine === "gemini" ? (geminiReady ? "目前使用：Gemini 雲端" : "目前使用：Gemini（待設金鑰）") : localBackend === "server" ? (serverOnline ? "目前使用：llama-server 常駐" : "目前使用：llama-server（離線）") : "目前使用：llama-cli 單次啟動"}
-          </div>
-        </div>
-        <div class="dual-engine-switch">
-          <button type="button" class="engine-choice ${activeEngine === "gemini" ? "active" : ""}" data-action="switch-engine-gemini" ${state.busy ? "disabled" : ""}>
-            <strong>Gemini 雲端 API <span class="engine-dot ${geminiReady ? "ok" : "warn"}"><i></i>${geminiReady ? "已就緒" : "待設金鑰"}</span></strong>
-            <span>伺服器端部門級路由＋結構化 JSON 審稿，適合長章生成與多陪審員複核。</span>
-          </button>
-          <button type="button" class="engine-choice ${activeEngine === "local" ? "active" : ""}" data-action="switch-engine-local" ${state.busy ? "disabled" : ""}>
-            <strong>本機 llama-server / llama-cli <span class="engine-dot ${serverOnline ? "ok" : "warn"}"><i></i>${serverOnline ? `在線 ${Number(serverInfo.latency_ms || 0)}ms` : (localBackend === "cli" && model ? "CLI 就緒" : "離線")}</span></strong>
-            <span>連接常駐 llama-server 可重用 KV Cache 大幅加速續寫；亦可選用 llama-cli 單次啟動。</span>
-          </button>
-        </div>
-        <div class="dual-engine-panes">
-          <div class="engine-subbox ${activeEngine === "gemini" ? "active" : ""}">
-            <div class="engine-subbox-head">
-              <span>Gemini 雲端雙層路由</span>
-              <span class="badge ${geminiReady ? "final" : "review"}">${geminiReady ? "金鑰已設定" : "未偵測金鑰"}</span>
-            </div>
-            <label class="field">主力模型${engineSelect("gemini-model", geminiModel, [["gemini-helium", "gemini-helium（高品質主力・推薦）"], ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite（高速輕量）"]])}</label>
-            <div class="route-grid">
-              ${(routingRows.length ? routingRows : [
-                { department: "企劃部・總編", model: geminiModel, thinking_level: "high" },
-                { department: "創作部・主筆", model: geminiModel, thinking_level: "medium" },
-                { department: "資料部・設定師", model: "gemini-3.5-flash-lite", thinking_level: "low" },
-                { department: "品管部・責編", model: geminiModel, thinking_level: "high" },
-              ]).map(r => `<div class="route-item"><b>${esc(r.department || "部門")}${r.title ? `・${esc(r.title)}` : ""}</b><span>${esc(r.model || geminiModel)}${r.thinking_level ? ` · ${esc(r.thinking_level)}` : ""}</span></div>`).join("")}
-            </div>
-            <div class="integration-note" style="margin-top:10px">金鑰由伺服器端 <code>GEMINI_API_KEY</code> 安全提供。若尚未設定，請到 AI Studio 的 <strong>Settings &gt; Secrets</strong> 新增，本介面不存放金鑰。</div>
-          </div>
-          <div class="engine-subbox ${activeEngine === "local" ? "active" : ""}">
-            <div class="engine-subbox-head">
-              <span>本機 llama-server 常駐模式</span>
-              <span class="badge ${serverOnline ? "final" : "review"}">${serverOnline ? `已連線${serverInfo.model ? ` · ${esc(String(serverInfo.model).slice(0, 18))}` : ""}` : "未連線"}</span>
-            </div>
-            <label class="field">本機推論模式${engineSelect("local-backend", localBackend, [["server", "llama-server 常駐 HTTP（KV Cache 重用・推薦）"], ["cli", "llama-cli 單次啟動（相容模式）"]])}</label>
-            <label class="field" style="margin-top:8px">llama-server 位址<input id="llama-server-url" class="text-input" placeholder="http://127.0.0.1:8080" value="${esc(llamaServerUrl)}"></label>
-            <label class="field" style="margin-top:8px">llama-server 執行檔路徑（可選，供自動／手動啟動）<input id="llama-server-path" class="text-input" placeholder="留空則使用系統 PATH 中的 llama-server" value="${esc(llamaServerPath)}"></label>
-            <label class="engine-check"><input id="llama-server-autostart" type="checkbox" ${llamaServerAutostart ? "checked" : ""}> 生成時若偵測離線，自動以已選 GGUF 啟動本機 llama-server</label>
-            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-              <button type="button" class="button secondary small" data-action="start-llama-server" ${state.busy ? "disabled" : ""}>${managedPid ? `llama-server 執行中 (PID ${managedPid})` : "啟動 llama-server"}</button>
-              ${managedPid ? `<button type="button" class="button ghost small" data-action="stop-llama-server" ${state.busy ? "disabled" : ""}>停止服務</button>` : ""}
-            </div>
-            ${serverInfo.last_error ? `<div class="integration-note warn" style="margin-top:8px">${esc(serverInfo.last_error)}</div>` : `<div class="integration-note" style="margin-top:8px">本機啟動範例：<code>llama-server -m model.gguf -c 8192 -ngl 99 --port 8080</code></div>`}
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="button primary small" data-action="save-ai-engine" ${state.busy ? "disabled" : ""}>儲存雙引擎設定</button>
-          <button type="button" class="button secondary small" data-action="test-ai-engine" ${state.busy ? "disabled" : ""}>測試目前引擎連線</button>
-          <button type="button" class="button ghost small" data-action="refresh-engine" ${state.busy ? "disabled" : ""}>重新偵測狀態</button>
-        </div>
-        ${testResult ? `<div class="engine-test-box ${testResult.ok ? "ok" : "err"}">${testResult.ok ? `<b>連線成功</b> · 引擎：${esc(testResult.engine)} · 模型：${esc(testResult.model || "—")} · 延遲：${Number(testResult.latency_ms || 0)} ms${testResult.eval_tokens_per_sec ? ` · ${Number(testResult.eval_tokens_per_sec).toFixed(1)} tok/s` : ""}${testResult.reply ? `<br>回覆：「${esc(testResult.reply)}」` : ""}` : `<b>連線失敗</b>：${esc(testResult.error || "未知錯誤")}`}</div>` : ""}
-      </section>`;
+      const engineNotice = model && modelInfo.exists === false
+        ? `<div class="integration-note warn" style="margin-bottom:14px">目前設定的模型檔案不存在（<code>${esc(model.split(/[\\/]/).pop() || model)}</code>），生成與檢討會失敗；請從下方「GGUF 本機模型」清單選用現有模型。</div>`
+        : "";
 
       return heading(
-        "Dual Engine · 雙引擎與硬體",
-        "雲端 Gemini 與本機 llama-server 自由切換。",
-        "支援伺服器端 Gemini 部門級雙層路由與本機 llama-server 常駐 HTTP（KV Cache 重用）雙引擎，並保留 llama-cli 與 GGUF 硬體調校。"
+        "Local Engine · 本機引擎與硬體",
+        "本機 llama-cli 推論，不呼叫雲端 API。",
+        "管理本機 GGUF 模型、llama-cli 路徑與 GPU／VRAM 調校；生成、檢討與修訂共用同一個已選模型。"
       ) +
-      dualEngineCard +
+      engineNotice +
       enginePanel() +
       `<div class="grid integration-grid">
         <section class="card integration-card">
@@ -5265,7 +5234,7 @@
           <div class="model-drop">
             <div>
               <strong>${model ? esc(model.split(/[\\/]/).pop()) : "尚未選擇本機模型"}</strong>
-              <span>${model ? "目前啟用中 · 引擎已偵測 GPU／VRAM／KV cache 需求" : "引擎會依 GPU VRAM 自動估算可完整載入的模型與 ctx"}</span>
+              <span>${model ? (modelInfo.exists === false ? "目前設定的檔案不存在 · 請從清單重新選用" : "目前啟用中 · 引擎已偵測 GPU／VRAM／KV cache 需求") : "引擎會依 GPU VRAM 自動估算可完整載入的模型與 ctx"}</span>
             </div>
           </div>
           ${state.models.length ? `
@@ -5818,6 +5787,24 @@
       return (content || "").replace(/^#.*(?:\r?\n)?/, "").trim();
     }
 
+    function looksLikeBibleText(content) {
+      const text = String(content || "");
+      const sections = ["## 一句話賣點", "## 世界觀", "## 故事基調", "## 主角卡", "## 角色卡", "## 推進模式", "## 商業章節規格", "## 文風與禁忌", "## 章節規格", "## 故事大綱"];
+      const hits = sections.filter(section => text.includes(section)).length;
+      if (hits >= 2) return true;
+      if (hits === 0) return false;
+      const trimmed = text.trimStart();
+      return trimmed.startsWith("# 設定")
+        || trimmed.startsWith("# 故事聖經")
+        || trimmed.split(/\r?\n/).slice(0, 6).some(line => line.trim() === "故事聖經");
+    }
+
+    function chapterIsBibleLike(chapter) {
+      if (!chapter) return false;
+      const draft = state.drafts && state.drafts[chapter.id];
+      return looksLikeBibleText((draft && draft.content) ?? chapter.content ?? "");
+    }
+
     function languageOptions(current) {
       const langs = [
         ["zh-TW", "繁體中文（台灣）"],
@@ -5900,25 +5887,31 @@
       if (state.prevChapterId === "none") return null;
       if (state.prevChapterId && state.prevChapterId !== "auto" && state.prevChapterId !== current.id) {
         const picked = state.chapters.find(ch => ch.id === state.prevChapterId);
-        if (picked) return state.drafts[picked.id] || picked;
+        if (picked && !chapterIsBibleLike(picked)) return state.drafts[picked.id] || picked;
       }
       // Prefer exact chapter number match first (solves manual order having 02 before 01!).
       const currentNumber = chapterNumber(current);
       if (currentNumber !== null) {
         const byPrevNum = state.chapters
-          .filter(ch => ch.id !== current.id)
+          .filter(ch => ch.id !== current.id && !chapterIsBibleLike(ch))
           .map(ch => state.drafts[ch.id] || ch)
           .find(ch => chapterNumber(ch) === currentNumber - 1);
         if (byPrevNum) return byPrevNum;
       }
       // Otherwise fall back to the neighbor in current list order.
-      const ordered = sortedChapters().map(ch => ({ chapter: ch, draft: state.drafts[ch.id] || ch }));
+      const ordered = sortedChapters()
+        .filter(ch => ch.id === current.id || !chapterIsBibleLike(ch))
+        .map(ch => ({ chapter: ch, draft: state.drafts[ch.id] || ch }));
       const position = ordered.findIndex(item => item.chapter.id === current.id);
       if (position > 0) return ordered[position - 1].draft;
       return null;
     }
 
     function prevChapterOptions(current) {
+      if (state.prevChapterId && state.prevChapterId !== "auto" && state.prevChapterId !== "none") {
+        const pinned = state.chapters.find(ch => ch.id === state.prevChapterId);
+        if (!pinned || chapterIsBibleLike(pinned)) state.prevChapterId = "auto";
+      }
       const autoPrev = current ? (() => {
         const savedMode = state.prevChapterId;
         state.prevChapterId = "auto";
@@ -5934,6 +5927,10 @@
       state.chapters
         .filter(ch => !current || ch.id !== current.id)
         .forEach(ch => {
+          if (chapterIsBibleLike(ch)) {
+            opts.push(`<option value="" disabled>（不列入前文：${esc(ch.title)} 是故事聖經內容）</option>`);
+            return;
+          }
           opts.push(`<option value="${esc(ch.id)}" ${state.prevChapterId === ch.id ? "selected" : ""}>指定：${esc(ch.title)}</option>`);
         });
       return opts.join("");
@@ -5957,12 +5954,15 @@
           draft: state.drafts[ch.id] || ch,
         }));
         const position = ordered.findIndex((item) => item.chapter.id === current.id);
+        const priorUsable = ordered
+          .slice(0, Math.max(0, position))
+          .filter((item) => !chapterIsBibleLike(item.chapter));
         let previous = [];
-        if (pinned) {
+        if (pinned && !chapterIsBibleLike(pinned)) {
           previous = [{ chapter: pinned, draft: state.drafts[pinned.id] || pinned }];
         } else if (position > 0) {
           const n = Math.max(1, Number(state.settings.context_previous_chapters) || 3);
-          previous = ordered.slice(Math.max(0, position - n), position);
+          previous = priorUsable.slice(-n);
         }
         let used = 0;
         const budgetPrev = Math.floor(ctxLimit * 0.4);
@@ -6151,12 +6151,6 @@
         if (action === "close-compile") return closeCompileModal();
         if (action === "confirm-compile") return executeCompileDownload();
 
-        if (action === "switch-engine-gemini") return await switchAiEngine(button, "gemini");
-        if (action === "switch-engine-local") return await switchAiEngine(button, "local");
-        if (action === "save-ai-engine") return await saveAiEngineSettings(button);
-        if (action === "test-ai-engine") return await testAiEngine(button);
-        if (action === "start-llama-server") return await startLlamaServer(button);
-        if (action === "stop-llama-server") return await stopLlamaServer(button);
         if (action === "load-model") return await loadModel(button);
         if (action === "save-runtime") return await saveRuntimeSettings(button);
         if (action === "refresh-engine") return await refreshEngine(button);
@@ -7393,6 +7387,7 @@
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }),
         });
         state.settings.model_path = result.path;
+        state.engine = await api("/api/engine").catch(() => state.engine);
         render();
         toast("已切換本機模型。");
       } catch (error) {
@@ -7454,120 +7449,12 @@
       }
     }
 
-    function readDualEngineForm() {
-      return {
-        gemini_model: document.getElementById("gemini-model")?.value || state.settings.gemini_model || "gemini-helium",
-        local_backend: document.getElementById("local-backend")?.value === "cli" ? "cli" : "server",
-        llama_server_url: document.getElementById("llama-server-url")?.value.trim() || "http://127.0.0.1:8080",
-        llama_server_path: document.getElementById("llama-server-path")?.value.trim() || "",
-        llama_server_autostart: Boolean(document.getElementById("llama-server-autostart")?.checked),
-      };
-    }
-
-    async function switchAiEngine(button, targetEngine) {
-      if (state.busy || state.generating) return toast("AI 引擎忙碌中，請稍候。", true);
-      const payload = { ...readDualEngineForm(), ai_engine: targetEngine };
-      if (button) button.disabled = true;
-      try {
-        const result = await api("/api/settings/runtime", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
-        });
-        state.settings = { ...state.settings, ...(result.settings || {}) };
-        state.engine = result.engine || await api("/api/engine").catch(() => state.engine);
-        state.aiTestResult = null;
-        recordActivity(targetEngine === "gemini" ? "切換引擎至 Gemini 雲端 API" : `切換引擎至本機（${payload.local_backend === "server" ? "llama-server" : "llama-cli"}）`, "integrations");
-        render();
-        toast(targetEngine === "gemini" ? "已切換至 Gemini 雲端 API 雙層路由。" : `已切換至本機引擎（${payload.local_backend === "server" ? "llama-server 常駐" : "llama-cli 單次啟動"}）。`);
-      } catch (error) {
-        toast(error.message || "切換引擎失敗", true);
-        if (button) button.disabled = false;
-      }
-    }
-
-    async function saveAiEngineSettings(button) {
-      const payload = {
-        ...readDualEngineForm(),
-        ai_engine: state.settings.ai_engine === "local" ? "local" : "gemini",
-      };
-      if (button) button.disabled = true;
-      try {
-        const result = await api("/api/settings/runtime", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
-        });
-        state.settings = { ...state.settings, ...(result.settings || {}) };
-        state.engine = result.engine || await api("/api/engine").catch(() => state.engine);
-        render();
-        toast("雙引擎設定已儲存。");
-      } catch (error) {
-        toast(error.message || "儲存雙引擎設定失敗", true);
-        if (button) button.disabled = false;
-      }
-    }
-
-    async function testAiEngine(button) {
-      if (state.busy || state.generating) return toast("AI 引擎忙碌中，請稍候。", true);
-      const form = readDualEngineForm();
-      const engine = state.settings.ai_engine === "local" ? "local" : "gemini";
-      state.busy = true;
-      if (button) { button.disabled = true; button.textContent = "測試連線中…"; }
-      try {
-        const res = await api("/api/ai/test", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ engine, ...form }),
-        });
-        state.aiTestResult = { ok: true, ...res };
-        state.engine = await api("/api/engine").catch(() => state.engine);
-        toast(`連線成功：${res.engine}（${res.latency_ms} ms）`);
-      } catch (error) {
-        state.aiTestResult = { ok: false, error: error.message || "連線失敗" };
-        toast(error.message || "連線測試失敗", true);
-      } finally {
-        state.busy = false;
-        render();
-      }
-    }
-
-    async function startLlamaServer(button) {
-      if (state.busy || state.generating) return toast("AI 引擎忙碌中，請稍候。", true);
-      state.busy = true;
-      if (button) { button.disabled = true; button.textContent = "啟動 llama-server 中…"; }
-      try {
-        const form = readDualEngineForm();
-        await api("/api/settings/runtime", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
-        });
-        const res = await api("/api/engine/llama-server/start", { method: "POST" });
-        state.engine = res.engine || await api("/api/engine").catch(() => state.engine);
-        toast(res.ok ? `llama-server 已就緒（${res.status?.url || ""}）` : "llama-server 尚未完成載入，請稍後重試。", !res.ok);
-      } catch (error) {
-        toast(error.message || "啟動 llama-server 失敗", true);
-      } finally {
-        state.busy = false;
-        render();
-      }
-    }
-
-    async function stopLlamaServer(button) {
-      if (button) button.disabled = true;
-      try {
-        const res = await api("/api/engine/llama-server/stop", { method: "POST" });
-        state.engine = res.engine || await api("/api/engine").catch(() => state.engine);
-        toast("已停止託管的 llama-server 服務。");
-      } catch (error) {
-        toast(error.message || "停止 llama-server 失敗", true);
-      } finally {
-        render();
-      }
-    }
-
     async function saveRuntimeSettings(button) {
       const numOrZero = (id) => {
         const raw = document.getElementById(id)?.value;
         return raw === undefined || raw === "" ? 0 : (Number(raw) || 0);
       };
       const payload = {
-        ...readDualEngineForm(),
         llama_cli_path: document.getElementById("llama-cli-path")?.value.trim() || "",
         gpu_layers: Number(document.getElementById("gpu-layers")?.value ?? 999),
         ctx_size: Number(document.getElementById("ctx-size")?.value ?? 8192),
@@ -7607,6 +7494,7 @@
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }),
         });
         state.settings.model_path = result.path;
+        state.engine = await api("/api/engine").catch(() => state.engine);
         render();
         toast("GGUF 路徑已設定。");
       } finally {

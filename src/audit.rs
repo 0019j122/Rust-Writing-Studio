@@ -2,8 +2,8 @@
 //! 公司治理與資料一致性，讓老闆一眼看出整間工作室哪裡卡住。
 
 use super::{
-    Chapter, LoreData, OutlineData, ReviewRecord, ReviewsData, Settings, TeamMember, Tracker,
-    persona_leak_phrases,
+    Chapter, LoreData, OutlineData, PERSONA_META_LEAKS, ReviewRecord, ReviewsData, Settings,
+    TeamMember, Tracker, looks_like_bible, persona_leak_phrases,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};
@@ -97,11 +97,6 @@ fn truncate(text: &str, max: usize) -> String {
     let mut out: String = trimmed.chars().take(max).collect();
     out.push('…');
     out
-}
-
-fn looks_like_bible(content: &str) -> bool {
-    content.contains("## 一句話賣點")
-        && (content.contains("## 世界觀") || content.contains("## 商業章節規格"))
 }
 
 fn unresolved_tickets(record: &ReviewRecord) -> usize {
@@ -549,6 +544,11 @@ pub(crate) fn build_report(
             }
         }
     }
+    for marker in PERSONA_META_LEAKS {
+        if !leaks.iter().any(|(item, _)| item == marker) {
+            leaks.push(((*marker).to_owned(), "提示佔位字".to_owned()));
+        }
+    }
     let mut leak_chapters = 0;
     for chapter in chapters {
         let hits: Vec<String> = leaks
@@ -566,7 +566,7 @@ pub(crate) fn build_report(
             "error",
             "章節含員工口頭禪外洩",
             format!(
-                "〈{}〉出現員工人設台詞：{}。請局部重寫或刪除該句。",
+                "〈{}〉出現員工人設台詞或提示佔位字：{}。請局部重寫或刪除該句。",
                 chapter.title,
                 hits.join("、")
             ),
@@ -581,7 +581,7 @@ pub(crate) fn build_report(
             "內容品質",
             "無員工口頭禪外洩",
             format!(
-                "已比對 {} 位成員的 {} 條引號口頭禪，正文未發現外洩。",
+                "已比對 {} 位成員的 {} 條口頭禪與提示佔位字，正文未發現外洩。",
                 team.len(),
                 leaks.len()
             ),

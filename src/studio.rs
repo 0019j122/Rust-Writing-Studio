@@ -783,6 +783,24 @@ fn looks_like_ticket_object(value: &Value) -> bool {
         && value.get("verdict").is_none()
 }
 
+fn strip_prompt_echo(text: &str) -> String {
+    const MARKERS: &[&str] = &[
+        "再次提醒",
+        "只輸出 JSON",
+        "只输出 JSON",
+        "不要 markdown",
+        "不要 Markdown",
+        "markdown 圍欄",
+        "Markdown 圍欄",
+    ];
+    let trimmed = text.trim();
+    if MARKERS.iter().any(|marker| trimmed.contains(marker)) {
+        String::new()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
 fn parse_review_record(
     raw: &str,
     chapter_id: &str,
@@ -876,12 +894,12 @@ fn parse_review_record(
         let kind = value_to_string(item, &["type", "category", "kind", "dimension"]);
         let severity = normalize_severity(&value_to_string(item, &["severity", "level", "priority"]));
         let location = value_to_string(item, &["location", "position", "paragraph", "where", "target"]);
-        let quote = value_to_string(item, &["quote", "excerpt", "evidence", "text"]);
-        let issue = value_to_string(item, &["issue", "problem", "description", "detail", "reason"]);
-        let instruction = value_to_string(
+        let quote = strip_prompt_echo(&value_to_string(item, &["quote", "excerpt", "evidence", "text"]));
+        let issue = strip_prompt_echo(&value_to_string(item, &["issue", "problem", "description", "detail", "reason"]));
+        let instruction = strip_prompt_echo(&value_to_string(
             item,
             &["instruction", "fix", "suggestion", "advice", "revision", "action"],
-        );
+        ));
         if issue.is_empty() && instruction.is_empty() {
             continue;
         }
@@ -894,15 +912,16 @@ fn parse_review_record(
             },
             severity,
             location: truncate_chars(location.trim(), 40),
-            quote: truncate_chars(quote.trim(), 120),
-            issue: truncate_chars(issue.trim(), 300),
-            instruction: truncate_chars(instruction.trim(), 300),
+            quote: truncate_chars(&quote, 120),
+            issue: truncate_chars(&issue, 300),
+            instruction: truncate_chars(&instruction, 300),
             reviewer_id: String::new(),
             reviewer_name: String::new(),
             reviewer_lens: String::new(),
         });
     }
 
+    let summary = strip_prompt_echo(&summary);
     Ok(ReviewRecord {
         id: format!("rev-{}", now_millis()),
         chapter_id: chapter_id.to_owned(),
@@ -911,7 +930,7 @@ fn parse_review_record(
         round,
         verdict,
         score,
-        summary: truncate_chars(summary.trim(), 300),
+        summary: truncate_chars(&summary, 300),
         tickets,
         resolved_ids: Vec::new(),
         raw: truncate_chars(raw.trim(), 3000),
@@ -1207,10 +1226,10 @@ fn reviewer_block(member: &TeamMember) -> String {
         ("底線／雷點", &member.taboo),
     ] {
         if !value.trim().is_empty() {
-            lines.push(format!(
-                "- {label}：{}",
-                mask_catchphrases(value.trim())
-            ));
+            let cleaned = mask_catchphrases(value.trim());
+            if !cleaned.is_empty() {
+                lines.push(format!("- {label}：{cleaned}"));
+            }
         }
     }
     if !member.focus.trim().is_empty() {
@@ -1419,8 +1438,8 @@ fn parse_panel_report(
         verdict,
         score: record.score,
         drop_risk: drop_risk as u32,
-        summary: truncate_chars(record.summary.trim(), 200),
-        highlight: truncate_chars(highlight.trim(), 180),
+        summary: truncate_chars(&strip_prompt_echo(&record.summary), 200),
+        highlight: truncate_chars(&strip_prompt_echo(&highlight), 180),
         ticket_count: record.tickets.len() as u32,
         ok: true,
         error: String::new(),
@@ -2651,6 +2670,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn strips_prompt_echo_from_review_fields() {
+        let raw = "{\"verdict\":\"revise\",\"score\":81,\"summary\":\"結構穩\",\"tickets\":[{\"type\":\"節奏\",\"severity\":\"low\",\"location\":\"第1段\",\"quote\":\"再次提醒：只輸出 JSON 物件\",\"issue\":\"鋪墊不足\",\"instruction\":\"補一句\"}]}";
+        let record = parse_review_record(raw, "c1", "第一章", 1).expect("parsed");
+        assert_eq!(record.tickets.len(), 1);
+        assert_eq!(record.tickets[0].quote, "");
+        assert_eq!(record.tickets[0].issue, "鋪墊不足");
+        assert_eq!(
+            strip_prompt_echo("再次提醒：只輸出 JSON 物件，不要 markdown 圍欄或任何解釋"),
+            ""
+        );
+        assert_eq!(strip_prompt_echo("門後的藍光映亮石廊"), "門後的藍光映亮石廊");
+    }
+
+    #[test]
     fn parses_review_json_with_missing_quotes_and_trailing_commas() {
         let raw = "{\n\"verdict\": \"revise\",\n\"score\": 58,\n\"summary\": \"節奏拖沓\",\n\"tickets\": [\n{\n\"type\": \"角色OOC\",\n\"severity\": \"medium\",\n\"location\": \"第2段\",\n\"quote\": 「真是的，這種天氣還敢來公會？」少女說。\",\n\"issue\": \"口吻失準\",\n\"instruction\": \"改成含蓄的嘲諷\",\n},\n]\n}";
         let record = parse_review_record(raw, "c1", "第一章", 1).expect("parsed");
@@ -2717,14 +2750,15 @@ mod tests {
         assert!(review_block.contains("[評審視角／受控員工角色扮演]"));
         assert!(review_block.contains("人格特質"));
         assert!(review_block.contains("說話風格"));
-        assert!(review_block.contains("口頭禪略"));
+        assert!(!review_block.contains("口頭禪略"));
         assert!(!review_block.contains("讀者會在這裡棄追"));
         assert!(!review_block.contains("這句砍掉"));
         let writer = member_or_default(&team, "lead_writer");
         let task_block = role_block(&writer);
         assert!(task_block.contains("[職務規範／受控員工角色扮演]"));
         assert!(task_block.contains("內在工作人格"));
-        assert!(task_block.contains("口頭禪略"));
+        assert!(!task_block.contains("口頭禪略"));
+        assert!(task_block.contains("句長有節奏"));
         assert!(!task_block.contains("讓我再寫一句就好"));
         assert!(task_block.contains("本職務為紙鳶工作室主筆（創作部）"));
     }
