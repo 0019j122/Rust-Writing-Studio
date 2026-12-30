@@ -6,20 +6,30 @@ import Busboy from "busboy";
 import {
   BUILTIN_SKILLS,
   DATA_DIR,
+  MAX_CHAT_MESSAGE_CHARS,
+  MAX_CHAT_ROOMS,
   ROOT_DIR,
   type ChapterStatus,
+  type ChatMessage,
+  type ChatRoom,
   type LoreEntry,
   type PlotOption,
   type ReviewRecord,
   type ReviewTicket,
   type ReviewerScore,
+  type StudioSettings,
   type TeamMember,
+  chatDefaultTitle,
+  chatRoleplayBlock,
+  chatTitleFromMessage,
+  cleanChatReply,
   countWords,
   createChapter,
   createSnapshot,
   deleteChapter,
   deleteSnapshot,
   ensureDir,
+  formatChatHistory,
   getBookDir,
   getChapter,
   getSnapshot,
@@ -32,6 +42,7 @@ import {
   nowSec,
   readBible,
   readBooksManifest,
+  readChatRooms,
   readLorePending,
   readOutlines,
   readReviewsMap,
@@ -42,8 +53,10 @@ import {
   replaceInChapters,
   roleBlock,
   safeId,
+  sanitizeChatTitle,
   saveBible,
   saveBooksManifest,
+  saveChatRooms,
   saveCustomSkill,
   saveLorePending,
   saveOutlines,
@@ -59,10 +72,13 @@ import {
 import { runStudioAudit } from "./audit.js";
 import {
   checkLlamaServer,
+  fetchExternalModels,
+  getExternalApiStatus,
   getGeminiStatus,
   isGeminiConfigured,
   runAiGeneration,
   testAiConnection,
+  validateExternalBaseUrl,
 } from "./gemini-engine.js";
 
 const PORT = Number(process.env.PORT || 3000);
@@ -106,6 +122,21 @@ function buildEngineReport() {
   const modelExists = Boolean(modelPath && fs.existsSync(modelPath));
   const modelSizeMb = modelExists ? Math.round(fs.statSync(modelPath).size / (1024 * 1024)) : 0;
   const gemini = getGeminiStatus(settings.gemini_model);
+  const externalApi = getExternalApiStatus({
+    enabled: settings.api_enabled,
+    base_url: settings.api_base_url,
+    model: settings.api_model,
+  });
+  const modeLabel =
+    settings.ai_engine === "external"
+      ? externalApi.configured
+        ? "外部相容 API 就緒"
+        : "外部 API（待設 OPENAI_API_KEY）"
+      : settings.ai_engine === "local"
+        ? "本機 llama-server 模式"
+        : gemini.configured
+          ? "Gemini 雲端就緒"
+          : "待機（待設定 GEMINI_API_KEY）";
 
   return {
     hardware: {
@@ -129,6 +160,7 @@ function buildEngineReport() {
       version: "",
     },
     gemini,
+    external_api: externalApi,
     llama_server: {
       online: false,
       status: "offline",
@@ -138,7 +170,7 @@ function buildEngineReport() {
       managed_pid: null,
     },
     estimate: {
-      mode: gemini.configured ? "Gemini 雲端就緒" : "待機（待設定 GEMINI_API_KEY）",
+      mode: modeLabel,
       fits_full_gpu: false,
       kv_f16_8k_mb: 0,
       kv_q8_8k_mb: 0,
@@ -156,9 +188,19 @@ function buildEngineReport() {
       },
     },
     stats: lastInferenceStats,
-    tips: gemini.configured
-      ? ["雲端 Gemini 引擎已就緒，可直接使用章節生成、大綱推演、陪審團檢討與設定提取。"]
-      : ["設定環境變數 GEMINI_API_KEY 即可啟用雲端 AI 生成，或連接本機 llama-server。"],
+    tips: gemini.configured || externalApi.configured
+      ? ["AI 引擎已就緒，可直接使用章節生成、職員聊天室、大綱推演與陪審團檢討。"]
+      : ["設定環境變數 GEMINI_API_KEY 或 OPENAI_API_KEY 即可啟用雲端 AI 生成。"],
+  };
+}
+
+function engineOpts(settings: StudioSettings) {
+  return {
+    engine: settings.ai_engine,
+    model: settings.gemini_model,
+    llamaServerUrl: settings.llama_server_url,
+    externalBaseUrl: settings.api_base_url,
+    externalModel: settings.api_model,
   };
 }
 
@@ -242,7 +284,7 @@ app.use("/web", express.static(path.join(ROOT_DIR, "web")));
 app.use("/public", express.static(path.join(ROOT_DIR, "public")));
 
 app.get("/api/health", (_req: Request, res: Response) => {
-  res.json({ ok: true });
+  res.json({ ok: true, version: "1.1.0" });
 });
 
 // Workspace overview
@@ -252,6 +294,7 @@ app.get("/api/workspace", (_req: Request, res: Response) => {
   const settings = readSettings();
   const { latest, summary } = latestReviewsSummary(current.id);
   res.json({
+    version: "1.1.0",
     active_book: current.id,
     book_title: current.title,
     books: manifest.books,
@@ -261,6 +304,11 @@ app.get("/api/workspace", (_req: Request, res: Response) => {
     settings,
     ai_status: {
       gemini_configured: isGeminiConfigured(),
+      external_configured: getExternalApiStatus({
+        enabled: settings.api_enabled,
+        base_url: settings.api_base_url,
+        model: settings.api_model,
+      }).configured,
       llama_server_online: false,
       active_engine: settings.ai_engine,
     },
@@ -270,6 +318,7 @@ app.get("/api/workspace", (_req: Request, res: Response) => {
     lore_pending: readLorePending(current.id),
     reviews_latest: latest,
     review_summary: summary,
+    chat_rooms: readChatRooms(current.id),
     audit: runStudioAudit(current.id),
   });
 });
@@ -565,9 +614,7 @@ app.post("/api/plot/options", async (req: Request, res: Response) => {
       .join("\n\n");
 
     const aiRes = await runAiGeneration({
-      engine: settings.ai_engine,
-      model: settings.gemini_model,
-      llamaServerUrl: settings.llama_server_url,
+      ...engineOpts(settings),
       system: roleBlock(chief),
       prompt,
       temperature: chief.temperature,
@@ -655,9 +702,7 @@ app.post("/api/review/panel", async (req: Request, res: Response) => {
         .join("\n\n");
 
       const aiRes = await runAiGeneration({
-        engine: settings.ai_engine,
-        model: settings.gemini_model,
-        llamaServerUrl: settings.llama_server_url,
+        ...engineOpts(settings),
         system: roleBlock(member),
         prompt,
         temperature: member.temperature,
@@ -761,9 +806,7 @@ app.post("/api/review/revise", async (req: Request, res: Response) => {
     ].join("\n\n");
 
     const aiRes = await runAiGeneration({
-      engine: settings.ai_engine,
-      model: settings.gemini_model,
-      llamaServerUrl: settings.llama_server_url,
+      ...engineOpts(settings),
       system: roleBlock(writer),
       prompt,
       temperature: writer.temperature,
@@ -807,9 +850,7 @@ app.post("/api/lore/extract", async (req: Request, res: Response) => {
     ].join("\n\n");
 
     const aiRes = await runAiGeneration({
-      engine: settings.ai_engine,
-      model: settings.gemini_model,
-      llamaServerUrl: settings.llama_server_url,
+      ...engineOpts(settings),
       system: roleBlock(loreKeeper),
       prompt,
       temperature: loreKeeper.temperature,
@@ -1079,6 +1120,191 @@ app.delete("/api/team/:id", (req: Request, res: Response) => {
   res.json({ team: next });
 });
 
+// Staff Roleplay Chat Rooms
+function cleanChatParticipantIds(team: TeamMember[], raw: unknown): string[] {
+  const validIds = new Set(team.map((m) => m.id));
+  const list = Array.isArray(raw) ? raw.map(String) : [];
+  const unique: string[] = [];
+  for (const id of list) {
+    if (validIds.has(id) && !unique.includes(id)) unique.push(id);
+    if (unique.length >= 4) break;
+  }
+  return unique;
+}
+
+app.post("/api/chat/rooms", (req: Request, res: Response) => {
+  const { current } = activeBookInfo();
+  const team = readTeam();
+  const participants = cleanChatParticipantIds(team, req.body?.participants);
+  if (!participants.length) {
+    res.status(400).json({ error: "請至少選擇 1 位在職職員（最多 4 位）。" });
+    return;
+  }
+  const rooms = readChatRooms(current.id);
+  if (rooms.length >= MAX_CHAT_ROOMS) {
+    res.status(400).json({ error: `聊天室已達 ${MAX_CHAT_ROOMS} 間上限，請先刪除不再需要的房間。` });
+    return;
+  }
+  const rawTitle = sanitizeChatTitle(req.body?.title || "");
+  const autoTitle = !rawTitle;
+  const t = nowSec();
+  const room: ChatRoom = {
+    id: uid("chat"),
+    title: rawTitle || chatDefaultTitle(team, participants),
+    participants,
+    messages: [],
+    created: t,
+    updated: t,
+    auto_title: autoTitle,
+  };
+  rooms.push(room);
+  saveChatRooms(rooms, current.id);
+  res.json({ ok: true, room, rooms });
+});
+
+app.put("/api/chat/rooms/:id", (req: Request, res: Response) => {
+  const { current } = activeBookInfo();
+  const id = String(req.params.id);
+  const rooms = readChatRooms(current.id);
+  const room = rooms.find((r) => r.id === id);
+  if (!room) {
+    res.status(404).json({ error: "找不到這個聊天室。" });
+    return;
+  }
+  if (req.body?.title !== undefined) {
+    const clean = sanitizeChatTitle(req.body.title);
+    if (!clean) {
+      res.status(400).json({ error: "聊天室標題不可空白。" });
+      return;
+    }
+    room.title = clean;
+    room.auto_title = false;
+  }
+  if (req.body?.participants !== undefined) {
+    const team = readTeam();
+    const participants = cleanChatParticipantIds(team, req.body.participants);
+    if (!participants.length) {
+      res.status(400).json({ error: "請至少保留 1 位在職職員（最多 4 位）。" });
+      return;
+    }
+    room.participants = participants;
+  }
+  room.updated = nowSec();
+  saveChatRooms(rooms, current.id);
+  res.json({ ok: true, room, rooms });
+});
+
+app.delete("/api/chat/rooms/:id", (req: Request, res: Response) => {
+  const { current } = activeBookInfo();
+  const id = String(req.params.id);
+  const rooms = readChatRooms(current.id);
+  const next = rooms.filter((r) => r.id !== id);
+  if (next.length === rooms.length) {
+    res.status(404).json({ error: "找不到這個聊天室。" });
+    return;
+  }
+  saveChatRooms(next, current.id);
+  res.json({ ok: true, rooms: next });
+});
+
+app.post("/api/chat/rooms/:id/messages", async (req: Request, res: Response) => {
+  try {
+    const { current } = activeBookInfo();
+    const id = String(req.params.id);
+    const content = String(req.body?.content || "").trim();
+    if (!content) {
+      res.status(400).json({ error: "訊息不可空白。" });
+      return;
+    }
+    if (content.length > MAX_CHAT_MESSAGE_CHARS) {
+      res.status(400).json({ error: `訊息最多 ${MAX_CHAT_MESSAGE_CHARS} 字，請精簡後再送出。` });
+      return;
+    }
+    const rooms = readChatRooms(current.id);
+    const room = rooms.find((r) => r.id === id);
+    if (!room) {
+      res.status(404).json({ error: "找不到這個聊天室。" });
+      return;
+    }
+    const team = readTeam();
+    const participants = room.participants
+      .map((mid) => team.find((m) => m.id === mid))
+      .filter((m): m is TeamMember => Boolean(m));
+    if (!participants.length) {
+      res.status(400).json({ error: "聊天室裡的職員都已不在編制中，請先調整成員。" });
+      return;
+    }
+
+    const settings = readSettings();
+    const bibleExcerpt = readBible(current.id).trim().slice(0, 2200);
+    const userMsg: ChatMessage = {
+      id: uid("msg"),
+      role: "user",
+      member_id: "",
+      member_name: "老闆",
+      member_title: "",
+      content,
+      at: nowSec(),
+    };
+
+    const staged: ChatMessage[] = [...room.messages, userMsg];
+    const generated: ChatMessage[] = [];
+    const namesList = participants.map((p) => `${p.name}（${p.title}）`).join("、");
+
+    for (const speaker of participants) {
+      const historyText = formatChatHistory(staged, 2400);
+      const prompt = [
+        `目前作品：${current.title}`,
+        participants.length > 1 ? `在場成員：${namesList}。現在輪到「${speaker.name}」發言，可自然回應老闆與其他成員，不要重複他人句子，不要加名字前綴。` : `現在請只以「${speaker.name}」的身分回覆老闆，不要加名字前綴。`,
+        bibleExcerpt ? `故事聖經節錄（只讀參考）：\n${bibleExcerpt}` : "",
+        `聊天室紀錄：\n${historyText}`,
+        `請以繁體中文自然對話回覆，長度適中（約 80–260 字）。`,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+
+      const aiRes = await runAiGeneration({
+        ...engineOpts(settings),
+        system: chatRoleplayBlock(speaker),
+        prompt,
+        temperature: Math.max(0.3, Math.min(1.05, speaker.temperature)),
+        maxTokens: 720,
+      });
+
+      const reply = cleanChatReply(aiRes.text, speaker, team);
+      if (!reply) {
+        throw new Error(`${speaker.name} 沒有回傳有效內容，整輪對話未寫入，請稍後再試。`);
+      }
+
+      const staffMsg: ChatMessage = {
+        id: uid("msg"),
+        role: "staff",
+        member_id: speaker.id,
+        member_name: speaker.name,
+        member_title: speaker.title,
+        content: reply,
+        at: nowSec(),
+      };
+      staged.push(staffMsg);
+      generated.push(staffMsg);
+    }
+
+    // Transactional commit only after every participant replies successfully.
+    const isFirstUser = !room.messages.some((m) => m.role === "user");
+    if (room.auto_title && isFirstUser) {
+      const snippet = chatTitleFromMessage(content);
+      if (snippet) room.title = snippet;
+      room.auto_title = false;
+    }
+    room.messages.push(userMsg, ...generated);
+    room.updated = nowSec();
+    saveChatRooms(rooms, current.id);
+    res.json({ ok: true, room, rooms, added: [userMsg, ...generated] });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "職員聊天室回覆失敗，整輪對話未寫入。" });
+  }
+});
+
 // Generation
 app.post("/api/generate", async (req: Request, res: Response) => {
   try {
@@ -1111,9 +1337,7 @@ app.post("/api/generate", async (req: Request, res: Response) => {
       .join("\n\n");
 
     const aiRes = await runAiGeneration({
-      engine: settings.ai_engine,
-      model: settings.gemini_model,
-      llamaServerUrl: settings.llama_server_url,
+      ...engineOpts(settings),
       system: roleBlock(member),
       prompt,
       temperature: member.temperature,
@@ -1129,7 +1353,7 @@ app.post("/api/generate", async (req: Request, res: Response) => {
       prompt_tokens_per_sec: Number((((aiRes.promptTokens || 200) / sec)).toFixed(1)),
       prompt_tokens: aiRes.promptTokens || 0,
       eval_tokens: evalTokens,
-      mode: aiRes.engine === "gemini" ? `Gemini (${aiRes.model})` : "llama-server",
+      mode: aiRes.engine === "gemini" ? `Gemini (${aiRes.model})` : aiRes.engine === "external" ? `外部 API (${aiRes.model})` : "llama-server",
       duration_ms: aiRes.durationMs,
       at: nowSec(),
     };
@@ -1160,11 +1384,7 @@ app.get("/api/engine", async (_req: Request, res: Response) => {
 app.post("/api/engine/benchmark", async (_req: Request, res: Response) => {
   try {
     const settings = readSettings();
-    const out = await testAiConnection({
-      engine: settings.ai_engine,
-      model: settings.gemini_model,
-      llamaServerUrl: settings.llama_server_url,
-    });
+    const out = await testAiConnection(engineOpts(settings));
     const sec = Math.max(0.1, out.latency_ms / 1000);
     lastInferenceStats = {
       label: "基準測試",
@@ -1172,7 +1392,7 @@ app.post("/api/engine/benchmark", async (_req: Request, res: Response) => {
       prompt_tokens_per_sec: Number((64 / sec).toFixed(1)),
       prompt_tokens: 64,
       eval_tokens: 32,
-      mode: out.engine === "gemini" ? `Gemini (${out.model})` : "llama-server",
+      mode: out.engine === "gemini" ? `Gemini (${out.model})` : out.engine === "external" ? `外部 API (${out.model})` : "llama-server",
       duration_ms: out.latency_ms,
       at: nowSec(),
     };
@@ -1183,7 +1403,7 @@ app.post("/api/engine/benchmark", async (_req: Request, res: Response) => {
 });
 
 app.post("/api/engine/llama-server/start", (_req: Request, res: Response) => {
-  res.status(400).json({ ok: false, error: "目前為雲端執行環境，請直接連接外部或本機 llama-server URL，或使用 Gemini 雲端引擎。" });
+  res.status(400).json({ ok: false, error: "目前為雲端執行環境，請直接連接外部或本機 llama-server URL，或使用 Gemini / 外部相容 API 引擎。" });
 });
 
 app.post("/api/engine/llama-server/stop", (_req: Request, res: Response) => {
@@ -1191,19 +1411,71 @@ app.post("/api/engine/llama-server/stop", (_req: Request, res: Response) => {
 });
 
 app.post("/api/settings/runtime", (req: Request, res: Response) => {
-  const patch = req.body && typeof req.body === "object" ? req.body : {};
-  const next = saveSettings(patch);
+  const raw = req.body && typeof req.body === "object" ? { ...req.body } : {};
+  // Never store raw API keys in local settings.json
+  delete (raw as Record<string, unknown>).api_key;
+  if (raw.ai_engine !== undefined && !["gemini", "external", "local"].includes(String(raw.ai_engine))) {
+    raw.ai_engine = "gemini";
+  }
+  const next = saveSettings(raw);
   res.json({ settings: next, engine: buildEngineReport() });
+});
+
+// External OpenAI-compatible API settings (non-secret fields only; key lives strictly in process.env.OPENAI_API_KEY)
+app.post("/api/settings/api", (req: Request, res: Response) => {
+  try {
+    const enabled = Boolean(req.body?.enabled);
+    const rawBase = String(req.body?.base_url || "").trim();
+    const model = String(req.body?.model || "").trim().slice(0, 200);
+    const base_url = rawBase ? validateExternalBaseUrl(rawBase) : "";
+    const cur = readSettings();
+    const ai_engine = enabled ? "external" : (cur.ai_engine === "external" ? "gemini" : cur.ai_engine);
+    const next = saveSettings({ api_enabled: enabled, api_base_url: base_url, api_model: model, ai_engine });
+    const status = getExternalApiStatus({ enabled: next.api_enabled, base_url: next.api_base_url, model: next.api_model });
+    res.json({ ok: true, settings: next, external_api: status, engine: buildEngineReport() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : "外部 API 設定格式無效。" });
+  }
+});
+
+app.post("/api/settings/api/models", async (req: Request, res: Response) => {
+  try {
+    const settings = readSettings();
+    const baseUrl = String(req.body?.base_url || settings.api_base_url || process.env.OPENAI_API_BASE_URL || "").trim();
+    const models = await fetchExternalModels(baseUrl);
+    res.json({ ok: true, models });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : "無法取得模型清單。" });
+  }
+});
+
+app.post("/api/settings/api/test", async (req: Request, res: Response) => {
+  try {
+    const settings = readSettings();
+    const baseUrl = String(req.body?.base_url || settings.api_base_url || process.env.OPENAI_API_BASE_URL || "").trim();
+    const model = String(req.body?.model || settings.api_model || process.env.OPENAI_API_MODEL || "").trim();
+    const result = await testAiConnection({
+      engine: "external",
+      externalBaseUrl: baseUrl,
+      externalModel: model,
+    });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : "外部 API 連線測試失敗。" });
+  }
 });
 
 app.post("/api/ai/test", async (req: Request, res: Response) => {
   try {
     const settings = readSettings();
-    const engine = req.body?.engine === "local" ? "local" : "gemini";
+    const rawEngine = String(req.body?.engine || settings.ai_engine);
+    const engine = rawEngine === "local" ? "local" : rawEngine === "external" ? "external" : "gemini";
     const result = await testAiConnection({
       engine,
       model: String(req.body?.gemini_model || settings.gemini_model),
       llamaServerUrl: String(req.body?.llama_server_url || settings.llama_server_url),
+      externalBaseUrl: String(req.body?.api_base_url || settings.api_base_url),
+      externalModel: String(req.body?.api_model || settings.api_model),
     });
     res.json({ ok: true, ...result });
   } catch (err) {

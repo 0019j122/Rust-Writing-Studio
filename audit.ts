@@ -1,13 +1,15 @@
 import {
   listChapters,
   readBible,
+  readChatRooms,
   readLorePending,
+  readSettings,
   readTeam,
   readTracker,
   latestReviewsSummary,
   nowSec,
 } from "./studio.js";
-import { isGeminiConfigured } from "./gemini-engine.js";
+import { getExternalApiStatus, isGeminiConfigured } from "./gemini-engine.js";
 
 export interface AuditCheck {
   id: string;
@@ -26,6 +28,14 @@ export function runStudioAudit(bookId?: string) {
   const team = readTeam();
   const tracker = readTracker(bookId);
   const lorePending = readLorePending(bookId);
+  const chatRooms = readChatRooms(bookId);
+  const settings = readSettings();
+  const externalApi = getExternalApiStatus({
+    enabled: settings.api_enabled,
+    base_url: settings.api_base_url,
+    model: settings.api_model,
+  });
+  const aiReady = isGeminiConfigured() || externalApi.configured;
   const { latest } = latestReviewsSummary(bookId);
 
   const words = chapters.reduce((acc, ch) => acc + ch.words, 0);
@@ -49,12 +59,28 @@ export function runStudioAudit(bookId?: string) {
     id: "ai-engine",
     category: "產線準備",
     severity: "error",
-    ok: isGeminiConfigured(),
+    ok: aiReady,
     title: "AI 引擎連線憑證",
-    detail: isGeminiConfigured()
-      ? "已偵測到 GEMINI_API_KEY，雲端生成與審稿引擎就緒。"
-      : "尚未偵測到 GEMINI_API_KEY；仍可自由編輯章節、聖經與大綱，或切換至本機 llama-server。",
+    detail: isGeminiConfigured() && externalApi.configured
+      ? "Gemini 雲端與外部 OpenAI 相容 API 雙軌皆已就緒。"
+      : isGeminiConfigured()
+        ? "已偵測到 GEMINI_API_KEY，雲端生成與審稿引擎就緒。"
+        : externalApi.configured
+          ? `已就緒外部相容 API（${externalApi.model}）。`
+          : "尚未偵測到 GEMINI_API_KEY 或 OPENAI_API_KEY；仍可自由編輯章節、聖經與大綱，或連接本機 llama-server。",
     action: { page: "integrations", label: "前往模型與 API" },
+  });
+
+  checks.push({
+    id: "chat-rooms",
+    category: "協作討論",
+    severity: "info",
+    ok: chatRooms.length > 0,
+    title: "職員角色扮演討論室",
+    detail: chatRooms.length > 0
+      ? `已建立 ${chatRooms.length} 間討論室，可隨時與團隊腦力激盪。`
+      : "尚未開啟職員討論室；卡關時可邀請總編與主筆一起開圓桌會議。",
+    action: { page: "chat", label: "前往職員聊天室" },
   });
 
   checks.push({

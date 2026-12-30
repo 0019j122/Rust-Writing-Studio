@@ -1,6 +1,6 @@
 {
   "name": "rust-writing-studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "紙鳶 Studio · Local-first Traditional Chinese novel writing studio running on Express + Gemini / local llama-server",

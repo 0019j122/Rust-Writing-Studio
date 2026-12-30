@@ -980,8 +980,47 @@
     .char-detail-grid b { color: var(--ink); font-weight: 600; }
     .char-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
     .char-import-box { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf5; display: grid; gap: 8px; }
+
+    /* Staff Roleplay Chat Rooms */
+    .chat-shell { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; min-height: calc(100vh - 210px); }
+    .chat-rooms-pane { display: flex; flex-direction: column; overflow: hidden; }
+    .chat-room-list { padding: 10px; display: grid; gap: 6px; overflow-y: auto; max-height: calc(100vh - 330px); }
+    .chat-room-item { width: 100%; text-align: left; border: 1px solid transparent; background: transparent; border-radius: 10px; padding: 10px 12px; cursor: pointer; display: grid; gap: 3px; color: var(--ink); transition: background .15s, border-color .15s; }
+    .chat-room-item:hover { background: #f6f1e9; }
+    .chat-room-item.active { background: #f4ecf2; border-color: #d9c2d1; }
+    .chat-room-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-room-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; }
+    .chat-main-pane { display: flex; flex-direction: column; overflow: hidden; min-height: 520px; }
+    .chat-header { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .chat-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chat-member-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; padding: 2px 9px; border-radius: 999px; background: #f5efe6; border: 1px solid #e6dccd; color: var(--ink-soft); }
+    .chat-thread { flex: 1; padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 390px); min-height: 280px; background: #fdfbf7; }
+    .chat-msg { display: flex; gap: 10px; max-width: 86%; align-items: flex-start; }
+    .chat-msg.user { align-self: flex-end; flex-direction: row-reverse; }
+    .chat-avatar { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-size: 13px; font-weight: 700; flex-shrink: 0; background: #ece3d5; color: var(--ink); }
+    .chat-msg.user .chat-avatar { background: var(--plum); color: #fff; }
+    .chat-bubble-wrap { display: grid; gap: 3px; min-width: 0; }
+    .chat-msg.user .chat-bubble-wrap { justify-items: end; }
+    .chat-sender { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .chat-bubble { padding: 10px 14px; border-radius: 12px; background: #fff; border: 1px solid #ebe4d8; font-size: 13.5px; line-height: 1.72; color: var(--ink); white-space: pre-wrap; word-break: break-word; box-shadow: 0 1px 2px rgba(45, 36, 30, 0.04); }
+    .chat-msg.user .chat-bubble { background: #f4edf2; border-color: #dec8d6; }
+    .chat-composer { border-top: 1px solid var(--line); padding: 12px 16px; display: grid; gap: 8px; background: #fff; }
+    .chat-composer textarea { width: 100%; min-height: 68px; max-height: 180px; resize: vertical; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.6; font-family: inherit; color: var(--ink); background: #fcfaf5; }
+    .chat-composer textarea:focus { outline: none; border-color: var(--plum); background: #fff; }
+    .chat-form-card { margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fcfaf5; display: grid; gap: 10px; }
+    .chat-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; }
+    .chat-picker-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid #e7dfd2; border-radius: 9px; background: #fff; cursor: pointer; font-size: 12px; }
+    .chat-picker-item input { margin-top: 2px; }
+
+    /* External OpenAI-compatible API Card */
+    .ext-api-card { margin-top: 16px; }
+    .ext-preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; align-items: center; }
+    .ext-key-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 5px 10px; border-radius: 8px; background: #f8f4ed; border: 1px solid #e5dccf; color: var(--ink-soft); }
+    .ext-key-status.ok { background: #eff6f1; border-color: #c5dccb; color: #2b5a3a; }
+    .ext-key-status.warn { background: #fbf4ea; border-color: #e7d1b2; color: #7a521f; }
+
     @media (max-width: 1080px) { .hub-hero { grid-template-columns: 1fr; } .hub-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid { grid-template-columns: 1fr; } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } }
+    @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid, .chat-shell { grid-template-columns: 1fr; } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
@@ -1104,6 +1143,18 @@
       compileIncludeBible: false,
       compileIndent: true,
       selectedTextSnippet: "",
+      chatRooms: [],
+      chatRoomId: null,
+      chatCreateOpen: false,
+      chatCreateTitle: "",
+      chatCreateMembers: [],
+      chatEditOpen: false,
+      chatDraft: "",
+      chatSending: false,
+      extApiModels: [],
+      extApiTestResult: null,
+      extApiBaseDraft: "",
+      extApiModelDraft: "",
     };
 
     const nav = [
@@ -1112,6 +1163,7 @@
       { id: "outline", icon: "layers", label: "三級大綱", group: "創作" },
       { id: "bible", icon: "book", label: "故事聖經", group: "創作" },
       { id: "review", icon: "review", label: "閱讀與檢討", group: "編輯" },
+      { id: "chat", icon: "message", label: "職員聊天室", group: "編輯" },
       { id: "sop", icon: "kanban", label: "製作看板/SOP", group: "編輯" },
       { id: "audit", icon: "check", label: "工作室健檢", group: "編輯" },
       { id: "team", icon: "users", label: "工作室編制", group: "編輯" },
@@ -1124,6 +1176,7 @@
       layers: '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>',
       book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M9 7.5h6"/>',
       review: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/><path d="m8 11 2.1 2.1L14.2 9"/>',
+      message: '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
       kanban: '<rect x="3" y="4" width="5" height="16" rx="1.4"/><rect x="9.5" y="4" width="5" height="11" rx="1.4"/><rect x="16" y="4" width="5" height="7" rx="1.4"/>',
       users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.6 6-5.6s6 2.3 6 5.6"/><circle cx="17.2" cy="9" r="2.5"/><path d="M16.5 14.6c2.7.3 4.5 2.1 4.5 5.4"/>',
       cpu: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><rect x="10" y="10" width="4" height="4" rx=".6"/><path d="M9 3v3.5M15 3v3.5M9 17.5V21M15 17.5V21M3 9h3.5M3 15h3.5M17.5 9H21M17.5 15H21"/>',
@@ -1919,6 +1972,12 @@
       state.lorePending = workspace.lore_pending || [];
       state.reviewsLatest = workspace.reviews_latest || {};
       state.reviewSummary = { total: 0, revise: 0, pass: 0, rejection_rate: 0, avg_score: 0, all_runs: 0, ...(workspace.review_summary || {}) };
+      state.chatRooms = Array.isArray(workspace.chat_rooms) ? workspace.chat_rooms : [];
+      if (!state.chatRoomId || !state.chatRooms.some(r => r.id === state.chatRoomId)) {
+        state.chatRoomId = state.chatRooms[0]?.id || null;
+      }
+      if (!state.extApiBaseDraft && state.settings.api_base_url) state.extApiBaseDraft = state.settings.api_base_url;
+      if (!state.extApiModelDraft && state.settings.api_model) state.extApiModelDraft = state.settings.api_model;
       state.audit = workspace.audit || null;
       state.models = models.models || [];
       state.modelDir = models.directory || "";
@@ -2604,11 +2663,25 @@
     }
 
     function engineReadySummary() {
-      const activeEngine = state.settings.ai_engine === "local" ? "local" : "gemini";
+      const rawEngine = state.settings.ai_engine;
+      const activeEngine = rawEngine === "local" ? "local" : rawEngine === "external" ? "external" : "gemini";
       const localBackend = state.settings.local_backend === "cli" ? "cli" : "server";
       const geminiReady = Boolean(state.engine?.gemini?.configured ?? state.aiStatus?.gemini_configured);
+      const extInfo = state.engine?.external_api || {};
+      const extReady = Boolean(extInfo.configured ?? state.aiStatus?.external_configured);
       const serverOnline = Boolean(state.engine?.llama_server?.online ?? state.aiStatus?.llama_server_online);
       const hasModel = Boolean(state.settings.model_path);
+      if (activeEngine === "external") {
+        const modelLabel = (state.settings.api_model || extInfo.model || "外部模型").slice(0, 22);
+        return {
+          ready: extReady,
+          engine: "external",
+          title: extReady ? "外部相容 API" : "外部 API 待設定",
+          pill: extReady ? `API · ${modelLabel}` : "外部 API 待設金鑰",
+          detail: extReady ? `${extInfo.host || state.settings.api_base_url || "OpenAI 相容端點"} · ${modelLabel}` : "請於 Settings > Secrets 設定 OPENAI_API_KEY 並填寫端點與模型",
+          alert: extReady ? "" : "外部相容 API 尚未完成設定（需端點、模型與環境變數 OPENAI_API_KEY）",
+        };
+      }
       if (activeEngine === "gemini") {
         const shortModel = (state.settings.gemini_model || "gemini-helium").replace("gemini-", "");
         return {
@@ -2617,7 +2690,7 @@
           title: geminiReady ? "Gemini 雲端" : "待設金鑰",
           pill: geminiReady ? `Gemini · ${shortModel}` : "Gemini 待設金鑰",
           detail: geminiReady ? `雙層路由 · ${state.settings.gemini_model || "gemini-helium"}` : "請在 Secrets 設定 GEMINI_API_KEY",
-          alert: geminiReady ? "" : "Gemini 雲端引擎尚未設定 GEMINI_API_KEY（或可切換至本機 llama-server）",
+          alert: geminiReady ? "" : "Gemini 雲端引擎尚未設定 GEMINI_API_KEY（或可切換至外部相容 API／本機 llama-server）",
         };
       }
       if (localBackend === "server") {
@@ -3178,8 +3251,10 @@
         { group: "中央快捷操作", label: "章節版本快照與比對還原", hint: "Snapshots", run: () => { closeCommandHub(); openSnapshotsModal(); } },
         { group: "中央快捷操作", label: "聖經速查抽屜（Codex）", hint: "側邊欄", run: () => { closeCommandHub(); toggleCodexDrawer(); } },
         { group: "中央快捷操作", label: "出版級編譯匯出（HTML/MD/TXT）", hint: "Compile", run: () => { closeCommandHub(); openCompileModal(); } },
-        { group: "中央快捷操作", label: "切換至 Gemini 雲端 API", hint: "雙引擎", run: () => { closeCommandHub(); switchAiEngine(null, "gemini"); } },
-        { group: "中央快捷操作", label: "切換至本機 llama-server 常駐", hint: "雙引擎", run: () => { closeCommandHub(); switchAiEngine(null, "local"); } },
+        { group: "中央快捷操作", label: "切換至 Gemini 雲端 API", hint: "三引擎", run: () => { closeCommandHub(); switchAiEngine(null, "gemini"); } },
+        { group: "中央快捷操作", label: "管理外部 OpenAI 相容 API", hint: "三引擎", run: () => { closeCommandHub(); state.page = "integrations"; render(); } },
+        { group: "中央快捷操作", label: "切換至本機 llama-server 常駐", hint: "三引擎", run: () => { closeCommandHub(); switchAiEngine(null, "local"); } },
+        { group: "中央快捷操作", label: "開啟職員角色扮演聊天室", hint: "圓桌會議", run: () => { closeCommandHub(); state.page = "chat"; render(); } },
         { group: "中央快捷操作", label: "立即執行工作室健檢", hint: "品管", run: () => { closeCommandHub(); state.page = "audit"; render(); refreshAudit(); } },
         { group: "中央快捷操作", label: "建立新章節", hint: "創作", run: () => { closeCommandHub(); createChapter(); } },
         { group: "中央快捷操作", label: "小工作室：切換「自動 / 日常辦公 / 全員趕稿」", hint: "左下動畫", run: () => { cycleStudioMode(); closeCommandHub(); } }
@@ -3249,7 +3324,7 @@
         <aside class="sidebar">
           <div class="brand"><div class="brand-mark">紙</div><div><div class="brand-name">紙鳶 Studio</div><div class="brand-sub">NOVEL WORKSHOP</div></div></div>
           <div class="workspace-select"><div class="tiny-label">目前作品</div><div class="workspace-name" title="${esc(bookTitle)}"><span class="workspace-name-text">${esc(bookTitle)}</span><span class="workspace-dot" title="作品已載入"></span></div><div class="team-meta" style="margin-top:2px">共 ${bookList.length} 本作品 · 章節與聖經獨立</div></div>
-          ${groups.map(group => `<div class="nav-group"><div class="nav-title">${group}</div>${nav.filter(item => item.group === group).map(item => `<button class="nav-item ${state.page === item.id ? "active" : ""}" data-page="${item.id}"><span class="nav-icon">${icon(item.icon)}</span>${item.label}${item.id === "write" && state.chapters.length ? `<span class="nav-count">${state.chapters.length}</span>` : ""}${item.id === "review" && state.chapters.filter(c=>c.status==="review").length ? `<span class="nav-count">${state.chapters.filter(c=>c.status==="review").length}</span>` : ""}</button>`).join("")}</div>`).join("")}
+          ${groups.map(group => `<div class="nav-group"><div class="nav-title">${group}</div>${nav.filter(item => item.group === group).map(item => `<button class="nav-item ${state.page === item.id ? "active" : ""}" data-page="${item.id}"><span class="nav-icon">${icon(item.icon)}</span>${item.label}${item.id === "write" && state.chapters.length ? `<span class="nav-count">${state.chapters.length}</span>` : ""}${item.id === "review" && state.chapters.filter(c=>c.status==="review").length ? `<span class="nav-count">${state.chapters.filter(c=>c.status==="review").length}</span>` : ""}${item.id === "chat" && (state.chatRooms || []).length ? `<span class="nav-count">${state.chatRooms.length}</span>` : ""}</button>`).join("")}</div>`).join("")}
           <div class="side-bottom">${miniStudioCard()}</div>
         </aside>
         <main class="main">
@@ -5233,7 +5308,8 @@
     }
 
     function integrationsPage() {
-      const activeEngine = state.settings.ai_engine === "local" ? "local" : "gemini";
+      const rawEngine = state.settings.ai_engine;
+      const activeEngine = rawEngine === "local" ? "local" : rawEngine === "external" ? "external" : "gemini";
       const geminiModel = state.settings.gemini_model || "gemini-helium";
       const localBackend = state.settings.local_backend === "cli" ? "cli" : "server";
       const llamaServerUrl = state.settings.llama_server_url || "http://127.0.0.1:8080";
@@ -5241,6 +5317,8 @@
       const llamaServerAutostart = Boolean(state.settings.llama_server_autostart);
       const geminiInfo = state.engine?.gemini || {};
       const geminiReady = Boolean(geminiInfo.configured ?? state.aiStatus?.gemini_configured);
+      const extHeaderInfo = state.engine?.external_api || {};
+      const extHeaderReady = Boolean(extHeaderInfo.configured ?? state.aiStatus?.external_configured);
       const routingRows = Array.isArray(geminiInfo.routing) ? geminiInfo.routing : [];
       const serverInfo = state.engine?.llama_server || {};
       const serverOnline = Boolean(serverInfo.online ?? state.aiStatus?.llama_server_online);
@@ -5265,15 +5343,28 @@
       const cacheV = state.settings.cache_type_v || "auto";
       const engineSelect = (id, value, options) => `<select id="${id}" class="select-input">${options.map(([val, label]) => `<option value="${val}" ${String(value) === String(val) ? "selected" : ""}>${label}</option>`).join("")}</select>`;
 
+      const activeDotCls = activeEngine === "external"
+        ? (extHeaderReady ? "ok" : "warn")
+        : activeEngine === "gemini"
+          ? (geminiReady ? "ok" : "warn")
+          : (serverOnline || (localBackend === "cli" && model) ? "ok" : "warn");
+      const activeDotLabel = activeEngine === "external"
+        ? (extHeaderReady ? `目前使用：外部 API（${esc(extHeaderInfo.model || state.settings.api_model || "已就緒")}）` : "目前使用：外部 API（待設 OPENAI_API_KEY）")
+        : activeEngine === "gemini"
+          ? (geminiReady ? "目前使用：Gemini 雲端" : "目前使用：Gemini（待設金鑰）")
+          : localBackend === "server"
+            ? (serverOnline ? "目前使用：llama-server 常駐" : "目前使用：llama-server（離線）")
+            : "目前使用：llama-cli 單次啟動";
+
       const dualEngineCard = `<section class="card dual-engine-card">
         <div class="dual-engine-head">
           <div>
-            <div class="eyebrow">DUAL ENGINE ROUTER</div>
-            <h2>雙引擎調度中心</h2>
-            <p>自由切換雲端 Gemini 雙層路由或本機 llama-server 常駐模式；創作資料始終保留在工作室。</p>
+            <div class="eyebrow">ENGINE ROUTER</div>
+            <h2>AI 引擎調度中心</h2>
+            <p>自由切換雲端 Gemini、外部 OpenAI 相容 API（下方卡片）或本機 llama-server；創作資料始終保留在工作室。</p>
           </div>
-          <div class="engine-dot ${activeEngine === "gemini" ? (geminiReady ? "ok" : "warn") : (serverOnline || (localBackend === "cli" && model) ? "ok" : "warn")}">
-            <i></i>${activeEngine === "gemini" ? (geminiReady ? "目前使用：Gemini 雲端" : "目前使用：Gemini（待設金鑰）") : localBackend === "server" ? (serverOnline ? "目前使用：llama-server 常駐" : "目前使用：llama-server（離線）") : "目前使用：llama-cli 單次啟動"}
+          <div class="engine-dot ${activeDotCls}">
+            <i></i>${activeDotLabel}
           </div>
         </div>
         <div class="dual-engine-switch">
@@ -5327,12 +5418,55 @@
         ${testResult ? `<div class="engine-test-box ${testResult.ok ? "ok" : "err"}">${testResult.ok ? `<b>連線成功</b> · 引擎：${esc(testResult.engine)} · 模型：${esc(testResult.model || "—")} · 延遲：${Number(testResult.latency_ms || 0)} ms${testResult.eval_tokens_per_sec ? ` · ${Number(testResult.eval_tokens_per_sec).toFixed(1)} tok/s` : ""}${testResult.reply ? `<br>回覆：「${esc(testResult.reply)}」` : ""}` : `<b>連線失敗</b>：${esc(testResult.error || "未知錯誤")}`}</div>` : ""}
       </section>`;
 
+      const extInfo = state.engine?.external_api || {};
+      const extActive = state.settings.ai_engine === "external";
+      const extBaseVal = state.extApiBaseDraft || state.settings.api_base_url || extInfo.base_url || "";
+      const extModelVal = state.extApiModelDraft || state.settings.api_model || extInfo.model || "";
+      const extKeyReady = Boolean(extInfo.has_key);
+      const extKeyHint = extInfo.key_hint || "";
+      const extTest = state.extApiTestResult;
+      const extModelOptions = (state.extApiModels || []).map(id => `<option value="${esc(id)}"></option>`).join("");
+
+      const externalApiCard = `<section class="card ext-api-card">
+        <div class="dual-engine-head">
+          <div>
+            <div class="eyebrow">EXTERNAL OPENAI-COMPATIBLE API</div>
+            <h2>外部 OpenAI 相容 API 連線</h2>
+            <p>可切換至 OpenAI、OpenRouter、DeepSeek 或 Groq 等相容端點；金鑰僅由伺服器環境變數 <code>OPENAI_API_KEY</code> 安全讀取。</p>
+          </div>
+          <div class="ext-key-status ${extKeyReady ? "ok" : "warn"}">
+            ${extKeyReady ? `OPENAI_API_KEY 已設定（${esc(extKeyHint)}）` : "尚未設定 OPENAI_API_KEY"}
+          </div>
+        </div>
+        <div class="ext-preset-row">
+          <span class="hint">快速端點：</span>
+          <button type="button" class="chip" data-ext-preset="https://api.openai.com/v1|gpt-4o-mini">OpenAI</button>
+          <button type="button" class="chip" data-ext-preset="https://openrouter.ai/api/v1|openai/gpt-4o-mini">OpenRouter</button>
+          <button type="button" class="chip" data-ext-preset="https://api.deepseek.com/v1|deepseek-chat">DeepSeek</button>
+          <button type="button" class="chip" data-ext-preset="https://api.groq.com/openai/v1|llama-3.3-70b-versatile">Groq</button>
+        </div>
+        <div class="gen-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+          <label class="field">API Base URL<input id="ext-api-base" class="text-input" placeholder="https://api.openai.com/v1" value="${esc(extBaseVal)}"></label>
+          <label class="field">模型名稱<input id="ext-api-model" class="text-input" list="ext-api-model-list" placeholder="gpt-4o-mini / deepseek-chat" value="${esc(extModelVal)}"><datalist id="ext-api-model-list">${extModelOptions}</datalist></label>
+        </div>
+        <div class="integration-note" style="margin-top:10px">為保護金鑰安全，網頁介面不提供 API Key 輸入欄或明文儲存。請於 AI Studio 的 <strong>Settings &gt; Secrets</strong> 新增伺服器端環境變數 <code>OPENAI_API_KEY</code>（與 <code>GEMINI_API_KEY</code> 同級）。</div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="button ${extActive ? "secondary" : "primary"} small" data-action="save-ext-api" ${state.busy ? "disabled" : ""}>${extActive ? "更新外部 API 設定（目前啟用）" : "儲存並啟用外部 API"}</button>
+          ${extActive ? `<button type="button" class="button ghost small" data-action="disable-ext-api" ${state.busy ? "disabled" : ""}>切回 Gemini</button>` : ""}
+          <button type="button" class="button secondary small" data-action="fetch-ext-models" ${state.busy ? "disabled" : ""}>取得模型清單</button>
+          <button type="button" class="button secondary small" data-action="test-ext-api" ${state.busy ? "disabled" : ""}>測試外部 API 連線</button>
+        </div>
+        ${state.extApiModels?.length ? `<div class="muted" style="font-size:11.5px;margin-top:8px">已取得 ${state.extApiModels.length} 個可用模型，可直接於「模型名稱」欄位選取或輸入。</div>` : ""}
+        ${extTest ? `<div class="engine-test-box ${extTest.ok ? "ok" : "err"}" style="margin-top:10px">${extTest.ok ? `<b>連線成功</b> · 模型：${esc(extTest.model || "—")} · 延遲：${Number(extTest.latency_ms || 0)} ms${extTest.reply ? `<br>回覆：「${esc(extTest.reply)}」` : ""}` : `<b>連線失敗</b>：${esc(extTest.error || "未知錯誤")}`}</div>` : ""}
+      </section>`;
+
       return heading(
         "Dual Engine · 雙引擎與硬體",
-        "雲端 Gemini 與本機 llama-server 自由切換。",
-        "支援伺服器端 Gemini 部門級雙層路由與本機 llama-server 常駐 HTTP（KV Cache 重用）雙引擎，並保留 llama-cli 與 GGUF 硬體調校。"
+        "雲端 Gemini、外部相容 API 與本機引擎自由切換。",
+        "支援伺服器端 Gemini 路由、OpenAI 相容外部 API 代理（金鑰僅存於環境變數）與本機 llama-server / GGUF 硬體調校。"
       ) +
       dualEngineCard +
+      externalApiCard +
       enginePanel() +
       `<div class="grid integration-grid">
         <section class="card integration-card">
@@ -5465,6 +5599,115 @@
       </div>`;
     }
 
+    function chatPage() {
+      const team = state.team || [];
+      const rooms = state.chatRooms || [];
+      const activeRoom = rooms.find(r => r.id === state.chatRoomId) || rooms[0] || null;
+      if (activeRoom && state.chatRoomId !== activeRoom.id) state.chatRoomId = activeRoom.id;
+      const memberById = id => team.find(m => m.id === id);
+
+      const pickerHtml = (selectedIds, checkboxAttr) => `<div class="chat-picker-grid">${team.map(m => {
+        const checked = selectedIds.includes(m.id);
+        return `<label class="chat-picker-item">
+          <input type="checkbox" ${checkboxAttr}="${esc(m.id)}" ${checked ? "checked" : ""}>
+          <div>
+            <strong>${esc(m.name)}</strong><br>
+            <span class="muted" style="font-size:11px">${esc(m.department)}・${esc(m.title)}</span>
+          </div>
+        </label>`;
+      }).join("")}</div>`;
+
+      const createForm = state.chatCreateOpen ? `<section class="chat-form-card">
+        <div class="row-between"><strong>開啟新聊天室（選擇 1–4 位職員）</strong><button type="button" class="button ghost xs" data-action="chat-cancel-create">取消</button></div>
+        <label class="field">聊天室名稱（可留空，系統將自動命名）<input id="chat-create-title" class="text-input" placeholder="例如：第一章節奏討論會" value="${esc(state.chatCreateTitle)}"></label>
+        ${pickerHtml(state.chatCreateMembers.length ? state.chatCreateMembers : team.slice(0, 2).map(m => m.id), "data-chat-create-member")}
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" class="button small" data-action="chat-confirm-create">建立聊天室</button>
+        </div>
+      </section>` : "";
+
+      const editForm = (activeRoom && state.chatEditOpen) ? `<section class="chat-form-card" style="margin:12px 16px 0">
+        <div class="row-between"><strong>編輯聊天室與與會成員（1–4 位）</strong><button type="button" class="button ghost xs" data-action="chat-cancel-edit">取消</button></div>
+        <label class="field">房間名稱<input id="chat-edit-title" class="text-input" value="${esc(activeRoom.title)}"></label>
+        ${pickerHtml(activeRoom.participants || [], "data-chat-edit-member")}
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" class="button small" data-action="chat-confirm-edit">儲存設定</button>
+        </div>
+      </section>` : "";
+
+      const roomListHtml = rooms.length
+        ? rooms.map(r => `<button type="button" class="chat-room-item ${activeRoom && activeRoom.id === r.id ? "active" : ""}" data-chat-room="${esc(r.id)}">
+            <span class="chat-room-title">${esc(r.title)}</span>
+            <span class="chat-room-meta"><span>${(r.participants || []).length} 位成員</span><span>${(r.messages || []).length} 則</span></span>
+          </button>`).join("")
+        : `<div class="muted" style="font-size:12px;padding:18px 12px;text-align:center">尚無聊天室，點擊右上角新增討論房間。</div>`;
+
+      const threadHtml = !activeRoom
+        ? `<div class="empty"><div class="empty-box"><div class="empty-title">把工作室職員找來一起開會</div>挑選 1–4 位成員（如總編、主筆、設定師、毒舌責編），針對目前作品即時對談討論劇情。<br><button type="button" class="button small" style="margin-top:10px" data-action="chat-open-create">＋ 開新聊天室</button></div></div>`
+        : (activeRoom.messages || []).length
+          ? activeRoom.messages.map(msg => {
+              const isUser = msg.role === "user";
+              const initial = isUser ? "老" : (msg.member_name || "職").slice(0, 1);
+              const label = isUser ? "老闆" : `${msg.member_name}${msg.member_title ? `・${msg.member_title}` : ""}`;
+              return `<div class="chat-msg ${isUser ? "user" : "staff"}">
+                <div class="chat-avatar">${esc(initial)}</div>
+                <div class="chat-bubble-wrap">
+                  <div class="chat-sender">${esc(label)}</div>
+                  <div class="chat-bubble">${esc(msg.content)}</div>
+                </div>
+              </div>`;
+            }).join("")
+          : `<div class="empty" style="margin:auto"><div class="empty-box"><div class="empty-title">${esc(activeRoom.title)} 已就緒</div>在下方輸入你想討論的劇情、角色動機或節奏問題；每位與會職員會依自己個性輪流回覆。</div></div>`;
+
+      const mainPaneHtml = !activeRoom
+        ? `<section class="card chat-main-pane"><div class="chat-thread">${threadHtml}</div></section>`
+        : `<section class="card chat-main-pane">
+            <div class="chat-header">
+              <div style="min-width:0">
+                <div class="card-title">${esc(activeRoom.title)}</div>
+                <div class="chat-chip-row">${(activeRoom.participants || []).map(pid => {
+                  const m = memberById(pid);
+                  return `<span class="chat-member-chip">${esc(m ? `${m.name}（${m.title}）` : "已離職成員")}</span>`;
+                }).join("")}</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="button secondary xs" data-action="chat-open-edit" ${state.chatSending ? "disabled" : ""}>編輯房間</button>
+                <button type="button" class="button ghost xs" data-action="chat-delete-room" ${state.chatSending ? "disabled" : ""}>刪除</button>
+              </div>
+            </div>
+            ${editForm}
+            <div class="chat-thread" id="chat-thread">${threadHtml}</div>
+            <div class="chat-composer">
+              <div class="chip-row" style="margin-bottom:2px">
+                <span class="hint">討論開場：</span>
+                <button type="button" class="chip" data-chat-tpl="這一段劇情感覺有點卡關，請各自從你的職務角度提出 1 個最有張力且伴隨代價的推進方向。">卡關救場會</button>
+                <button type="button" class="chip" data-chat-tpl="幫我體檢這一章的開頭 300 字與章尾鉤子，哪些地方會讓讀者想滑走？">開頭鉤子體檢</button>
+                <button type="button" class="chip" data-chat-tpl="來腦力激盪兩個主角之間的互動潛台詞，怎樣讓衝突更自然不說教？">角色互動激盪</button>
+              </div>
+              <textarea id="chat-input" placeholder="輸入給職員們的訊息（Ctrl+Enter 快速送出）…" ${state.chatSending ? "disabled" : ""}>${esc(state.chatDraft)}</textarea>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <span class="hint">依序由 ${(activeRoom.participants || []).length} 位職員輪流回覆 · <code>Ctrl+Enter</code> 送出；失敗整輪不寫入且保留草稿。</span>
+                <button type="button" class="button small" data-action="chat-send" ${state.chatSending ? "disabled" : ""}>${state.chatSending ? "職員思考回覆中…" : "送出討論"}</button>
+              </div>
+            </div>
+          </section>`;
+
+      return heading(
+        "Chat · 職員聊天室",
+        "把你的寫作團隊叫來開圓桌會議。",
+        "邀請 1–4 位工作室職員與你即時角色扮演討論作品；對話會自動參考目前作品標題、故事聖經節錄與各人性格，每本作品各自保存紀錄。",
+        `<button type="button" class="button" data-action="chat-open-create" ${state.chatSending ? "disabled" : ""}>＋ 開新聊天室</button>`
+      ) +
+      createForm +
+      `<div class="chat-shell">
+        <aside class="card chat-rooms-pane">
+          <div class="card-head"><div><div class="card-title">討論室（${rooms.length}）</div><div class="card-sub">目前作品獨立保存</div></div></div>
+          <div class="chat-room-list">${roomListHtml}</div>
+        </aside>
+        ${mainPaneHtml}
+      </div>`;
+    }
+
     function render() {
       const pages = {
         home: ["工作室總覽", homePage],
@@ -5472,6 +5715,7 @@
         outline: ["三級大綱", outlinePage],
         bible: ["故事聖經", biblePage],
         review: ["閱讀與檢討", reviewPage],
+        chat: ["職員聊天室", chatPage],
         sop: ["製作看板/SOP", sopPage],
         audit: ["工作室健檢", auditPage],
         team: ["工作室編制", teamPage],
@@ -5483,6 +5727,10 @@
       bind();
       startMiniStudioLoop();
       drawMiniStudioFrame(0.016);
+      if (state.page === "chat") {
+        const thread = document.getElementById("chat-thread");
+        if (thread) thread.scrollTop = thread.scrollHeight;
+      }
     }
 
     function bind() {
@@ -5522,6 +5770,38 @@
         state.page = "outline";
         render();
       }));
+      document.querySelectorAll("[data-chat-room]").forEach(el => el.addEventListener("click", () => {
+        if (state.chatSending) return;
+        state.chatRoomId = el.dataset.chatRoom;
+        state.chatEditOpen = false;
+        render();
+      }));
+      document.getElementById("chat-input")?.addEventListener("input", (event) => {
+        state.chatDraft = event.target.value;
+      });
+      document.getElementById("chat-input")?.addEventListener("keydown", (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          sendChatMessageAction(null);
+        }
+      });
+      document.querySelectorAll("[data-chat-tpl]").forEach(el => el.addEventListener("click", () => {
+        const text = String(el.dataset.chatTpl || "");
+        state.chatDraft = text;
+        const input = document.getElementById("chat-input");
+        if (input) { input.value = text; input.focus(); }
+      }));
+      document.querySelectorAll("[data-ext-preset]").forEach(el => el.addEventListener("click", () => {
+        const [url, mdl] = String(el.dataset.extPreset || "|").split("|");
+        state.extApiBaseDraft = url || "";
+        state.extApiModelDraft = mdl || "";
+        const b = document.getElementById("ext-api-base");
+        const m = document.getElementById("ext-api-model");
+        if (b) b.value = state.extApiBaseDraft;
+        if (m) m.value = state.extApiModelDraft;
+      }));
+      document.getElementById("ext-api-base")?.addEventListener("input", (e) => { state.extApiBaseDraft = e.target.value; });
+      document.getElementById("ext-api-model")?.addEventListener("input", (e) => { state.extApiModelDraft = e.target.value; });
       document.getElementById("book-select")?.addEventListener("change", (event) => {
         const value = event.target.value;
         if (value === "__new__") {
@@ -6305,6 +6585,18 @@
         if (action === "switch-engine-local") return await switchAiEngine(button, "local");
         if (action === "save-ai-engine") return await saveAiEngineSettings(button);
         if (action === "test-ai-engine") return await testAiEngine(button);
+        if (action === "save-ext-api") return await saveExternalApiSettings(button, true);
+        if (action === "disable-ext-api") return await saveExternalApiSettings(button, false);
+        if (action === "fetch-ext-models") return await fetchExternalApiModels(button);
+        if (action === "test-ext-api") return await testExternalApi(button);
+        if (action === "chat-open-create") { state.chatCreateOpen = true; state.chatCreateTitle = ""; state.chatCreateMembers = (state.team || []).slice(0, 2).map(m => m.id); return render(); }
+        if (action === "chat-cancel-create") { state.chatCreateOpen = false; return render(); }
+        if (action === "chat-confirm-create") return await createChatRoomAction(button);
+        if (action === "chat-open-edit") { state.chatEditOpen = true; return render(); }
+        if (action === "chat-cancel-edit") { state.chatEditOpen = false; return render(); }
+        if (action === "chat-confirm-edit") return await updateChatRoomAction(button);
+        if (action === "chat-delete-room") return await deleteChatRoomAction(button);
+        if (action === "chat-send") return await sendChatMessageAction(button);
         if (action === "start-llama-server") return await startLlamaServer(button);
         if (action === "stop-llama-server") return await stopLlamaServer(button);
         if (action === "load-model") return await loadModel(button);
@@ -6318,6 +6610,148 @@
         if (action === "export-all") return exportFullManuscript();
       } catch (error) {
         toast(error.message || "發生未知錯誤", true);
+      }
+    }
+
+    async function createChatRoomAction(button) {
+      const title = (document.getElementById("chat-create-title")?.value || "").trim();
+      const participants = [...document.querySelectorAll("[data-chat-create-member]:checked")].map(el => el.dataset.chatCreateMember);
+      if (!participants.length || participants.length > 4) return toast("請選擇 1 至 4 位職員加入聊天室。", true);
+      if (button) button.disabled = true;
+      try {
+        const res = await api("/api/chat/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, participants }) });
+        state.chatRooms = res.rooms || [];
+        state.chatRoomId = res.room?.id || state.chatRoomId;
+        state.chatCreateOpen = false;
+        state.chatCreateTitle = "";
+        render();
+        toast(`已開啟聊天室「${res.room?.title || "新房間"}」。`);
+      } finally {
+        if (button && button.isConnected) button.disabled = false;
+      }
+    }
+
+    async function updateChatRoomAction(button) {
+      const room = (state.chatRooms || []).find(r => r.id === state.chatRoomId);
+      if (!room) return;
+      const title = (document.getElementById("chat-edit-title")?.value || "").trim();
+      const participants = [...document.querySelectorAll("[data-chat-edit-member]:checked")].map(el => el.dataset.chatEditMember);
+      if (!title) return toast("聊天室名稱不可空白。", true);
+      if (!participants.length || participants.length > 4) return toast("請保留 1 至 4 位職員。", true);
+      if (button) button.disabled = true;
+      try {
+        const res = await api(`/api/chat/rooms/${encodeURIComponent(room.id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, participants }) });
+        state.chatRooms = res.rooms || [];
+        state.chatEditOpen = false;
+        render();
+        toast("聊天室設定已更新。");
+      } finally {
+        if (button && button.isConnected) button.disabled = false;
+      }
+    }
+
+    async function deleteChatRoomAction(button) {
+      const room = (state.chatRooms || []).find(r => r.id === state.chatRoomId);
+      if (!room) return;
+      if (!confirm(`確定要刪除聊天室「${room.title}」及其對話紀錄嗎？`)) return;
+      if (button) button.disabled = true;
+      try {
+        const res = await api(`/api/chat/rooms/${encodeURIComponent(room.id)}`, { method: "DELETE" });
+        state.chatRooms = res.rooms || [];
+        state.chatRoomId = state.chatRooms[0]?.id || null;
+        state.chatEditOpen = false;
+        render();
+        toast("聊天室已刪除。");
+      } finally {
+        if (button && button.isConnected) button.disabled = false;
+      }
+    }
+
+    async function sendChatMessageAction(button) {
+      const room = (state.chatRooms || []).find(r => r.id === state.chatRoomId);
+      if (!room || state.chatSending) return;
+      const input = document.getElementById("chat-input");
+      const content = (input?.value ?? state.chatDraft ?? "").trim();
+      state.chatDraft = content;
+      if (!content) return toast("請先輸入訊息內容。", true);
+      state.chatSending = true;
+      if (button) button.disabled = true;
+      render();
+      try {
+        const res = await api(`/api/chat/rooms/${encodeURIComponent(room.id)}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content, language: state.language }),
+        });
+        state.chatRooms = res.rooms || [];
+        state.chatDraft = "";
+        recordActivity(`在「${res.room?.title || room.title}」完成一輪職員討論`, "chat");
+      } catch (err) {
+        toast(err.message || "回覆失敗，整輪對話未寫入，已保留草稿。", true);
+      } finally {
+        state.chatSending = false;
+        render();
+      }
+    }
+
+    async function saveExternalApiSettings(button, enabled) {
+      const base_url = (document.getElementById("ext-api-base")?.value ?? state.extApiBaseDraft ?? "").trim();
+      const model = (document.getElementById("ext-api-model")?.value ?? state.extApiModelDraft ?? "").trim();
+      state.extApiBaseDraft = base_url;
+      state.extApiModelDraft = model;
+      if (button) button.disabled = true;
+      try {
+        const res = await api("/api/settings/api", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled, base_url, model }),
+        });
+        state.settings = { ...state.settings, ...(res.settings || {}) };
+        if (res.engine) state.engine = res.engine;
+        render();
+        toast(enabled ? "已儲存並切換至外部 OpenAI 相容 API。" : "已切回 Gemini 雲端引擎。");
+      } finally {
+        if (button && button.isConnected) button.disabled = false;
+      }
+    }
+
+    async function fetchExternalApiModels(button) {
+      const base_url = (document.getElementById("ext-api-base")?.value ?? state.extApiBaseDraft ?? "").trim();
+      state.extApiBaseDraft = base_url;
+      if (button) button.disabled = true;
+      try {
+        const res = await api("/api/settings/api/models", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ base_url }),
+        });
+        state.extApiModels = res.models || [];
+        render();
+        toast(`已取得 ${state.extApiModels.length} 個模型。`);
+      } finally {
+        if (button && button.isConnected) button.disabled = false;
+      }
+    }
+
+    async function testExternalApi(button) {
+      const base_url = (document.getElementById("ext-api-base")?.value ?? state.extApiBaseDraft ?? "").trim();
+      const model = (document.getElementById("ext-api-model")?.value ?? state.extApiModelDraft ?? "").trim();
+      state.extApiBaseDraft = base_url;
+      state.extApiModelDraft = model;
+      if (button) button.disabled = true;
+      try {
+        const res = await api("/api/settings/api/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ base_url, model }),
+        });
+        state.extApiTestResult = { ok: true, ...res };
+        toast(`外部 API 連線成功（${res.latency_ms} ms）。`);
+      } catch (err) {
+        state.extApiTestResult = { ok: false, error: err.message || "連線失敗" };
+        toast(err.message || "外部 API 連線測試失敗", true);
+      } finally {
+        render();
       }
     }
 
@@ -7635,9 +8069,10 @@
     }
 
     async function saveAiEngineSettings(button) {
+      const cur = state.settings.ai_engine;
       const payload = {
         ...readDualEngineForm(),
-        ai_engine: state.settings.ai_engine === "local" ? "local" : "gemini",
+        ai_engine: cur === "local" ? "local" : cur === "external" ? "external" : "gemini",
       };
       if (button) button.disabled = true;
       try {
@@ -7647,9 +8082,9 @@
         state.settings = { ...state.settings, ...(result.settings || {}) };
         state.engine = result.engine || await api("/api/engine").catch(() => state.engine);
         render();
-        toast("雙引擎設定已儲存。");
+        toast("引擎設定已儲存。");
       } catch (error) {
-        toast(error.message || "儲存雙引擎設定失敗", true);
+        toast(error.message || "儲存引擎設定失敗", true);
         if (button) button.disabled = false;
       }
     }
@@ -7657,14 +8092,15 @@
     async function testAiEngine(button) {
       if (state.busy || state.generating) return toast("AI 引擎忙碌中，請稍候。", true);
       const form = readDualEngineForm();
-      const engine = state.settings.ai_engine === "local" ? "local" : "gemini";
+      const cur = state.settings.ai_engine;
+      const engine = cur === "local" ? "local" : cur === "external" ? "external" : "gemini";
       state.busy = true;
       if (button) { button.disabled = true; button.textContent = "測試連線中…"; }
       try {
         const res = await api("/api/ai/test", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ engine, ...form }),
+          body: JSON.stringify({ engine, ...form, api_base_url: state.settings.api_base_url, api_model: state.settings.api_model }),
         });
         state.aiTestResult = { ok: true, ...res };
         state.engine = await api("/api/engine").catch(() => state.engine);
