@@ -1,0 +1,6 @@
+{
+  "name": "紙鳶 Studio · Rust Writing Studio",
+  "description": "繁體中文長篇／輕小說寫作工作室：故事聖經、三級大綱、角色編制、讀稿室退修與雙引擎 AI 創作",
+  "requestFramePermissions": [],
+  "capabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
