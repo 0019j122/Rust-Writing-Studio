@@ -2768,8 +2768,8 @@ pub(crate) async fn save_tracker_character(
     Json(request): Json<CharacterRequest>,
 ) -> Result<Json<Value>, ApiError> {
     let name = request.name.trim().to_owned();
-    if name.is_empty() || name.chars().count() > 60 {
-        return Err(ApiError::bad_request("角色名稱必填，且需在 60 字以內。"));
+    if name.is_empty() || name.chars().count() > 80 {
+        return Err(ApiError::bad_request("角色名稱必填，且需在 80 字以內。"));
     }
     let mut tracker = read_tracker(&state.book_root()).await;
     let now = now_seconds();
@@ -2783,23 +2783,57 @@ pub(crate) async fn save_tracker_character(
         .as_ref()
         .and_then(|wanted| tracker.characters.iter().position(|item| &item.id == wanted));
     let affection = request.affection.clamp(-100, 100);
+    let notes = request.notes.or(request.note);
+    let clean = |value: &Option<String>, limit: usize| {
+        truncate_chars(value.as_deref().unwrap_or("").trim(), limit)
+    };
     let saved = if let Some(index) = existing {
         let item = &mut tracker.characters[index];
         item.name = name;
-        item.role = truncate_chars(request.role.trim(), 80);
-        item.status = truncate_chars(request.status.trim(), 200);
+        item.role = truncate_chars(request.role.trim(), 100);
+        if let Some(value) = request.archetype {
+            item.archetype = truncate_chars(value.trim(), 80);
+        }
+        if let Some(value) = request.age {
+            item.age = truncate_chars(value.trim(), 40);
+        }
+        if let Some(value) = request.appearance {
+            item.appearance = truncate_chars(value.trim(), 500);
+        }
+        if let Some(value) = request.personality {
+            item.personality = truncate_chars(value.trim(), 500);
+        }
+        if let Some(value) = request.goal {
+            item.goal = truncate_chars(value.trim(), 400);
+        }
+        if let Some(value) = request.weakness {
+            item.weakness = truncate_chars(value.trim(), 400);
+        }
+        if let Some(value) = request.relationship {
+            item.relationship = truncate_chars(value.trim(), 400);
+        }
+        item.status = truncate_chars(request.status.trim(), 240);
         item.affection = affection;
-        item.notes = truncate_chars(request.notes.trim(), 800);
+        if let Some(value) = notes {
+            item.notes = truncate_chars(value.trim(), 800);
+        }
         item.updated = now;
         item.clone()
     } else {
         let item = TrackerCharacter {
             id: format!("char-{}", now_millis()),
             name,
-            role: truncate_chars(request.role.trim(), 80),
-            status: truncate_chars(request.status.trim(), 200),
+            role: truncate_chars(request.role.trim(), 100),
+            archetype: clean(&request.archetype, 80),
+            age: clean(&request.age, 40),
+            appearance: clean(&request.appearance, 500),
+            personality: clean(&request.personality, 500),
+            goal: clean(&request.goal, 400),
+            weakness: clean(&request.weakness, 400),
+            relationship: clean(&request.relationship, 400),
+            status: truncate_chars(request.status.trim(), 240),
             affection,
-            notes: truncate_chars(request.notes.trim(), 800),
+            notes: truncate_chars(notes.as_deref().unwrap_or("").trim(), 800),
             updated: now,
         };
         tracker.characters.push(item.clone());
@@ -2809,6 +2843,113 @@ pub(crate) async fn save_tracker_character(
     Ok(Json(json!({
         "ok": true,
         "item": saved,
+        "character": saved,
+        "characters": tracker.characters,
+    })))
+}
+
+pub(crate) async fn import_tracker_characters(
+    State(state): State<AppState>,
+    Json(request): Json<CharactersImportRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let mut tracker = read_tracker(&state.book_root()).await;
+    let now = now_seconds();
+    let mut added = 0usize;
+    let mut updated = 0usize;
+    let millis = now_millis();
+    for (index, raw) in request.characters.iter().take(50).enumerate() {
+        let name = raw
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim();
+        if name.is_empty() {
+            continue;
+        }
+        let name = truncate_chars(name, 80);
+        let field = |key: &str, limit: usize| -> Option<String> {
+            raw.get(key).and_then(Value::as_str).map(|value| {
+                let trimmed = value.trim();
+                if trimmed.is_empty() {
+                    String::new()
+                } else {
+                    truncate_chars(trimmed, limit)
+                }
+            })
+        };
+        let note_field = raw
+            .get("notes")
+            .and_then(Value::as_str)
+            .or_else(|| raw.get("note").and_then(Value::as_str));
+        if let Some(item) = tracker.characters.iter_mut().find(|item| item.name == name) {
+            if let Some(value) = field("role", 100) {
+                item.role = value;
+            }
+            if let Some(value) = field("archetype", 80) {
+                item.archetype = value;
+            }
+            if let Some(value) = field("age", 40) {
+                item.age = value;
+            }
+            if let Some(value) = field("appearance", 500) {
+                item.appearance = value;
+            }
+            if let Some(value) = field("personality", 500) {
+                item.personality = value;
+            }
+            if let Some(value) = field("goal", 400) {
+                item.goal = value;
+            }
+            if let Some(value) = field("weakness", 400) {
+                item.weakness = value;
+            }
+            if let Some(value) = field("relationship", 400) {
+                item.relationship = value;
+            }
+            if let Some(value) = field("status", 240) {
+                item.status = value;
+            }
+            if let Some(value) = note_field {
+                item.notes = truncate_chars(value.trim(), 800);
+            }
+            item.updated = now;
+            updated += 1;
+        } else {
+            let id = raw
+                .get("id")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("char-{millis}-{index}"));
+            tracker.characters.push(TrackerCharacter {
+                id,
+                name,
+                role: field("role", 100).unwrap_or_default(),
+                archetype: field("archetype", 80).unwrap_or_default(),
+                age: field("age", 40).unwrap_or_default(),
+                appearance: field("appearance", 500).unwrap_or_default(),
+                personality: field("personality", 500).unwrap_or_default(),
+                goal: field("goal", 400).unwrap_or_default(),
+                weakness: field("weakness", 400).unwrap_or_default(),
+                relationship: field("relationship", 400).unwrap_or_default(),
+                status: field("status", 240).unwrap_or_default(),
+                affection: raw
+                    .get("affection")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+                    .clamp(-100, 100) as i32,
+                notes: truncate_chars(note_field.unwrap_or("").trim(), 800),
+                updated: now,
+            });
+            added += 1;
+        }
+    }
+    persist_tracker(&state.book_root(), &tracker).await?;
+    Ok(Json(json!({
+        "ok": true,
+        "added": added,
+        "updated": updated,
         "characters": tracker.characters,
     })))
 }

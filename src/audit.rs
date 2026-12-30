@@ -996,6 +996,10 @@ mod tests {
             updated: Some(1),
             status: status.to_owned(),
             order: None,
+            pov: String::new(),
+            scene_time: String::new(),
+            location: String::new(),
+            notes: String::new(),
         }
     }
 

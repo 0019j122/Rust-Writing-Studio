@@ -1046,6 +1046,10 @@ struct Chapter {
     updated: Option<u64>,
     status: String,
     order: Option<u32>,
+    pov: String,
+    scene_time: String,
+    location: String,
+    notes: String,
 }
 
 #[derive(Deserialize)]
@@ -1058,6 +1062,10 @@ struct NewChapter {
 struct SaveChapter {
     title: String,
     content: String,
+    pov: Option<String>,
+    scene_time: Option<String>,
+    location: Option<String>,
+    notes: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1539,6 +1547,20 @@ struct TrackerCharacter {
     #[serde(default)]
     role: String,
     #[serde(default)]
+    archetype: String,
+    #[serde(default)]
+    age: String,
+    #[serde(default)]
+    appearance: String,
+    #[serde(default)]
+    personality: String,
+    #[serde(default)]
+    goal: String,
+    #[serde(default)]
+    weakness: String,
+    #[serde(default)]
+    relationship: String,
+    #[serde(default)]
     status: String,
     #[serde(default)]
     affection: i32,
@@ -1592,11 +1614,33 @@ struct CharacterRequest {
     #[serde(default)]
     role: String,
     #[serde(default)]
+    archetype: Option<String>,
+    #[serde(default)]
+    age: Option<String>,
+    #[serde(default)]
+    appearance: Option<String>,
+    #[serde(default)]
+    personality: Option<String>,
+    #[serde(default)]
+    goal: Option<String>,
+    #[serde(default)]
+    weakness: Option<String>,
+    #[serde(default)]
+    relationship: Option<String>,
+    #[serde(default)]
     status: String,
     #[serde(default)]
     affection: i32,
     #[serde(default)]
-    notes: String,
+    note: Option<String>,
+    #[serde(default)]
+    notes: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct CharactersImportRequest {
+    #[serde(default)]
+    characters: Vec<Value>,
 }
 
 #[derive(Deserialize)]
@@ -1834,9 +1878,13 @@ async fn main() {
         .route("/api/health", get(|| async { Json(json!({"ok": true})) }))
         .route("/api/books", get(list_books).post(create_book))
         .route("/api/books/select", post(select_book))
+        .route("/api/books/import", post(import_book_backup))
+        .route("/api/books/{id}/backup", get(backup_book))
         .route("/api/books/{id}", put(rename_book).delete(delete_book))
         .route("/api/workspace", get(workspace))
         .route("/api/audit", get(workspace_audit))
+        .route("/api/search", get(search_workspace))
+        .route("/api/search/replace", post(replace_in_workspace))
         .route("/api/chapter", post(create_chapter))
         .route(
             "/api/chapter/{id}",
@@ -1844,6 +1892,18 @@ async fn main() {
         )
         .route("/api/chapter/{id}/status", post(set_chapter_status))
         .route("/api/chapter/order", post(set_chapter_order))
+        .route(
+            "/api/chapter/{id}/snapshots",
+            get(list_chapter_snapshots).post(create_chapter_snapshot),
+        )
+        .route(
+            "/api/chapter/{id}/snapshots/{snap_id}",
+            get(get_chapter_snapshot).delete(delete_chapter_snapshot),
+        )
+        .route(
+            "/api/chapter/{id}/snapshots/{snap_id}/restore",
+            post(restore_chapter_snapshot),
+        )
         .route("/api/team", post(studio::create_team_member))
         .route(
             "/api/team/{id}",
@@ -1867,6 +1927,10 @@ async fn main() {
         .route(
             "/api/tracker/character/{id}",
             delete(studio::delete_tracker_character),
+        )
+        .route(
+            "/api/tracker/characters/import",
+            post(studio::import_tracker_characters),
         )
         .route("/api/chat/rooms", post(studio::create_chat_room))
         .route(
@@ -3258,6 +3322,13 @@ async fn load_chapters(root: &FsPath) -> Result<Vec<Chapter>, ApiError> {
                 .and_then(|v| v.get("order"))
                 .and_then(|v| v.as_u64())
                 .map(|v| v as u32);
+            let meta_text = |key: &str| {
+                entry_meta
+                    .and_then(|v| v.get(key))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_owned()
+            };
             chapters.push(Chapter {
                 title: content
                     .lines()
@@ -3275,6 +3346,10 @@ async fn load_chapters(root: &FsPath) -> Result<Vec<Chapter>, ApiError> {
                     .map(|duration| duration.as_secs()),
                 status,
                 order,
+                pov: meta_text("pov"),
+                scene_time: meta_text("scene_time"),
+                location: meta_text("location"),
+                notes: meta_text("notes"),
                 content,
             });
         }
@@ -3427,6 +3502,7 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
         &outline,
         model_file_exists(&settings),
     );
+    let analytics = compute_book_analytics(&chapters, &outline, &tracker);
     let lore_pending: Vec<LoreSuggestion> = lore
         .suggestions
         .into_iter()
@@ -3460,6 +3536,7 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
         "reviews_latest": reviews.latest,
         "review_summary": review_summary(&reviews),
         "audit": audit_report,
+        "analytics": analytics,
         "chat_rooms": chat.rooms,
     })))
 }
@@ -3490,7 +3567,17 @@ async fn create_chapter(
         .max()
         .map(|m| m + 1)
         .unwrap_or(0) as u32;
-    meta.insert(id.clone(), json!({"status":"draft", "order": next_order}));
+    meta.insert(
+        id.clone(),
+        json!({
+            "status": "draft",
+            "order": next_order,
+            "pov": "",
+            "scene_time": "",
+            "location": "",
+            "notes": ""
+        }),
+    );
     let _ = persist_chapter_meta(&state.book_root(), &meta).await;
     let initial_words = count_non_ws(&strip_heading(&content)) as i64;
     if initial_words > 0 {
@@ -3504,6 +3591,10 @@ async fn create_chapter(
         updated: Some(now_seconds()),
         status: "draft".to_owned(),
         order: Some(next_order),
+        pov: String::new(),
+        scene_time: String::new(),
+        location: String::new(),
+        notes: String::new(),
     }))
 }
 
@@ -3532,6 +3623,29 @@ async fn save_chapter(
         .await
         .map_err(ApiError::internal)?;
     record_daily_delta(&state.book_root(), new_words - old_words).await;
+    if request.pov.is_some()
+        || request.scene_time.is_some()
+        || request.location.is_some()
+        || request.notes.is_some()
+    {
+        let mut meta = read_chapter_meta(&state.book_root()).await;
+        let entry = meta.entry(id.clone()).or_insert_with(|| json!({}));
+        if let Some(obj) = entry.as_object_mut() {
+            let mut set_field = |key: &str, value: &Option<String>, limit: usize| {
+                if let Some(raw) = value {
+                    obj.insert(
+                        key.to_owned(),
+                        Value::String(truncate_chars(raw.trim(), limit)),
+                    );
+                }
+            };
+            set_field("pov", &request.pov, 80);
+            set_field("scene_time", &request.scene_time, 80);
+            set_field("location", &request.location, 120);
+            set_field("notes", &request.notes, 1000);
+        }
+        persist_chapter_meta(&state.book_root(), &meta).await?;
+    }
     Ok(Json(json!({
         "ok": true,
         "words": content.chars().filter(|ch| !ch.is_whitespace()).count(),
@@ -3567,6 +3681,8 @@ async fn delete_chapter(
             if had_outline || had_options {
                 let _ = persist_outline(&state.book_root(), &outline).await;
             }
+            let snapshots_dir = state.book_root().join("snapshots").join(&id);
+            let _ = fs::remove_dir_all(snapshots_dir).await;
             Ok(Json(json!({ "ok": true })))
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -3663,6 +3779,1173 @@ async fn save_bible(
         .await
         .map_err(ApiError::internal)?;
     Ok(Json(json!({"ok": true})))
+}
+
+
+// ---------------------------------------------------------------------------
+// 版本快照、全書檢索／安全取代、作品備份匯入與寫作分析
+// ---------------------------------------------------------------------------
+
+fn valid_chapter_key(id: &str) -> bool {
+    !id.is_empty() && id.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-')
+}
+
+fn valid_snapshot_key(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 80
+        && id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct SnapshotRecord {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    label: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    body: String,
+    #[serde(default)]
+    content: String,
+    #[serde(default)]
+    words: usize,
+    #[serde(default)]
+    created: u64,
+}
+
+impl SnapshotRecord {
+    fn body_text(&self) -> String {
+        if self.content.trim().is_empty() {
+            self.body.clone()
+        } else {
+            strip_heading(&self.content)
+        }
+    }
+
+    fn meta_json(&self) -> Value {
+        json!({
+            "id": self.id,
+            "label": self.label,
+            "title": self.title,
+            "words": self.words,
+            "created": self.created,
+        })
+    }
+
+    fn preview_json(&self) -> Value {
+        json!({
+            "id": self.id,
+            "label": self.label,
+            "title": self.title,
+            "body": self.body_text(),
+            "content": self.content,
+            "words": self.words,
+            "created": self.created,
+        })
+    }
+}
+
+fn snapshot_dir(root: &FsPath, chapter_id: &str) -> Result<PathBuf, ApiError> {
+    if !valid_chapter_key(chapter_id) {
+        return Err(ApiError::bad_request("無效的章節識別碼。"));
+    }
+    Ok(root.join("snapshots").join(chapter_id))
+}
+
+async fn read_snapshot_records(root: &FsPath, chapter_id: &str) -> Vec<SnapshotRecord> {
+    let Ok(dir) = snapshot_dir(root, chapter_id) else {
+        return Vec::new();
+    };
+    let Ok(mut entries) = fs::read_dir(&dir).await else {
+        return Vec::new();
+    };
+    let mut records = Vec::new();
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        if entry.path().extension().is_none_or(|ext| ext != "json") {
+            continue;
+        }
+        let Ok(bytes) = fs::read(entry.path()).await else {
+            continue;
+        };
+        if let Ok(record) = serde_json::from_slice::<SnapshotRecord>(&bytes) {
+            if !record.id.trim().is_empty() {
+                records.push(record);
+            }
+        }
+    }
+    records.sort_by(|left, right| {
+        right
+            .created
+            .cmp(&left.created)
+            .then_with(|| right.id.cmp(&left.id))
+    });
+    records
+}
+
+async fn snapshot_list_json(root: &FsPath, chapter_id: &str) -> Vec<Value> {
+    read_snapshot_records(root, chapter_id)
+        .await
+        .iter()
+        .map(SnapshotRecord::meta_json)
+        .collect()
+}
+
+async fn create_snapshot_record(
+    root: &FsPath,
+    chapter_id: &str,
+    label: &str,
+    title: &str,
+    body: &str,
+) -> Result<SnapshotRecord, ApiError> {
+    let dir = snapshot_dir(root, chapter_id)?;
+    fs::create_dir_all(&dir).await.map_err(ApiError::internal)?;
+    let clean_title = if title.trim().is_empty() {
+        "未命名章節".to_owned()
+    } else {
+        truncate_chars(&title.trim().replace(['\n', '\r'], " "), 120)
+    };
+    let clean_label = if label.trim().is_empty() {
+        "手動備份".to_owned()
+    } else {
+        truncate_chars(label.trim(), 120)
+    };
+    let clean_body = strip_heading(body);
+    let full = format!("# {clean_title}\n\n{clean_body}");
+    let millis = now_millis();
+    let mut id = format!("snap-{millis}");
+    let mut suffix = 1u32;
+    while dir.join(format!("{id}.json")).exists() {
+        id = format!("snap-{millis}-{suffix}");
+        suffix += 1;
+    }
+    let record = SnapshotRecord {
+        id,
+        label: clean_label,
+        title: clean_title,
+        words: count_non_ws(&clean_body),
+        body: clean_body,
+        content: full,
+        created: now_seconds(),
+    };
+    write_json_file(&dir.join(format!("{}.json", record.id)), &record).await?;
+    const MAX_SNAPSHOTS: usize = 25;
+    let records = read_snapshot_records(root, chapter_id).await;
+    for old in records.into_iter().skip(MAX_SNAPSHOTS) {
+        let _ = fs::remove_file(dir.join(format!("{}.json", old.id))).await;
+    }
+    Ok(record)
+}
+
+#[derive(Deserialize)]
+struct CreateSnapshotRequest {
+    #[serde(default)]
+    label: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    content: String,
+}
+
+async fn list_chapter_snapshots(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    let root = state.book_root();
+    chapter_path(&state, &id)?;
+    Ok(Json(json!({
+        "ok": true,
+        "snapshots": snapshot_list_json(&root, &id).await,
+    })))
+}
+
+async fn create_chapter_snapshot(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(request): Json<CreateSnapshotRequest>,
+) -> Result<Json<Value>, ApiError> {
+    chapter_path(&state, &id)?;
+    let root = state.book_root();
+    let (title, file_body) = load_chapter_file(&state, &id)
+        .await
+        .unwrap_or_else(|_| (String::from("未命名章節"), String::new()));
+    let title = if request.title.trim().is_empty() {
+        title
+    } else {
+        request.title.trim().to_owned()
+    };
+    let label = if request.label.trim().is_empty() {
+        "手動備份".to_owned()
+    } else {
+        request.label
+    };
+    let body = if request.content.trim().is_empty() {
+        file_body
+    } else {
+        request.content
+    };
+    let record = create_snapshot_record(&root, &id, &label, &title, &body).await?;
+    Ok(Json(json!({
+        "ok": true,
+        "snapshot": record.preview_json(),
+        "snapshots": snapshot_list_json(&root, &id).await,
+    })))
+}
+
+async fn get_chapter_snapshot(
+    State(state): State<AppState>,
+    Path((id, snap_id)): Path<(String, String)>,
+) -> Result<Json<Value>, ApiError> {
+    chapter_path(&state, &id)?;
+    if !valid_snapshot_key(&snap_id) {
+        return Err(ApiError::bad_request("無效的快照識別碼。"));
+    }
+    let dir = snapshot_dir(&state.book_root(), &id)?;
+    let path = dir.join(format!("{snap_id}.json"));
+    let bytes = fs::read(&path)
+        .await
+        .map_err(|_| ApiError::bad_request("找不到這份版本快照。"))?;
+    let record: SnapshotRecord = serde_json::from_slice(&bytes)
+        .map_err(|_| ApiError::bad_request("快照檔案格式無效。"))?;
+    Ok(Json(json!({
+        "ok": true,
+        "snapshot": record.preview_json(),
+    })))
+}
+
+async fn delete_chapter_snapshot(
+    State(state): State<AppState>,
+    Path((id, snap_id)): Path<(String, String)>,
+) -> Result<Json<Value>, ApiError> {
+    chapter_path(&state, &id)?;
+    if !valid_snapshot_key(&snap_id) {
+        return Err(ApiError::bad_request("無效的快照識別碼。"));
+    }
+    let root = state.book_root();
+    let dir = snapshot_dir(&root, &id)?;
+    let path = dir.join(format!("{snap_id}.json"));
+    match fs::remove_file(&path).await {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(ApiError::bad_request("找不到這份版本快照。"));
+        }
+        Err(error) => return Err(ApiError::internal(error)),
+    }
+    Ok(Json(json!({
+        "ok": true,
+        "snapshots": snapshot_list_json(&root, &id).await,
+    })))
+}
+
+async fn restore_chapter_snapshot(
+    State(state): State<AppState>,
+    Path((id, snap_id)): Path<(String, String)>,
+) -> Result<Json<Value>, ApiError> {
+    let path = chapter_path(&state, &id)?;
+    if !valid_snapshot_key(&snap_id) {
+        return Err(ApiError::bad_request("無效的快照識別碼。"));
+    }
+    let root = state.book_root();
+    let dir = snapshot_dir(&root, &id)?;
+    let snap_path = dir.join(format!("{snap_id}.json"));
+    let bytes = fs::read(&snap_path)
+        .await
+        .map_err(|_| ApiError::bad_request("找不到這份版本快照。"))?;
+    let record: SnapshotRecord = serde_json::from_slice(&bytes)
+        .map_err(|_| ApiError::bad_request("快照檔案格式無效。"))?;
+    let current_raw = fs::read_to_string(&path).await.unwrap_or_default();
+    let current_title = current_raw
+        .lines()
+        .next()
+        .unwrap_or("未命名章節")
+        .trim_start_matches('#')
+        .trim()
+        .to_owned();
+    let current_body = strip_heading(&current_raw);
+    if !current_raw.trim().is_empty() {
+        let _ = create_snapshot_record(
+            &root,
+            &id,
+            "還原前自動備份",
+            &current_title,
+            &current_body,
+        )
+        .await;
+    }
+    let restored_title = if record.title.trim().is_empty() {
+        "未命名章節".to_owned()
+    } else {
+        record.title.trim().replace(['\n', '\r'], " ")
+    };
+    let restored_body = record.body_text();
+    let content = format!("# {restored_title}\n\n{restored_body}");
+    let old_words = count_non_ws(&current_body) as i64;
+    let new_words = count_non_ws(&restored_body) as i64;
+    fs::write(&path, content).await.map_err(ApiError::internal)?;
+    record_daily_delta(&root, new_words - old_words).await;
+    Ok(Json(json!({
+        "ok": true,
+        "id": id,
+        "snapshots": snapshot_list_json(&root, &id).await,
+    })))
+}
+
+fn char_eq_ci(left: char, right: char) -> bool {
+    left == right || left.to_lowercase().eq(right.to_lowercase())
+}
+
+fn find_char_ci(haystack: &[char], needle: &[char], from: usize) -> Option<usize> {
+    if needle.is_empty() || haystack.len() < needle.len() || from > haystack.len() - needle.len() {
+        return None;
+    }
+    (from..=haystack.len() - needle.len())
+        .find(|&index| haystack[index..index + needle.len()].iter().zip(needle).all(|(a, b)| char_eq_ci(*a, *b)))
+}
+
+fn count_char_ci(haystack: &[char], needle: &[char]) -> usize {
+    if needle.is_empty() {
+        return 0;
+    }
+    let mut hits = 0usize;
+    let mut cursor = 0usize;
+    while let Some(found) = find_char_ci(haystack, needle, cursor) {
+        hits += 1;
+        cursor = found + needle.len();
+    }
+    hits
+}
+
+fn search_snippet(text: &str, needle: &[char]) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let Some(pos) = find_char_ci(&chars, needle, 0) else {
+        return text.chars().take(120).collect();
+    };
+    let start = pos.saturating_sub(36);
+    let end = (pos + needle.len() + 54).min(chars.len());
+    let slice: String = chars[start..end].iter().collect();
+    let collapsed = slice.split_whitespace().collect::<Vec<_>>().join(" ");
+    format!(
+        "{}{}{}",
+        if start > 0 { "…" } else { "" },
+        collapsed,
+        if end < chars.len() { "…" } else { "" }
+    )
+}
+
+#[derive(Deserialize)]
+struct SearchQuery {
+    #[serde(default)]
+    q: String,
+}
+
+async fn search_workspace(
+    State(state): State<AppState>,
+    axum::extract::Query(query): axum::extract::Query<SearchQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let raw_query = query.q.trim();
+    if raw_query.is_empty() {
+        return Ok(Json(json!({
+            "ok": true,
+            "query": "",
+            "total_hits": 0,
+            "results": [],
+        })));
+    }
+    if raw_query.chars().count() > 200 {
+        return Err(ApiError::bad_request("搜尋關鍵字過長（上限 200 字）。"));
+    }
+    let needle: Vec<char> = raw_query.chars().collect();
+    let root = state.book_root();
+    let chapters = load_chapters(&root).await?;
+    let mut total_hits = 0usize;
+    let mut results: Vec<Value> = Vec::new();
+    for chapter in &chapters {
+        let hay: Vec<char> = chapter.content.chars().collect();
+        let hits = count_char_ci(&hay, &needle);
+        if hits > 0 {
+            total_hits += hits;
+            results.push(json!({
+                "kind": "chapter",
+                "id": chapter.id,
+                "title": chapter.title,
+                "count": hits,
+                "snippet": search_snippet(&chapter.content, &needle),
+            }));
+        }
+    }
+    let bible = read_bible(&root).await;
+    let bible_hay: Vec<char> = bible.chars().collect();
+    let bible_hits = count_char_ci(&bible_hay, &needle);
+    if bible_hits > 0 {
+        total_hits += bible_hits;
+        results.push(json!({
+            "kind": "bible",
+            "id": "bible",
+            "title": "故事聖經",
+            "count": bible_hits,
+            "snippet": search_snippet(&bible, &needle),
+        }));
+    }
+    let outline = read_outline(&root).await;
+    let outline_text = serde_json::to_string(&outline).unwrap_or_default();
+    let outline_hay: Vec<char> = outline_text.chars().collect();
+    let outline_hits = count_char_ci(&outline_hay, &needle);
+    if outline_hits > 0 {
+        total_hits += outline_hits;
+        results.push(json!({
+            "kind": "outline",
+            "id": "outline",
+            "title": "三級大綱",
+            "count": outline_hits,
+            "snippet": search_snippet(&outline_text, &needle),
+        }));
+    }
+    Ok(Json(json!({
+        "ok": true,
+        "query": raw_query,
+        "total_hits": total_hits,
+        "results": results,
+    })))
+}
+
+#[derive(Deserialize)]
+struct ReplaceRequest {
+    #[serde(default)]
+    query: String,
+    #[serde(default)]
+    replacement: String,
+    #[serde(default)]
+    chapter_id: Option<String>,
+}
+
+async fn replace_in_workspace(
+    State(state): State<AppState>,
+    Json(request): Json<ReplaceRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let query = request.query.as_str();
+    if query.is_empty() {
+        return Ok(Json(json!({
+            "ok": true,
+            "replaced_count": 0,
+            "affected_chapters": 0,
+        })));
+    }
+    if query.chars().count() > 500 {
+        return Err(ApiError::bad_request("取代關鍵字過長（上限 500 字）。"));
+    }
+    if request.replacement.chars().count() > 20_000 {
+        return Err(ApiError::bad_request("取代內容過長（上限 20,000 字）。"));
+    }
+    let root = state.book_root();
+    let mut chapters = load_chapters(&root).await?;
+    if let Some(target) = request.chapter_id.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        if !valid_chapter_key(target) {
+            return Err(ApiError::bad_request("無效的章節識別碼。"));
+        }
+        if !chapters.iter().any(|ch| ch.id == target) {
+            return Err(ApiError::bad_request(format!("找不到章節：{target}")));
+        }
+        chapters.retain(|ch| ch.id == target);
+    }
+    let mut replaced_count = 0usize;
+    let mut affected_chapters = 0usize;
+    for chapter in chapters {
+        let hits = chapter.content.matches(query).count();
+        if hits == 0 {
+            continue;
+        }
+        let body = strip_heading(&chapter.content);
+        let _ = create_snapshot_record(
+            &root,
+            &chapter.id,
+            &format!("取代「{query}」前自動備份"),
+            &chapter.title,
+            &body,
+        )
+        .await?;
+        let next_content = chapter.content.replace(query, &request.replacement);
+        let old_words = count_non_ws(&body) as i64;
+        let new_words = count_non_ws(&strip_heading(&next_content)) as i64;
+        fs::write(root.join("chapters").join(format!("{}.md", chapter.id)), next_content)
+            .await
+            .map_err(ApiError::internal)?;
+        record_daily_delta(&root, new_words - old_words).await;
+        replaced_count += hits;
+        affected_chapters += 1;
+    }
+    Ok(Json(json!({
+        "ok": true,
+        "replaced_count": replaced_count,
+        "affected_chapters": affected_chapters,
+    })))
+}
+
+const FILLER_WORDS: &[&str] = &[
+    "突然", "忽然", "微微", "彷彿", "仿佛", "似乎", "好像", "不禁", "忍不住", "竟然",
+    "其實", "有點", "一下子", "緩緩", "默默", "淡淡", "緊緊", "輕輕",
+];
+
+fn is_cjk_char(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x4E00..=0x9FFF | 0x3400..=0x4DBF | 0x3040..=0x30FF
+    )
+}
+
+fn count_word_units(text: &str) -> usize {
+    let body = strip_heading(text);
+    let mut cjk = 0usize;
+    let mut latin = 0usize;
+    let mut in_latin = false;
+    for ch in body.chars() {
+        if is_cjk_char(ch) {
+            cjk += 1;
+            in_latin = false;
+        } else if ch.is_ascii_alphanumeric() {
+            if !in_latin {
+                latin += 1;
+                in_latin = true;
+            }
+        } else {
+            in_latin = false;
+        }
+    }
+    cjk + latin
+}
+
+fn dialogue_word_units(body: &str) -> usize {
+    let chars: Vec<char> = body.chars().collect();
+    let mut total = 0usize;
+    let mut index = 0usize;
+    while index < chars.len() {
+        let closing = match chars[index] {
+            '「' => Some('」'),
+            '『' => Some('』'),
+            '"' => Some('"'),
+            _ => None,
+        };
+        if let Some(close) = closing {
+            if let Some(offset) = (index + 1..chars.len()).find(|&pos| chars[pos] == close) {
+                let segment: String = chars[index..=offset].iter().collect();
+                total += count_word_units(&segment);
+                index = offset + 1;
+                continue;
+            }
+        }
+        index += 1;
+    }
+    total
+}
+
+fn compute_book_analytics(chapters: &[Chapter], outline: &OutlineData, tracker: &Tracker) -> Value {
+    let mut total_words = 0usize;
+    let mut total_dialogue_chars = 0usize;
+    let mut total_sentences = 0usize;
+    let mut total_paragraphs = 0usize;
+    let mut outline_covered = 0usize;
+    let mut pov_tagged = 0usize;
+    let mut filler_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut pov_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut chapter_stats: Vec<Value> = Vec::new();
+
+    for chapter in chapters {
+        let body = strip_heading(&chapter.content);
+        let words = count_word_units(&body);
+        total_words += words;
+        let dialogue_chars = dialogue_word_units(&body);
+        total_dialogue_chars += dialogue_chars;
+        let sentences = body
+            .split(['。', '！', '？', '!', '?'])
+            .filter(|part| !part.trim().is_empty())
+            .count();
+        total_sentences += sentences;
+        let paragraphs = body
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .count();
+        total_paragraphs += paragraphs;
+
+        let mut chapter_filler = 0usize;
+        for filler in FILLER_WORDS {
+            let count = body.matches(filler).count();
+            if count > 0 {
+                *filler_counts.entry((*filler).to_owned()).or_insert(0) += count;
+                chapter_filler += count;
+            }
+        }
+        let has_outline = outline.chapters.get(&chapter.id).is_some_and(|item| {
+            !item.goal.trim().is_empty()
+                || !item.hook.trim().is_empty()
+                || item.beats.iter().any(|beat| !beat.text.trim().is_empty())
+        });
+        if has_outline {
+            outline_covered += 1;
+        }
+        let pov = chapter.pov.trim();
+        if !pov.is_empty() {
+            pov_tagged += 1;
+            *pov_counts.entry(pov.to_owned()).or_insert(0) += 1;
+        }
+        let dialogue_pct = if words > 0 {
+            ((dialogue_chars as f64 / words as f64) * 100.0)
+                .round()
+                .min(100.0) as u32
+        } else {
+            0
+        };
+        chapter_stats.push(json!({
+            "id": chapter.id,
+            "title": chapter.title,
+            "status": chapter.status,
+            "words": words,
+            "dialogue_pct": dialogue_pct,
+            "paragraphs": paragraphs,
+            "filler_count": chapter_filler,
+            "has_outline": has_outline,
+            "pov": chapter.pov,
+        }));
+    }
+
+    let mut fillers: Vec<(String, usize)> = filler_counts.into_iter().collect();
+    fillers.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let top_fillers: Vec<Value> = fillers
+        .into_iter()
+        .take(8)
+        .map(|(word, count)| json!({"word": word, "count": count}))
+        .collect();
+    let mut poves: Vec<(String, usize)> = pov_counts.into_iter().collect();
+    poves.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let pov_distribution: Vec<Value> = poves
+        .into_iter()
+        .map(|(pov, count)| json!({"pov": pov, "count": count}))
+        .collect();
+
+    let chapter_count = chapters.len();
+    let book_goal = if tracker.book_goal == 0 { 100_000 } else { tracker.book_goal };
+    let final_count = chapters.iter().filter(|ch| ch.status == "final").count();
+    let pct = |value: usize, total: usize| -> usize {
+        if total == 0 {
+            0
+        } else {
+            ((value as f64 / total as f64) * 100.0).round() as usize
+        }
+    };
+    json!({
+        "total_chapters": chapter_count,
+        "total_words": total_words,
+        "book_goal": book_goal,
+        "goal_pct": ((total_words as f64 / book_goal.max(1) as f64) * 100.0).round().min(100.0) as usize,
+        "avg_words_per_chapter": if chapter_count > 0 { ((total_words as f64 / chapter_count as f64).round()) as usize } else { 0 },
+        "avg_sentence_len": if total_sentences > 0 { ((total_words as f64 / total_sentences as f64).round()) as usize } else { 0 },
+        "avg_dialogue_pct": if total_words > 0 { ((total_dialogue_chars as f64 / total_words as f64) * 100.0).round().min(100.0) as usize } else { 0 },
+        "total_paragraphs": total_paragraphs,
+        "estimated_read_min": ((total_words as f64 / 450.0).round() as usize).max(1),
+        "outline_coverage_pct": pct(outline_covered, chapter_count),
+        "outline_covered": outline_covered,
+        "pov_tagged_pct": pct(pov_tagged, chapter_count),
+        "pov_tagged": pov_tagged,
+        "final_count": final_count,
+        "final_pct": pct(final_count, chapter_count),
+        "top_fillers": top_fillers,
+        "pov_distribution": pov_distribution,
+        "chapters": chapter_stats,
+    })
+}
+
+#[derive(Serialize)]
+struct BookBackupBook {
+    title: String,
+}
+
+#[derive(Serialize)]
+struct BookBackupChapter {
+    title: String,
+    content: String,
+    status: String,
+    order: u32,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pov: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    scene_time: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    location: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    notes: String,
+}
+
+#[derive(Serialize)]
+struct BookBackupBundle {
+    schema: &'static str,
+    version: &'static str,
+    exported_at: u64,
+    book: BookBackupBook,
+    bible: String,
+    chapters: Vec<BookBackupChapter>,
+    outline: OutlineData,
+    tracker: Tracker,
+    chat_rooms: Vec<ChatRoom>,
+}
+
+async fn backup_book(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Response, ApiError> {
+    let id = id.trim();
+    if !valid_book_id(id) {
+        return Err(ApiError::bad_request("無效的作品識別碼。"));
+    }
+    let registry = read_books_registry(&state.root).await;
+    let Some(book) = registry.books.iter().find(|book| book.id == id) else {
+        return Err(ApiError::bad_request("找不到這個作品，請重新整理作品清單。"));
+    };
+    let root = book_root_for(&state.root, id);
+    if !book_dir_exists(&root).await {
+        return Err(ApiError::bad_request("找不到這個作品的資料夾，可能已被移動或刪除。"));
+    }
+    let chapters = load_chapters(&root).await?;
+    let backup_chapters = chapters
+        .iter()
+        .enumerate()
+        .map(|(index, chapter)| BookBackupChapter {
+            title: chapter.title.clone(),
+            content: strip_heading(&chapter.content),
+            status: chapter.status.clone(),
+            order: chapter.order.unwrap_or(index as u32),
+            pov: chapter.pov.clone(),
+            scene_time: chapter.scene_time.clone(),
+            location: chapter.location.clone(),
+            notes: chapter.notes.clone(),
+        })
+        .collect();
+    let bundle = BookBackupBundle {
+        schema: "kite-studio-book-v1",
+        version: "1.2.0",
+        exported_at: now_seconds(),
+        book: BookBackupBook {
+            title: book.title.clone(),
+        },
+        bible: read_bible(&root).await,
+        chapters: backup_chapters,
+        outline: read_outline(&root).await,
+        tracker: read_tracker(&root).await,
+        chat_rooms: read_chat(&root).await.rooms,
+    };
+    let body = serde_json::to_string_pretty(&bundle).map_err(ApiError::internal)?;
+    let mut response = body.into_response();
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json; charset=utf-8"),
+    );
+    if let Ok(value) = HeaderValue::from_str(&format!("attachment; filename=\"book-{id}-backup.json\"")) {
+        response.headers_mut().insert(header::CONTENT_DISPOSITION, value);
+    }
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok(response)
+}
+
+fn json_text(value: Option<&Value>, key: &str) -> String {
+    value
+        .and_then(|item| item.get(key))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned()
+}
+
+fn clean_imported_text(raw: &str, limit: usize) -> String {
+    truncate_chars(raw.trim(), limit)
+}
+
+fn sanitize_imported_outline(value: &Value) -> OutlineData {
+    let Some(obj) = value.as_object() else {
+        return OutlineData::default();
+    };
+    let volumes = obj
+        .get("volumes")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .take(200)
+                .filter_map(|item| serde_json::from_value::<Volume>(item.clone()).ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    let chapters = obj
+        .get("chapters")
+        .and_then(Value::as_object)
+        .map(|map| {
+            map.iter()
+                .filter_map(|(key, item)| {
+                    serde_json::from_value::<ChapterOutline>(item.clone())
+                        .ok()
+                        .map(|outline| (key.clone(), outline))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let options = obj
+        .get("options")
+        .and_then(Value::as_object)
+        .map(|map| {
+            map.iter()
+                .filter_map(|(key, item)| {
+                    serde_json::from_value::<PlotOptions>(item.clone())
+                        .ok()
+                        .map(|options| (key.clone(), options))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    OutlineData {
+        volumes,
+        chapters,
+        options,
+    }
+}
+
+fn sanitize_imported_tracker(value: &Value) -> Tracker {
+    let Some(obj) = value.as_object() else {
+        return read_tracker_defaults();
+    };
+    let daily_goal = obj
+        .get("daily_goal")
+        .and_then(Value::as_u64)
+        .filter(|value| *value > 0)
+        .map(|value| value.min(u32::MAX as u64) as u32)
+        .unwrap_or(2000);
+    let book_goal = obj
+        .get("book_goal")
+        .and_then(Value::as_u64)
+        .filter(|value| *value > 0)
+        .map(|value| value.min(u32::MAX as u64) as u32)
+        .unwrap_or(100_000);
+    let foreshadowing = obj
+        .get("foreshadowing")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .take(500)
+                .filter_map(|item| serde_json::from_value::<Foreshadow>(item.clone()).ok())
+                .map(|mut item| {
+                    if item.id.trim().is_empty() {
+                        item.id = format!("fs-{}", now_millis());
+                    }
+                    if item.status.trim().is_empty() {
+                        item.status = "open".to_owned();
+                    }
+                    item
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let characters = obj
+        .get("characters")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .take(300)
+                .enumerate()
+                .filter_map(|(index, item)| {
+                    let name = clean_imported_text(&json_text(Some(item), "name"), 80);
+                    if name.is_empty() {
+                        return None;
+                    }
+                    let note_value = item
+                        .get("notes")
+                        .and_then(Value::as_str)
+                        .or_else(|| item.get("note").and_then(Value::as_str))
+                        .unwrap_or("");
+                    let id = {
+                        let raw = json_text(Some(item), "id");
+                        if raw.trim().is_empty() {
+                            format!("char-{}-{index}", now_millis())
+                        } else {
+                            raw.trim().to_owned()
+                        }
+                    };
+                    Some(TrackerCharacter {
+                        id,
+                        name,
+                        role: clean_imported_text(&json_text(Some(item), "role"), 100),
+                        archetype: clean_imported_text(&json_text(Some(item), "archetype"), 80),
+                        age: clean_imported_text(&json_text(Some(item), "age"), 40),
+                        appearance: clean_imported_text(&json_text(Some(item), "appearance"), 500),
+                        personality: clean_imported_text(&json_text(Some(item), "personality"), 500),
+                        goal: clean_imported_text(&json_text(Some(item), "goal"), 400),
+                        weakness: clean_imported_text(&json_text(Some(item), "weakness"), 400),
+                        relationship: clean_imported_text(&json_text(Some(item), "relationship"), 400),
+                        status: clean_imported_text(&json_text(Some(item), "status"), 240),
+                        affection: item
+                            .get("affection")
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0)
+                            .clamp(-100, 100) as i32,
+                        notes: clean_imported_text(note_value, 800),
+                        updated: item
+                            .get("updated")
+                            .and_then(Value::as_u64)
+                            .unwrap_or(0),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let daily = obj
+        .get("daily")
+        .and_then(Value::as_object)
+        .map(|map| {
+            map.iter()
+                .filter_map(|(key, item)| {
+                    if let Some(stat) = serde_json::from_value::<DailyStat>(item.clone()).ok() {
+                        Some((key.clone(), stat))
+                    } else if let Some(words) = item.as_i64() {
+                        Some((
+                            key.clone(),
+                            DailyStat {
+                                words,
+                                saved: 0,
+                            },
+                        ))
+                    } else {
+                        None
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Tracker {
+        daily_goal,
+        book_goal,
+        foreshadowing,
+        characters,
+        daily,
+    }
+}
+
+fn read_tracker_defaults() -> Tracker {
+    Tracker {
+        daily_goal: 2000,
+        book_goal: 100_000,
+        foreshadowing: Vec::new(),
+        characters: Vec::new(),
+        daily: BTreeMap::new(),
+    }
+}
+
+async fn import_book_backup(
+    State(state): State<AppState>,
+    Json(data): Json<Value>,
+) -> Result<Json<Value>, ApiError> {
+    if !data.is_object() {
+        return Err(ApiError::bad_request("備份檔案格式無效。"));
+    }
+    if let Some(schema) = data.get("schema").and_then(Value::as_str) {
+        if !schema.is_empty() && schema != "kite-studio-book-v1" {
+            return Err(ApiError::bad_request(
+                "不支援的備份檔案版本，請使用紙鳶 Studio 匯出的 JSON 備份。",
+            ));
+        }
+    }
+    let raw_title_input = data
+        .get("book")
+        .and_then(|book| book.get("title"))
+        .and_then(Value::as_str)
+        .unwrap_or("匯入作品");
+    let raw_title = raw_title_input.trim();
+    let raw_title = if raw_title.is_empty() {
+        "匯入作品".to_owned()
+    } else {
+        truncate_chars(raw_title, 80)
+    };
+    let _guard = state.books_lock.lock().await;
+    let mut registry = read_books_registry(&state.root).await;
+    let mut book_title = raw_title.clone();
+    if registry.books.iter().any(|book| book.title == book_title) {
+        let base = book_title.trim_end_matches("（匯入）").to_owned();
+        book_title = truncate_chars(&format!("{base}（匯入）"), 80);
+        let mut suffix = 2u32;
+        while registry.books.iter().any(|book| book.title == book_title) {
+            book_title = truncate_chars(&format!("{base}（匯入 {suffix}）"), 80);
+            suffix += 1;
+        }
+    }
+    let millis = now_millis();
+    let mut id = format!("book-{millis}");
+    let mut suffix = 1u32;
+    while registry.books.iter().any(|book| book.id == id)
+        || book_dir_exists(&book_root_for(&state.root, &id)).await
+    {
+        id = format!("book-{millis}-{suffix}");
+        suffix += 1;
+    }
+    if !valid_book_id(&id) {
+        return Err(ApiError::internal("無法產生合法的作品識別碼。"));
+    }
+    let root = create_book_storage(&state.root, &id, &book_title).await?;
+    let import_result: Result<(usize, Tracker), ApiError> = async {
+        if let Some(bible) = data.get("bible").and_then(Value::as_str) {
+            let safe_bible: String = bible.chars().take(500_000).collect();
+            fs::write(root.join("bible.md"), safe_bible)
+                .await
+                .map_err(ApiError::internal)?;
+        }
+        let raw_chapters = data
+            .get("chapters")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let mut indexed: Vec<(i64, usize, Value)> = raw_chapters
+            .into_iter()
+            .take(500)
+            .enumerate()
+            .map(|(index, value)| {
+                let order = value
+                    .get("order")
+                    .and_then(Value::as_i64)
+                    .or_else(|| value.get("order").and_then(Value::as_u64).map(|v| v as i64))
+                    .unwrap_or(0);
+                (order, index, value)
+            })
+            .collect();
+        indexed.sort_by_key(|(order, index, _)| (*order, *index));
+        let mut meta = serde_json::Map::new();
+        let mut chapters_imported = 0usize;
+        let chapter_millis = now_millis();
+        for (_, index, raw) in indexed {
+            if !raw.is_object() {
+                continue;
+            }
+            let title_raw = raw
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or("未命名章節")
+                .trim()
+                .replace(['\n', '\r'], " ");
+            let title = if title_raw.is_empty() {
+                "未命名章節".to_owned()
+            } else {
+                truncate_chars(&title_raw, 120)
+            };
+            let raw_content: String = raw
+                .get("content")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .chars()
+                .take(500_000)
+                .collect();
+            let body = strip_heading(&raw_content);
+            let content = format!("# {title}\n\n{body}");
+            let chapter_id = if chapters_imported == 0 {
+                format!("chapter-{chapter_millis}")
+            } else {
+                format!("chapter-{chapter_millis}-{chapters_imported}")
+            };
+            let status = match raw.get("status").and_then(Value::as_str).unwrap_or("") {
+                "review" => "review",
+                "final" => "final",
+                _ => "draft",
+            };
+            fs::write(
+                root.join("chapters").join(format!("{chapter_id}.md")),
+                content,
+            )
+            .await
+            .map_err(ApiError::internal)?;
+            let field = |key: &str| {
+                raw.get(key)
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned()
+            };
+            meta.insert(
+                chapter_id,
+                json!({
+                    "status": status,
+                    "order": chapters_imported,
+                    "pov": clean_imported_text(&field("pov"), 80),
+                    "scene_time": clean_imported_text(&field("scene_time"), 80),
+                    "location": clean_imported_text(&field("location"), 120),
+                    "notes": clean_imported_text(&field("notes"), 1000),
+                }),
+            );
+            chapters_imported += 1;
+            let _ = index;
+        }
+        if !meta.is_empty() {
+            let bytes = serde_json::to_vec_pretty(&meta).map_err(ApiError::internal)?;
+            fs::write(chapter_meta_path(&root), bytes)
+                .await
+                .map_err(ApiError::internal)?;
+        }
+        if let Some(outline_value) = data.get("outline").filter(|value| value.is_object()) {
+            let outline = sanitize_imported_outline(outline_value);
+            persist_outline(&root, &outline).await?;
+        }
+        let tracker = if let Some(tracker_value) = data.get("tracker").filter(|value| value.is_object()) {
+            let tracker = sanitize_imported_tracker(tracker_value);
+            persist_tracker(&root, &tracker).await?;
+            tracker
+        } else {
+            read_tracker_defaults()
+        };
+        if let Some(rooms_value) = data.get("chat_rooms").and_then(Value::as_array) {
+            if !rooms_value.is_empty() {
+                let mut rooms: Vec<ChatRoom> = rooms_value
+                    .iter()
+                    .take(24)
+                    .filter_map(|item| serde_json::from_value::<ChatRoom>(item.clone()).ok())
+                    .collect();
+                for (index, room) in rooms.iter_mut().enumerate() {
+                    if room.id.trim().is_empty() {
+                        room.id = format!("import-room-{}", index + 1);
+                    }
+                    if room.title.trim().is_empty() {
+                        room.title = "匯入的討論室".to_owned();
+                    }
+                }
+                write_json_file(&root.join("chat_rooms.json"), &ChatData { rooms }).await?;
+            }
+        }
+        Ok((chapters_imported, tracker))
+    }
+    .await;
+    let (chapters_imported, _) = match import_result {
+        Ok(result) => result,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&root).await;
+            return Err(error);
+        }
+    };
+    let book = BookMeta {
+        id: id.clone(),
+        title: book_title,
+        created_at: Some(now_seconds()),
+        legacy: false,
+    };
+    registry.books.push(book.clone());
+    registry.active = id.clone();
+    if let Err(error) = persist_books_registry(&state.root, &registry).await {
+        let _ = fs::remove_dir_all(&root).await;
+        return Err(error);
+    }
+    if let Ok(mut active) = state.active_book.write() {
+        active.id = id.clone();
+        active.root = root.clone();
+    }
+    Ok(Json(json!({
+        "ok": true,
+        "book": book,
+        "chaptersImported": chapters_imported,
+        "active": id,
+        "books": registry.books,
+        "workspace": root.to_string_lossy(),
+    })))
 }
 
 fn chapter_path(state: &AppState, id: &str) -> Result<PathBuf, ApiError> {
@@ -5461,6 +6744,10 @@ mod tests {
             updated: Some(1),
             status: "draft".to_owned(),
             order: None,
+            pov: String::new(),
+            scene_time: String::new(),
+            location: String::new(),
+            notes: String::new(),
         };
         let bible_chapter = make(
             "setting",
@@ -5509,6 +6796,10 @@ mod tests {
             updated: Some(1),
             status: "draft".to_owned(),
             order: None,
+            pov: String::new(),
+            scene_time: String::new(),
+            location: String::new(),
+            notes: String::new(),
         };
         let chapters = vec![
             make("c1", "第一章", "第一章的前文內容。"),
