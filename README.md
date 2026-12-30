@@ -32,7 +32,7 @@ cargo run -- web 127.0.0.1:3000
 - **工作室健檢（公司稽核）**：以固定規則檢查產線準備、內容品質、檢討流程、公司治理與資料一致性，產出健康分（A–E）與可點擊處理的待辦清單。檢查範圍包含模型／聖經就緒、誤存為章節的故事聖經、定稿字數與檢討狀態、未解退修單、重複段落、員工口頭禪外洩、章綱覆蓋、孤兒伏筆、核心職務與權限、陪審團人數，以及非核心成員同時握有撰稿與審稿權的「球員兼裁判」風險；首頁會顯示健檢摘要，側欄「工作室健檢」可重新執行。
 - **營運追蹤看板**：全書目標、每日產出（對照 1500–2500 字）、初審退修率、伏筆回收、角色狀態與好感度、章節 Kanban（`tracker.json`）。
 - **製作看板/SOP**：網頁內建 8GB 單機生產流程與硬體守則。
-- **AI 引擎（本機 GGUF／外部 API Key）**：預設使用本機 `llama-cli`（CUDA/Metal/Vulkan），可設定模型路徑、llama-cli 路徑、GPU 層數、ctx、溫度、repeat penalty、top_p。也可在「模型與 API」啟用外部 OpenAI 相容 Chat Completions（OpenAI、OpenRouter、DeepSeek、Gemini OpenAI 相容端點、Groq、Ollama、LM Studio），設定 API Base URL、模型名稱與 API Key 後，生成、檢討、陪審團、局部修訂、設定提取與劇情推演會共用同一個外部端點；可一鍵「測試連線」查看延遲與回覆。外部 API 與本機引擎可隨時切換，外部設定不完整時會明確報錯而不會默默切回本機模型。API Key 只寫入本機且被 git 忽略的 `studio-data/settings.json`，所有 API 回應只提供遮罩提示（如 `sk-…abcd`）與是否已設定，不會回傳原始金鑰或寫入日誌；金鑰留空時僅沿用以同端點（scheme＋主機＋port）儲存的 Key，更換端點主機不會把舊金鑰送給新主機，需重新填入；`localhost`／區網自架端點（Ollama、LM Studio）可免金鑰。金鑰儲存後立即生效，不需重啟伺服器。
+- **AI 引擎（本機 GGUF／外部 API Key）**：預設使用本機 `llama-cli`（CUDA/Metal/Vulkan），可設定模型路徑、llama-cli 路徑、GPU 層數、ctx、溫度、repeat penalty、top_p。也可在「模型與 API」啟用外部 OpenAI 相容 Chat Completions（OpenAI、OpenRouter、DeepSeek、Gemini OpenAI 相容端點、Groq、Ollama、LM Studio），設定 API Base URL、模型名稱與 API Key 後，生成、檢討、陪審團、局部修訂、設定提取與劇情推演會共用同一個外部端點；可一鍵「測試連線」查看延遲與回覆，也可「取得模型清單」向端點查詢 `/models` 並從下拉選單帶入模型；遇到 429／5xx 暫時性錯誤會自動重試最多 2 次。外部 API 與本機引擎可隨時切換，外部設定不完整時會明確報錯而不會默默切回本機模型。API Key 只寫入本機且被 git 忽略的 `studio-data/settings.json`，所有 API 回應只提供遮罩提示（如 `sk-…abcd`）與是否已設定，不會回傳原始金鑰或寫入日誌；金鑰留空時僅沿用以同端點（scheme＋主機＋port）儲存的 Key，更換端點主機不會把舊金鑰送給新主機，需重新填入；`localhost`／區網自架端點（Ollama、LM Studio）可免金鑰。金鑰儲存後立即生效，不需重啟伺服器。
 - **Obsidian**：匯入 Vault Markdown，或匯出到 Vault 的 `Rust Writing Studio/`。
 - **Skills**：內建章節/大綱/對話/審稿/修訂/校對，可新增 Markdown Skill；「一鍵安裝技能包」（`POST /api/skills/install`）會遞迴掃描 `studio-data/skills/**/SKILL.md`（深度上限 5、跳過點開頭與 `_` 開頭目錄及建置目錄），安裝成頂層 `<slug>.md` 並加上 `installed_from` 來源標記；重複執行為冪等，不覆寫任何既有檔案，自訂技能 ID 可含中文。
 - **品質與價值海報**：`docs/studio-quality-poster.html`（1200×1600 原始碼）與 `docs/studio-quality-poster.png`（渲染成品）。
@@ -66,6 +66,7 @@ cargo run -- web 127.0.0.1:3000
 - `POST /api/settings/runtime`：設定 llama-cli / GPU 層數 / ctx / temp / repeat / top_p / 參考前文章節數（`context_previous_chapters`，續寫與檢討共用）
 - `POST /api/settings/api`：儲存外部 OpenAI 相容 API 設定（`enabled`、`base_url`、`model`、`api_key`、`clear_key`）；`api_key` 留空會沿用以同端點儲存的既有金鑰，更換端點主機時需重新填入，`clear_key: true` 清除金鑰；回應只含遮罩提示與就緒狀態
 - `POST /api/settings/api/test`：以目前表單或已儲存設定送出最小 Chat Completions 測試，回傳延遲、模型與回覆預覽（不寫入設定；只會沿用同端點已儲存的金鑰）
+- `POST /api/settings/api/models`：以目前表單或已儲存設定查詢 OpenAI 相容端點的 `/models` 模型清單（不寫入設定；只會沿用同端點已儲存的金鑰）
 - `GET /api/engine`、`POST /api/engine/benchmark`：引擎狀態、外部 API 狀態與效能測試
 - `POST /api/generate`：本機模型生成（含 300 秒逾時、職務權限檢查；受控員工角色扮演提示，口頭禪先遮蔽再注入；正文與修訂輸出攔截員工口頭禪外洩；省略 `role` 時依技能自動對應；有 `chapter_id` 時自動注入三級大綱，`brief` 可留空但需先有章綱，回傳 `meta.outline_injected`／`meta.auto_brief`；故事聖經超過預算時依本章關鍵字聚焦注入，回傳 `meta.lore_keyword_mode`／`meta.lore_focus`／`meta.lore_omitted`）
 - `GET /api/audit`：執行工作室健檢，回傳健康分、分級、營運指標、檢查結果與待辦動作；`GET /api/workspace` 也會附帶同一份 `audit` 報告

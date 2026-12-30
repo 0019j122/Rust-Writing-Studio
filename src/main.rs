@@ -1676,6 +1676,7 @@ async fn main() {
         .route("/api/settings/runtime", post(update_runtime_settings))
         .route("/api/settings/api", post(update_api_settings))
         .route("/api/settings/api/test", post(test_api_settings))
+        .route("/api/settings/api/models", post(fetch_api_models))
         .route("/api/engine", get(engine::engine_report))
         .route("/api/engine/benchmark", post(engine::benchmark_engine))
         .route("/api/generate", post(generate))
@@ -3790,6 +3791,28 @@ struct TestApiSettings {
     api_key: Option<String>,
 }
 
+fn resolve_draft_api_key(settings: &Settings, base: &str, raw_key: &str) -> Result<String, String> {
+    let stored_base = settings.api_base_url.as_deref().unwrap_or("").trim().to_owned();
+    let reuse_stored_key = !stored_base.is_empty() && provider::same_origin(&stored_base, base);
+    let draft_key = provider::validate_api_key(raw_key)?;
+    let key = if !draft_key.is_empty() {
+        draft_key
+    } else if reuse_stored_key {
+        provider::clean_api_key(settings.api_key.as_deref().unwrap_or(""))
+    } else {
+        String::new()
+    };
+    if provider::requires_api_key(base) && key.is_empty() {
+        let message = if !stored_base.is_empty() && !reuse_stored_key {
+            "已變更 API 端點主機，請填入新端點的 API Key 後再連線（舊金鑰不會跨端點沿用）。"
+        } else {
+            "此 API 端點需要 API Key；請先在欄位填入金鑰再連線。"
+        };
+        return Err(message.to_owned());
+    }
+    Ok(key)
+}
+
 async fn test_api_settings(
     State(state): State<AppState>,
     Json(request): Json<TestApiSettings>,
@@ -3809,26 +3832,8 @@ async fn test_api_settings(
         raw_model
     };
     let model = provider::validate_model_name(&model).map_err(ApiError::bad_request)?;
-    let stored_base = settings.api_base_url.as_deref().unwrap_or("").trim().to_owned();
-    let reuse_stored_key =
-        !stored_base.is_empty() && provider::same_origin(&stored_base, &base);
-    let draft_key = provider::validate_api_key(request.api_key.as_deref().unwrap_or(""))
+    let key = resolve_draft_api_key(&settings, &base, request.api_key.as_deref().unwrap_or(""))
         .map_err(ApiError::bad_request)?;
-    let key = if !draft_key.is_empty() {
-        draft_key
-    } else if reuse_stored_key {
-        provider::clean_api_key(settings.api_key.as_deref().unwrap_or(""))
-    } else {
-        String::new()
-    };
-    if provider::requires_api_key(&base) && key.is_empty() {
-        let message = if !stored_base.is_empty() && !reuse_stored_key {
-            "已變更 API 端點主機，請填入新端點的 API Key 後再測試連線（舊金鑰不會跨端點沿用）。"
-        } else {
-            "此 API 端點需要 API Key；請先在欄位填入金鑰再測試連線。"
-        };
-        return Err(ApiError::bad_request(message));
-    }
     let (outcome, latency_ms) = provider::test_connection(&base, &key, &model)
         .await
         .map_err(ApiError::bad_request)?;
@@ -3849,6 +3854,40 @@ async fn test_api_settings(
         "reply": reply,
         "prompt_tokens": outcome.prompt_tokens,
         "completion_tokens": outcome.completion_tokens,
+    })))
+}
+
+#[derive(Deserialize)]
+struct FetchApiModels {
+    base_url: Option<String>,
+    api_key: Option<String>,
+}
+
+async fn fetch_api_models(
+    State(state): State<AppState>,
+    Json(request): Json<FetchApiModels>,
+) -> Result<Json<Value>, ApiError> {
+    let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    let raw_base = request.base_url.unwrap_or_default();
+    let base = if raw_base.trim().is_empty() {
+        settings.api_base_url.clone().unwrap_or_default()
+    } else {
+        raw_base
+    };
+    let base = provider::validate_base_url(&base).map_err(ApiError::bad_request)?;
+    let key = resolve_draft_api_key(&settings, &base, request.api_key.as_deref().unwrap_or(""))
+        .map_err(ApiError::bad_request)?;
+    let started = std::time::Instant::now();
+    let models = provider::list_models(&base, &key)
+        .await
+        .map_err(ApiError::bad_request)?;
+    let count = models.len();
+    Ok(Json(json!({
+        "ok": true,
+        "models": models,
+        "count": count,
+        "host": provider::host_label(&base),
+        "latency_ms": started.elapsed().as_millis() as u64,
     })))
 }
 

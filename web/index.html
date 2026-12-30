@@ -1801,6 +1801,9 @@
       if (target && (target.tagName === "TEXTAREA" || (target.tagName === "INPUT" && target.type !== "checkbox" && target.type !== "file" && target.id !== "cmd-input" && target.id !== "project-search-input" && target.id !== "codex-search-input"))) {
         notifyStudioTyping();
       }
+      if (target && (target.id === "api-base-url" || target.id === "api-key")) {
+        resetApiModelPicker();
+      }
     });
 
     function sortedChapters() {
@@ -5291,6 +5294,11 @@
           <label class="field">API Base URL<input id="api-base-url" class="text-input" placeholder="https://api.openai.com/v1" value="${esc(api.base)}" autocomplete="off" spellcheck="false"></label>
           <label class="field">模型名稱<input id="api-model" class="text-input" placeholder="gpt-4o-mini / deepseek-chat / gemini-2.5-flash" value="${esc(api.model)}" autocomplete="off" spellcheck="false"></label>
         </div>
+        <div class="chip-row" style="margin-top:8px;align-items:center">
+          <button type="button" class="button secondary small" data-action="fetch-api-models" ${state.busy ? "disabled" : ""}>取得模型清單</button>
+          <select id="api-model-select" class="text-input" style="display:none;max-width:320px;padding:6px 8px" aria-label="選擇外部 API 模型"></select>
+          <span class="hint" id="api-models-hint">可向端點查詢 /models 並從清單帶入模型名稱。</span>
+        </div>
         <label class="field" style="margin-top:10px">API Key<input id="api-key" class="text-input" type="password" placeholder="${esc(apiKeyPlaceholder)}" autocomplete="new-password" spellcheck="false"></label>
         ${api.enabled && !api.ready ? `<div class="integration-note warn" style="margin-top:10px">外部 API 尚未就緒：${esc(api.error || "請補齊 Base URL、模型名稱與 API Key")}</div>` : ""}
         <div class="integration-note" style="margin-top:10px">API Key 只儲存在本機 <code>studio-data/settings.json</code>（已被 git 忽略），不會回傳到瀏覽器或寫進日誌；留空會沿用以同端點儲存的 Key，更換端點主機時舊 Key 不會沿用，需重新填入。若外部 API 設定不完整，生成、檢討與修訂會直接報錯，不會默默切回本機模型。</div>
@@ -6239,6 +6247,7 @@
         if (action === "fill-api-preset") return fillApiPreset(button.dataset.apiPreset || "");
         if (action === "save-api") return await saveApiSettings(button);
         if (action === "test-api") return await testApiConnection(button);
+        if (action === "fetch-api-models") return await fetchApiModels(button);
         if (action === "disable-api") return await disableApiSettings(button);
         if (action === "clear-api-key") return await clearApiKey(button);
         if (action === "refresh-engine") return await refreshEngine(button);
@@ -7590,9 +7599,71 @@
       const modelEl = document.getElementById("api-model");
       if (baseEl) baseEl.value = item.base;
       if (modelEl) modelEl.value = item.model;
+      resetApiModelPicker();
       const resultEl = document.getElementById("api-test-result");
       if (resultEl) resultEl.style.display = "none";
       toast(`已帶入 ${item.label} 預設端點與模型；填入 API Key 後可測試連線或儲存。`);
+    }
+
+    function resetApiModelPicker() {
+      const select = document.getElementById("api-model-select");
+      if (select) {
+        select.innerHTML = "";
+        select.style.display = "none";
+      }
+      const hint = document.getElementById("api-models-hint");
+      if (hint) hint.textContent = "可向端點查詢 /models 並從清單帶入模型名稱。";
+    }
+
+    async function fetchApiModels(button) {
+      const payload = apiFormPayload();
+      if (!payload.base_url) {
+        toast("請先輸入 API Base URL。", true);
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "查詢模型中…";
+      setApiTestResult("info", "正在向外部 API 查詢可用模型…");
+      try {
+        const result = await api("/api/settings/api/models", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base_url: payload.base_url, api_key: payload.api_key }),
+        });
+        const models = Array.isArray(result.models) ? result.models : [];
+        const select = document.getElementById("api-model-select");
+        const hint = document.getElementById("api-models-hint");
+        if (select) {
+          select.innerHTML = "";
+          const placeholder = document.createElement("option");
+          placeholder.value = "";
+          placeholder.textContent = `選擇模型（共 ${models.length} 個）…`;
+          select.appendChild(placeholder);
+          models.forEach(name => {
+            const option = document.createElement("option");
+            option.value = name;
+            option.textContent = name;
+            select.appendChild(option);
+          });
+          select.style.display = models.length ? "" : "none";
+          select.onchange = () => {
+            if (!select.value) return;
+            const input = document.getElementById("api-model");
+            if (input) {
+              input.value = select.value;
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+          };
+        }
+        if (hint) hint.textContent = `已取得 ${models.length} 個模型，可從下拉選單帶入`;
+        setApiTestResult("ok", `已取得 ${models.length} 個模型（${result.host || "外部 API"} · ${result.latency_ms || 0} ms）；可從上方下拉選單選擇模型。`);
+      } catch (error) {
+        setApiTestResult("error", `查詢模型失敗：${error.message || "未知錯誤"}`);
+        toast(error.message || "查詢外部 API 模型失敗", true);
+      } finally {
+        if (button.isConnected) {
+          button.disabled = false;
+          button.textContent = "取得模型清單";
+        }
+      }
     }
 
     function apiFormPayload() {
