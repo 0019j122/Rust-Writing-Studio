@@ -48,12 +48,74 @@ export interface LlamaServerStatus {
   managed_pid: number | null;
 }
 
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-helium";
 
 function resolveGeminiModel(requested?: string): string {
   const raw = (requested || process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
-  if (!raw || raw === "gemini-helium") return process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
-  return raw;
+  return raw || DEFAULT_GEMINI_MODEL;
+}
+
+export function formatAiError(err: unknown, engine: EngineKind = "gemini"): string {
+  const errObj = err && typeof err === "object" ? (err as { message?: unknown; body?: unknown; statusCode?: unknown; status?: unknown }) : null;
+  const rawMessage = err instanceof Error ? err.message : String(err || "未知錯誤");
+  const rawBody = typeof errObj?.body === "string" ? errObj.body : "";
+  const statusCode = Number(errObj?.statusCode || errObj?.status || 0);
+  const combined = `${rawMessage}\n${rawBody}`.toLowerCase();
+
+  if (
+    combined.includes("api_key_invalid") ||
+    combined.includes("api key not valid") ||
+    combined.includes("invalid_api_key") ||
+    (engine === "gemini" && (statusCode === 400 || rawMessage.startsWith("400 ")) && combined.includes("api error occurred"))
+  ) {
+    return engine === "external"
+      ? "外部 API 金鑰（OPENAI_API_KEY）無效，請確認 AI Studio「Settings > Secrets」中的金鑰是否正確。"
+      : "Gemini 連線被拒絕（400）：請確認 AI Studio「Settings > Secrets」中的 GEMINI_API_KEY 是否有效，或切換主力模型（如 gemini-helium / gemini-3.5-flash-lite）後再試。";
+  }
+  if (statusCode === 401 || combined.includes("401") || combined.includes("unauthenticated") || combined.includes("unauthorized")) {
+    return engine === "external"
+      ? "外部 API 驗證失敗（401），請確認「Settings > Secrets」中的 OPENAI_API_KEY。"
+      : "Gemini API 驗證失敗（401），請確認「Settings > Secrets」中的 GEMINI_API_KEY。";
+  }
+  if (statusCode === 403 || combined.includes("403") || combined.includes("permission_denied") || combined.includes("forbidden")) {
+    return engine === "external"
+      ? "外部 API 拒絕存取（403），請確認金鑰權限與帳戶額度。"
+      : "Gemini API 拒絕存取（403），請確認 GEMINI_API_KEY 權限或專案設定。";
+  }
+  if (statusCode === 404 || combined.includes("404") || combined.includes("not_found") || combined.includes("not found")) {
+    return engine === "external"
+      ? "找不到指定的外部 API 端點或模型（404），請檢查 Base URL 與模型名稱。"
+      : "找不到指定的 Gemini 模型或端點（404），請切換主力模型（如 gemini-helium 或 gemini-3.5-flash-lite）後再試。";
+  }
+  if (statusCode === 429 || combined.includes("429") || combined.includes("resource_exhausted") || combined.includes("quota") || combined.includes("rate limit")) {
+    return "API 呼叫頻率或額度已達上限（429），請稍後再試或切換至其他模型／引擎。";
+  }
+  if (combined.includes("abort") || combined.includes("timeout") || combined.includes("timed out")) {
+    return "連線逾時，請檢查網路狀態或確認模型服務是否正常回應。";
+  }
+  if (combined.includes("fetch failed") || combined.includes("econnrefused") || combined.includes("enotfound")) {
+    return engine === "local"
+      ? "無法連線至本機 llama-server，請確認位址與服務是否已啟動。"
+      : "無法連線至外部 AI 服務端點，請檢查 Base URL 或網路狀態。";
+  }
+
+  // Try extracting clean message from JSON API error payloads
+  for (const candidate of [rawBody, rawMessage]) {
+    const trimmed = candidate.trim();
+    if (trimmed.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(trimmed) as { error?: { message?: string; code?: number } };
+        const msg = parsed?.error?.message;
+        if (msg) {
+          const code = parsed?.error?.code ? `（${parsed.error.code}）` : "";
+          return `AI 服務回應錯誤${code}：${msg}`;
+        }
+      } catch {
+        // fall through
+      }
+    }
+  }
+  return rawMessage.length > 260 ? `${rawMessage.slice(0, 260)}…` : rawMessage;
 }
 
 export function isGeminiConfigured(): boolean {
@@ -194,6 +256,8 @@ export async function fetchExternalModels(baseUrl: string): Promise<string[]> {
       .map((item) => String(item?.id || "").trim())
       .filter(Boolean)
       .slice(0, 200);
+  } catch (err) {
+    throw new Error(formatAiError(err, "external"));
   } finally {
     clearTimeout(timer);
   }
@@ -253,6 +317,8 @@ export async function generateWithExternalApi(req: GenerateRequest): Promise<Gen
       promptTokens: data.usage?.prompt_tokens,
       evalTokens: data.usage?.completion_tokens,
     };
+  } catch (err) {
+    throw new Error(formatAiError(err, "external"));
   } finally {
     clearTimeout(timer);
   }
@@ -261,32 +327,42 @@ export async function generateWithExternalApi(req: GenerateRequest): Promise<Gen
 export async function generateWithGemini(req: GenerateRequest): Promise<GenerateResult> {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) {
-    throw new Error("尚未設定 GEMINI_API_KEY 環境變數，請在環境變數設定後再試，或切換至外部相容 API／本機引擎。");
+    throw new Error("尚未偵測到 GEMINI_API_KEY，請在 AI Studio 的「Settings > Secrets」設定後再試，或切換至外部相容 API／本機引擎。");
   }
   const model = resolveGeminiModel(req.model);
   const started = Date.now();
-  const ai = new GoogleGenAI({ apiKey });
-
-  const response = await ai.models.generateContent({
-    model,
-    contents: req.prompt,
-    config: {
-      systemInstruction: req.system || undefined,
-      temperature: typeof req.temperature === "number" ? Math.max(0, Math.min(2, req.temperature)) : 0.8,
-      maxOutputTokens: typeof req.maxTokens === "number" && req.maxTokens > 0 ? Math.min(8192, req.maxTokens) : 2048,
-    },
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { "User-Agent": "aistudio-build" } },
   });
 
-  const text = (response.text || "").trim();
-  const usage = response.usageMetadata;
-  return {
-    text,
-    model,
-    engine: "gemini",
-    durationMs: Date.now() - started,
-    promptTokens: usage?.promptTokenCount,
-    evalTokens: usage?.candidatesTokenCount,
-  };
+  try {
+    const interaction = await ai.interactions.create({
+      model,
+      input: req.prompt,
+      system_instruction: req.system || undefined,
+      store: false,
+      generation_config: {
+        temperature: typeof req.temperature === "number" ? Math.max(0, Math.min(2, req.temperature)) : 0.8,
+        max_output_tokens: typeof req.maxTokens === "number" && req.maxTokens > 0 ? Math.min(8192, req.maxTokens) : 2048,
+      },
+    });
+
+    const text = String(interaction.output_text ?? "").trim();
+    const usage = interaction.usage as
+      | { total_input_tokens?: number; total_output_tokens?: number }
+      | undefined;
+    return {
+      text,
+      model,
+      engine: "gemini",
+      durationMs: Date.now() - started,
+      promptTokens: usage?.total_input_tokens,
+      evalTokens: usage?.total_output_tokens,
+    };
+  } catch (err) {
+    throw new Error(formatAiError(err, "gemini"));
+  }
 }
 
 export async function checkLlamaServer(url: string): Promise<LlamaServerStatus> {
@@ -313,33 +389,37 @@ export async function generateWithLlamaServer(req: GenerateRequest): Promise<Gen
   if (req.system) messages.push({ role: "system", content: req.system });
   messages.push({ role: "user", content: req.prompt });
 
-  const res = await fetch(`${base}/v1/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messages,
-      temperature: typeof req.temperature === "number" ? req.temperature : 0.8,
-      max_tokens: typeof req.maxTokens === "number" && req.maxTokens > 0 ? req.maxTokens : 2048,
-      stream: false,
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`本機 llama-server 回應錯誤（${res.status}）。`);
+  try {
+    const res = await fetch(`${base}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages,
+        temperature: typeof req.temperature === "number" ? req.temperature : 0.8,
+        max_tokens: typeof req.maxTokens === "number" && req.maxTokens > 0 ? req.maxTokens : 2048,
+        stream: false,
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(`本機 llama-server 回應錯誤（${res.status}）。`);
+    }
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+      model?: string;
+    };
+    const text = (data.choices?.[0]?.message?.content || "").trim();
+    return {
+      text,
+      model: data.model || "llama-server",
+      engine: "local",
+      durationMs: Date.now() - started,
+      promptTokens: data.usage?.prompt_tokens,
+      evalTokens: data.usage?.completion_tokens,
+    };
+  } catch (err) {
+    throw new Error(formatAiError(err, "local"));
   }
-  const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-    usage?: { prompt_tokens?: number; completion_tokens?: number };
-    model?: string;
-  };
-  const text = (data.choices?.[0]?.message?.content || "").trim();
-  return {
-    text,
-    model: data.model || "llama-server",
-    engine: "local",
-    durationMs: Date.now() - started,
-    promptTokens: data.usage?.prompt_tokens,
-    evalTokens: data.usage?.completion_tokens,
-  };
 }
 
 export async function runAiGeneration(req: GenerateRequest): Promise<GenerateResult> {

@@ -67,12 +67,16 @@ import {
   searchWorkspace,
   stripHeading,
   uid,
+  buildBookBackup,
+  computeBookAnalytics,
+  importBookBackup,
   updateChapter,
 } from "./studio.js";
 import { runStudioAudit } from "./audit.js";
 import {
   checkLlamaServer,
   fetchExternalModels,
+  formatAiError,
   getExternalApiStatus,
   getGeminiStatus,
   isGeminiConfigured,
@@ -284,7 +288,7 @@ app.use("/web", express.static(path.join(ROOT_DIR, "web")));
 app.use("/public", express.static(path.join(ROOT_DIR, "public")));
 
 app.get("/api/health", (_req: Request, res: Response) => {
-  res.json({ ok: true, version: "1.1.0" });
+  res.json({ ok: true, version: "1.2.0" });
 });
 
 // Workspace overview
@@ -294,7 +298,7 @@ app.get("/api/workspace", (_req: Request, res: Response) => {
   const settings = readSettings();
   const { latest, summary } = latestReviewsSummary(current.id);
   res.json({
-    version: "1.1.0",
+    version: "1.2.0",
     active_book: current.id,
     book_title: current.title,
     books: manifest.books,
@@ -319,6 +323,7 @@ app.get("/api/workspace", (_req: Request, res: Response) => {
     reviews_latest: latest,
     review_summary: summary,
     chat_rooms: readChatRooms(current.id),
+    analytics: computeBookAnalytics(current.id),
     audit: runStudioAudit(current.id),
   });
 });
@@ -397,6 +402,39 @@ app.delete("/api/books/:id", (req: Request, res: Response) => {
   res.json({ active: manifest.active, books: manifest.books });
 });
 
+app.get("/api/books/:id/backup", (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const backup = buildBookBackup(id);
+  if (!backup) {
+    res.status(404).json({ error: "找不到指定的作品。" });
+    return;
+  }
+  const safeName = backup.book.title.replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) || "book";
+  res.setHeader("Content-Disposition", `attachment; filename="${encodeURIComponent(safeName)}-backup.json"`);
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.json(backup);
+});
+
+app.post("/api/books/import", (req: Request, res: Response) => {
+  try {
+    const result = importBookBackup(req.body);
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : "匯入作品備份失敗。" });
+  }
+});
+
+app.get("/api/books/:id/analytics", (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const manifest = readBooksManifest();
+  const target = id === "active" ? activeBookInfo().current.id : id;
+  if (!manifest.books.some((b) => b.id === target)) {
+    res.status(404).json({ error: "找不到指定的作品。" });
+    return;
+  }
+  res.json(computeBookAnalytics(target));
+});
+
 // Chapters
 app.post("/api/chapter", (req: Request, res: Response) => {
   const { current } = activeBookInfo();
@@ -409,12 +447,24 @@ app.post("/api/chapter", (req: Request, res: Response) => {
 app.put("/api/chapter/:id", (req: Request, res: Response) => {
   const { current } = activeBookInfo();
   const id = String(req.params.id);
-  const patch: { title?: string; content?: string; status?: ChapterStatus } = {};
+  const patch: {
+    title?: string;
+    content?: string;
+    status?: ChapterStatus;
+    pov?: string;
+    scene_time?: string;
+    location?: string;
+    notes?: string;
+  } = {};
   if (req.body?.title !== undefined) patch.title = String(req.body.title);
   if (req.body?.content !== undefined) patch.content = String(req.body.content);
   if (req.body?.status && ["draft", "review", "final"].includes(req.body.status)) {
     patch.status = req.body.status as ChapterStatus;
   }
+  if (req.body?.pov !== undefined) patch.pov = String(req.body.pov);
+  if (req.body?.scene_time !== undefined) patch.scene_time = String(req.body.scene_time);
+  if (req.body?.location !== undefined) patch.location = String(req.body.location);
+  if (req.body?.notes !== undefined) patch.notes = String(req.body.notes);
   const updated = updateChapter(id, patch, current.id);
   if (!updated) {
     res.status(404).json({ error: "找不到指定章節。" });
@@ -1461,15 +1511,15 @@ app.post("/api/settings/api/test", async (req: Request, res: Response) => {
     });
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : "外部 API 連線測試失敗。" });
+    res.status(400).json({ error: formatAiError(err, "external") });
   }
 });
 
 app.post("/api/ai/test", async (req: Request, res: Response) => {
+  const settings = readSettings();
+  const rawEngine = String(req.body?.engine || settings.ai_engine);
+  const engine = rawEngine === "local" ? "local" : rawEngine === "external" ? "external" : "gemini";
   try {
-    const settings = readSettings();
-    const rawEngine = String(req.body?.engine || settings.ai_engine);
-    const engine = rawEngine === "local" ? "local" : rawEngine === "external" ? "external" : "gemini";
     const result = await testAiConnection({
       engine,
       model: String(req.body?.gemini_model || settings.gemini_model),
@@ -1479,7 +1529,7 @@ app.post("/api/ai/test", async (req: Request, res: Response) => {
     });
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : "連線測試失敗" });
+    res.status(400).json({ error: formatAiError(err, engine) });
   }
 });
 
@@ -1603,6 +1653,12 @@ app.post("/api/skills", (req: Request, res: Response) => {
 
 app.post("/api/skills/install", (_req: Request, res: Response) => {
   res.json({ scanned: 0, installed: 0, skipped: 0 });
+});
+
+app.use("/api", (req: Request, res: Response) => {
+  res.status(404).json({
+    error: `找不到此 API 端點（${req.method} ${req.originalUrl}）。若為舊版桌面服務，請確認版本並重新啟動伺服器。`,
+  });
 });
 
 app.listen(PORT, "0.0.0.0", () => {

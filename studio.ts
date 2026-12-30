@@ -28,6 +28,10 @@ export interface ChapterMeta {
   created: number;
   updated: number;
   words?: number;
+  pov?: string;
+  scene_time?: string;
+  location?: string;
+  notes?: string;
 }
 
 export interface ChapterRecord extends ChapterMeta {
@@ -645,7 +649,17 @@ export function createChapter(title: string, content = "", bookId?: string): Cha
   return { ...meta, content: full, words: countWords(full) };
 }
 
-export function updateChapter(id: string, patch: { title?: string; content?: string; status?: ChapterStatus }, bookId?: string): ChapterRecord | null {
+export interface ChapterPatch {
+  title?: string;
+  content?: string;
+  status?: ChapterStatus;
+  pov?: string;
+  scene_time?: string;
+  location?: string;
+  notes?: string;
+}
+
+export function updateChapter(id: string, patch: ChapterPatch, bookId?: string): ChapterRecord | null {
   const dir = getBookDir(bookId);
   const chaptersDir = path.join(dir, "chapters");
   const existing = getChapter(id, bookId);
@@ -662,11 +676,29 @@ export function updateChapter(id: string, patch: { title?: string; content?: str
   const idx = metaList.findIndex((m) => m.id === id);
   const updated = nowSec();
   const status: ChapterStatus = patch.status && ["draft", "review", "final"].includes(patch.status) ? patch.status : existing.status;
+  const pov = patch.pov !== undefined ? String(patch.pov).trim().slice(0, 80) : (existing.pov || "");
+  const scene_time = patch.scene_time !== undefined ? String(patch.scene_time).trim().slice(0, 80) : (existing.scene_time || "");
+  const location = patch.location !== undefined ? String(patch.location).trim().slice(0, 120) : (existing.location || "");
+  const notes = patch.notes !== undefined ? String(patch.notes).trim().slice(0, 1000) : (existing.notes || "");
+
+  const nextMeta: ChapterMeta = {
+    id,
+    title,
+    file,
+    status,
+    order: idx >= 0 ? metaList[idx].order : existing.order,
+    created: idx >= 0 ? metaList[idx].created : existing.created,
+    updated,
+    ...(pov ? { pov } : {}),
+    ...(scene_time ? { scene_time } : {}),
+    ...(location ? { location } : {}),
+    ...(notes ? { notes } : {}),
+  };
 
   if (idx >= 0) {
-    metaList[idx] = { ...metaList[idx], title, status, updated, file };
+    metaList[idx] = nextMeta;
   } else {
-    metaList.push({ id, title, file, status, order: existing.order, created: existing.created, updated });
+    metaList.push(nextMeta);
   }
   saveChapterMetaList(metaList, bookId);
 
@@ -678,7 +710,7 @@ export function updateChapter(id: string, patch: { title?: string; content?: str
     saveTracker(tracker, bookId);
   }
 
-  return { ...existing, title, content: full, words: countWords(full), status, updated };
+  return { ...existing, ...nextMeta, content: full, words: countWords(full) };
 }
 
 export function deleteChapter(id: string, bookId?: string): boolean {
@@ -1062,4 +1094,244 @@ export function cleanChatReply(raw: string, speaker: TeamMember, allTeam: TeamMe
   }
   return cleaned.slice(0, 2400).trim();
 }
+
+export const FILLER_WORDS = [
+  "突然",
+  "忽然",
+  "微微",
+  "彷彿",
+  "仿佛",
+  "似乎",
+  "好像",
+  "不禁",
+  "忍不住",
+  "竟然",
+  "其實",
+  "有點",
+  "一下子",
+  "緩緩",
+  "默默",
+  "淡淡",
+  "緊緊",
+  "輕輕",
+];
+
+export interface BookBackupBundle {
+  schema: "kite-studio-book-v1";
+  version: "1.2.0";
+  exported_at: number;
+  book: { title: string };
+  bible: string;
+  chapters: Array<{
+    title: string;
+    content: string;
+    status: ChapterStatus;
+    order: number;
+    pov?: string;
+    scene_time?: string;
+    location?: string;
+    notes?: string;
+  }>;
+  outline: OutlineStore;
+  tracker: TrackerStore;
+  chat_rooms: ChatRoom[];
+}
+
+export function buildBookBackup(bookId: string): BookBackupBundle | null {
+  const manifest = readBooksManifest();
+  const book = manifest.books.find((b) => b.id === bookId);
+  if (!book) return null;
+  const chapters = listChapters(bookId).map((ch) => ({
+    title: ch.title,
+    content: stripHeading(ch.content),
+    status: ch.status,
+    order: ch.order,
+    ...(ch.pov ? { pov: ch.pov } : {}),
+    ...(ch.scene_time ? { scene_time: ch.scene_time } : {}),
+    ...(ch.location ? { location: ch.location } : {}),
+    ...(ch.notes ? { notes: ch.notes } : {}),
+  }));
+  return {
+    schema: "kite-studio-book-v1",
+    version: "1.2.0",
+    exported_at: nowSec(),
+    book: { title: book.title },
+    bible: readBible(bookId),
+    chapters,
+    outline: readOutlines(bookId),
+    tracker: readTracker(bookId),
+    chat_rooms: readChatRooms(bookId),
+  };
+}
+
+export function importBookBackup(payload: unknown): { book: BookInfo; chaptersImported: number; active: string; books: BookInfo[] } {
+  if (!payload || typeof payload !== "object") {
+    throw new Error("備份檔案格式無效。");
+  }
+  const data = payload as Partial<BookBackupBundle>;
+  if (data.schema && data.schema !== "kite-studio-book-v1") {
+    throw new Error("不支援的備份檔案版本，請使用紙鳶 Studio 匯出的 JSON 備份。");
+  }
+  const rawTitle = String(data.book?.title || "匯入作品").trim().slice(0, 120) || "匯入作品";
+  const chaptersInput = Array.isArray(data.chapters) ? data.chapters.slice(0, 500) : [];
+
+  const manifest = readBooksManifest();
+  const newBookId = uid("book");
+  const t = nowSec();
+  const bookTitle = manifest.books.some((b) => b.title === rawTitle) ? `${rawTitle}（匯入）` : rawTitle;
+  const book: BookInfo = { id: newBookId, title: bookTitle, created: t, updated: t };
+  manifest.books.push(book);
+  manifest.active = newBookId;
+  saveBooksManifest(manifest);
+  getBookDir(newBookId);
+
+  if (typeof data.bible === "string") {
+    saveBible(data.bible.slice(0, 500000), newBookId);
+  }
+
+  let chaptersImported = 0;
+  const sorted = [...chaptersInput].sort((a, b) => Number(a?.order || 0) - Number(b?.order || 0));
+  for (const rawCh of sorted) {
+    if (!rawCh || typeof rawCh !== "object") continue;
+    const ch = createChapter(
+      String(rawCh.title || "未命名章節").trim().slice(0, 160),
+      String(rawCh.content || "").slice(0, 500000),
+      newBookId,
+    );
+    const validStatus: ChapterStatus = ["draft", "review", "final"].includes(String(rawCh.status))
+      ? (rawCh.status as ChapterStatus)
+      : "draft";
+    updateChapter(
+      ch.id,
+      {
+        status: validStatus,
+        pov: rawCh.pov ? String(rawCh.pov) : undefined,
+        scene_time: rawCh.scene_time ? String(rawCh.scene_time) : undefined,
+        location: rawCh.location ? String(rawCh.location) : undefined,
+        notes: rawCh.notes ? String(rawCh.notes) : undefined,
+      },
+      newBookId,
+    );
+    chaptersImported++;
+  }
+
+  if (data.outline && typeof data.outline === "object") {
+    const safeOutline: OutlineStore = {
+      volumes: Array.isArray(data.outline.volumes) ? data.outline.volumes.slice(0, 200) : [],
+      chapters: data.outline.chapters && typeof data.outline.chapters === "object" ? data.outline.chapters : {},
+      options: data.outline.options && typeof data.outline.options === "object" ? data.outline.options : {},
+    };
+    saveOutlines(safeOutline, newBookId);
+  }
+
+  if (data.tracker && typeof data.tracker === "object") {
+    const rawTracker = data.tracker;
+    const safeTracker: TrackerStore = {
+      daily_goal: Number(rawTracker.daily_goal) > 0 ? Number(rawTracker.daily_goal) : 2000,
+      book_goal: Number(rawTracker.book_goal) > 0 ? Number(rawTracker.book_goal) : 100000,
+      foreshadowing: Array.isArray(rawTracker.foreshadowing) ? rawTracker.foreshadowing.slice(0, 500) : [],
+      characters: Array.isArray(rawTracker.characters) ? rawTracker.characters.slice(0, 300) : [],
+      daily: rawTracker.daily && typeof rawTracker.daily === "object" ? rawTracker.daily : {},
+    };
+    saveTracker(safeTracker, newBookId);
+  }
+
+  if (Array.isArray(data.chat_rooms) && data.chat_rooms.length > 0) {
+    saveChatRooms(data.chat_rooms.slice(0, MAX_CHAT_ROOMS), newBookId);
+  }
+
+  return { book, chaptersImported, active: newBookId, books: manifest.books };
+}
+
+export function computeBookAnalytics(bookId?: string) {
+  const chapters = listChapters(bookId);
+  const outline = readOutlines(bookId);
+  const tracker = readTracker(bookId);
+  let totalWords = 0;
+  let totalDialogueChars = 0;
+  let totalSentences = 0;
+  let totalParagraphs = 0;
+  let outlineCovered = 0;
+  let povTagged = 0;
+  const fillerCounts: Record<string, number> = {};
+  const povCounts: Record<string, number> = {};
+
+  const chapterStats = chapters.map((ch) => {
+    const body = stripHeading(ch.content);
+    const w = countWords(body);
+    totalWords += w;
+
+    let dChars = 0;
+    const quoteMatches = body.match(/「[^」]*」|『[^』]*』|"[^"]*"/g) || [];
+    for (const q of quoteMatches) dChars += countWords(q);
+    totalDialogueChars += dChars;
+
+    const sentences = body.split(/[。！？!?]+/).map((s) => s.trim()).filter(Boolean);
+    totalSentences += sentences.length;
+    const paras = body.split(/\r?\n+/).map((p) => p.trim()).filter(Boolean);
+    totalParagraphs += paras.length;
+
+    let chFiller = 0;
+    for (const fw of FILLER_WORDS) {
+      const m = body.match(new RegExp(fw, "g"));
+      if (m && m.length) {
+        fillerCounts[fw] = (fillerCounts[fw] || 0) + m.length;
+        chFiller += m.length;
+      }
+    }
+
+    const co = outline.chapters?.[ch.id];
+    const hasOutline = Boolean(co && ((co.goal || "").trim() || (co.hook || "").trim() || (co.beats || []).length > 0));
+    if (hasOutline) outlineCovered++;
+
+    if (ch.pov && ch.pov.trim()) {
+      povTagged++;
+      povCounts[ch.pov.trim()] = (povCounts[ch.pov.trim()] || 0) + 1;
+    }
+
+    return {
+      id: ch.id,
+      title: ch.title,
+      status: ch.status,
+      words: w,
+      dialogue_pct: w > 0 ? Math.min(100, Math.round((dChars / w) * 100)) : 0,
+      paragraphs: paras.length,
+      filler_count: chFiller,
+      has_outline: hasOutline,
+      pov: ch.pov || "",
+    };
+  });
+
+  const topFillers = Object.entries(fillerCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([word, count]) => ({ word, count }));
+
+  const povDistribution = Object.entries(povCounts)
+    .sort((a, b) => b[1] - a[1])
+    .map(([pov, count]) => ({ pov, count }));
+
+  const n = chapters.length;
+  return {
+    total_chapters: n,
+    total_words: totalWords,
+    book_goal: tracker.book_goal || 100000,
+    goal_pct: Math.min(100, Math.round((totalWords / Math.max(1, tracker.book_goal || 100000)) * 100)),
+    avg_words_per_chapter: n > 0 ? Math.round(totalWords / n) : 0,
+    avg_sentence_len: totalSentences > 0 ? Math.round(totalWords / totalSentences) : 0,
+    avg_dialogue_pct: totalWords > 0 ? Math.min(100, Math.round((totalDialogueChars / totalWords) * 100)) : 0,
+    total_paragraphs: totalParagraphs,
+    estimated_read_min: Math.max(1, Math.round(totalWords / 450)),
+    outline_coverage_pct: n > 0 ? Math.round((outlineCovered / n) * 100) : 0,
+    outline_covered: outlineCovered,
+    pov_tagged_pct: n > 0 ? Math.round((povTagged / n) * 100) : 0,
+    pov_tagged: povTagged,
+    final_count: chapters.filter((c) => c.status === "final").length,
+    final_pct: n > 0 ? Math.round((chapters.filter((c) => c.status === "final").length / n) * 100) : 0,
+    top_fillers: topFillers,
+    pov_distribution: povDistribution,
+    chapters: chapterStats,
+  };
+}
+
 

@@ -3,6 +3,7 @@ import {
   readBible,
   readChatRooms,
   readLorePending,
+  readOutlines,
   readSettings,
   readTeam,
   readTracker,
@@ -28,6 +29,7 @@ export function runStudioAudit(bookId?: string) {
   const team = readTeam();
   const tracker = readTracker(bookId);
   const lorePending = readLorePending(bookId);
+  const outline = readOutlines(bookId);
   const chatRooms = readChatRooms(bookId);
   const settings = readSettings();
   const externalApi = getExternalApiStatus({
@@ -52,6 +54,12 @@ export function runStudioAudit(bookId?: string) {
     (f) => f.planted_chapter_id && !chapterIds.has(f.planted_chapter_id),
   ).length;
   const misplacedBibleChapters = chapters.filter((c) => /聖經|設定集|世界觀總表/.test(c.title)).length;
+  const emptyChapters = chapters.filter((c) => c.words < 80).length;
+  const outlineCovered = chapters.filter((c) => {
+    const co = outline.chapters?.[c.id];
+    return Boolean(co && ((co.goal || "").trim() || (co.hook || "").trim() || (co.beats || []).length > 0));
+  }).length;
+  const povTagged = chapters.filter((c) => Boolean((c.pov || "").trim() || (c.scene_time || "").trim() || (c.location || "").trim())).length;
 
   const checks: AuditCheck[] = [];
 
@@ -155,6 +163,42 @@ export function runStudioAudit(bookId?: string) {
     action: { page: "sop", label: "前往追蹤看板" },
   });
 
+  checks.push({
+    id: "outline-coverage",
+    category: "企劃結構",
+    severity: "info",
+    ok: chapters.length === 0 || outlineCovered >= Math.ceil(chapters.length * 0.7),
+    title: "三級大綱覆蓋率",
+    detail: chapters.length === 0
+      ? "尚無章節需檢查大綱覆蓋率。"
+      : `已有 ${outlineCovered}/${chapters.length} 章具備章綱目標、鉤子或細綱（${Math.round((outlineCovered / chapters.length) * 100)}%）。`,
+    action: { page: "outline", label: "補齊章綱" },
+  });
+
+  checks.push({
+    id: "empty-chapters",
+    category: "內容品質",
+    severity: "warning",
+    ok: emptyChapters === 0,
+    title: "空白或過短章節",
+    detail: emptyChapters === 0
+      ? "所有章節皆有實質正文內容。"
+      : `偵測到 ${emptyChapters} 章字數低於 80 字，建議補寫初稿或清理佔位章節。`,
+    action: { page: "write", label: "前往補稿" },
+  });
+
+  checks.push({
+    id: "scene-metadata",
+    category: "企劃結構",
+    severity: "info",
+    ok: chapters.length === 0 || povTagged >= Math.ceil(chapters.length * 0.5),
+    title: "章節 POV／場景中繼資訊",
+    detail: chapters.length === 0
+      ? "尚無章節需標記視角與時間地點。"
+      : `已有 ${povTagged}/${chapters.length} 章標記視角（POV）、時間或地點，方便長篇多線對照。`,
+    action: { page: "write", label: "補上場景資訊" },
+  });
+
   const errors = checks.filter((c) => !c.ok && c.severity === "error").length;
   const warnings = checks.filter((c) => !c.ok && c.severity === "warning").length;
   const infos = checks.filter((c) => !c.ok && c.severity === "info").length;
@@ -185,6 +229,9 @@ export function runStudioAudit(bookId?: string) {
       open_foreshadowing: openForeshadowing,
       orphan_foreshadowing: orphanForeshadowing,
       misplaced_bible_chapters: misplacedBibleChapters,
+      outline_covered: outlineCovered,
+      empty_chapters: emptyChapters,
+      pov_tagged: povTagged,
     },
     checks,
   };

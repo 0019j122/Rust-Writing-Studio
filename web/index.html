@@ -1019,8 +1019,44 @@
     .ext-key-status.ok { background: #eff6f1; border-color: #c5dccb; color: #2b5a3a; }
     .ext-key-status.warn { background: #fbf4ea; border-color: #e7d1b2; color: #7a521f; }
 
-    @media (max-width: 1080px) { .hub-hero { grid-template-columns: 1fr; } .hub-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid, .chat-shell { grid-template-columns: 1fr; } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } }
+    /* v1.2.0 Scene Metadata & Style Diagnostics & Analytics */
+    .scene-meta-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 18px; border-top: 1px dashed #ebe3d6; border-bottom: 1px solid #efe8dc; background: #faf6ee; }
+    .scene-meta-bar .text-input { height: 32px; font-size: 12px; padding: 0 9px; background: #fff; }
+    .scene-meta-notes { grid-column: 1 / -1; }
+    .scene-meta-notes .text-input { width: 100%; }
+    .scene-meta-label { display: grid; gap: 3px; font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+    .pacing-link { border: 1px solid #dfd5c6; background: #fff; color: var(--plum); border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; margin-left: auto; }
+    .pacing-link:hover { background: var(--plum-soft); border-color: var(--plum); }
+    .analytics-card { margin-top: 16px; }
+    .analytics-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .analytics-kpi { padding: 10px 12px; border: 1px solid #ebe4d8; border-radius: 10px; background: #fcfaf5; }
+    .analytics-kpi span { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+    .analytics-kpi b { font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .analytics-kpi small { font-size: 11px; color: var(--muted); margin-left: 3px; }
+    .analytics-split { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+    .filler-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .filler-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; background: #f8efe4; border: 1px solid #e7d1b2; color: #7a521f; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    button.filler-tag { cursor: pointer; font-family: inherit; transition: background .15s, border-color .15s, transform .12s; }
+    button.filler-tag:hover { background: #f3e0c9; border-color: #c89d68; transform: translateY(-1px); }
+    .pov-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; background: #f2edf4; border: 1px solid #dfd0df; color: var(--plum); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    .style-diag-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .backup-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+    .timeline-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .scene-card { display: grid; gap: 6px; padding: 12px 13px; border: 1px solid #e6ddd0; border-radius: 10px; background: #fcfaf5; text-align: left; cursor: pointer; color: var(--ink); transition: border-color .15s, transform .12s, box-shadow .15s; }
+    .scene-card:hover { border-color: var(--plum); background: #fff; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(45, 36, 30, 0.06); }
+    .scene-card.active { border-color: var(--plum); background: #faf5fa; }
+    .scene-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .scene-card-title { font-size: 13px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+    .scene-card-meta { display: flex; flex-wrap: wrap; gap: 4px; }
+    .scene-card-chip { padding: 1px 6px; border-radius: 5px; background: #efe9de; color: var(--ink-soft); font-size: 10.5px; }
+    .scene-card-chip.pov { background: #f2edf4; color: var(--plum); }
+    .scene-card-hook { font-size: 11.5px; color: var(--muted); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .scene-meta-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--plum); margin-left: 4px; vertical-align: middle; }
+    .para-jump-btn { width: 100%; text-align: left; cursor: pointer; font-family: inherit; transition: border-color .15s, background .15s; }
+    .para-jump-btn:hover { border-color: var(--plum); background: #fff; }
+
+    @media (max-width: 1080px) { .hub-hero { grid-template-columns: 1fr; } .hub-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } .analytics-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid, .chat-shell, .scene-meta-bar, .analytics-split, .style-diag-grid { grid-template-columns: 1fr; } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
@@ -1155,6 +1191,9 @@
       extApiTestResult: null,
       extApiBaseDraft: "",
       extApiModelDraft: "",
+      analytics: null,
+      sceneMetaOpen: false,
+      styleDiagOpen: false,
     };
 
     const nav = [
@@ -1898,6 +1937,7 @@
         if (state.searchOpen) { event.preventDefault(); return closeSearchModal(); }
         if (state.compileOpen) { event.preventDefault(); return closeCompileModal(); }
         if (state.focusMode) { event.preventDefault(); return closeFocusMode(); }
+        if (state.styleDiagOpen) { event.preventDefault(); state.styleDiagOpen = false; return render(); }
         if (state.codexOpen) { event.preventDefault(); return toggleCodexDrawer(false); }
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
@@ -1940,7 +1980,14 @@
     async function api(url, options = {}) {
       const response = await fetch(url, options);
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || `連線失敗（${response.status}）`);
+      if (!response.ok) {
+        const fallback = response.status === 404
+          ? `找不到此服務端點（404：${url}），請確認後端已更新並重新啟動。`
+          : `連線失敗（${response.status}）`;
+        const err = new Error(payload.error || fallback);
+        err.status = response.status;
+        throw err;
+      }
       return payload;
     }
 
@@ -1979,6 +2026,7 @@
       if (!state.extApiBaseDraft && state.settings.api_base_url) state.extApiBaseDraft = state.settings.api_base_url;
       if (!state.extApiModelDraft && state.settings.api_model) state.extApiModelDraft = state.settings.api_model;
       state.audit = workspace.audit || null;
+      state.analytics = workspace.analytics || null;
       state.models = models.models || [];
       state.modelDir = models.directory || "";
       const customSkills = (skills.custom || []).map(skill => ({
@@ -2049,6 +2097,8 @@
       openCompileModal();
     }
 
+    const STYLE_FILLER_WORDS = ["突然", "忽然", "微微", "彷彿", "仿佛", "似乎", "好像", "不禁", "忍不住", "竟然", "其實", "有點", "一下子", "緩緩", "默默", "淡淡", "緊緊", "輕輕"];
+
     function computePacingStats(text) {
       const raw = String(text || "");
       const chars = countWords(raw);
@@ -2058,13 +2108,26 @@
       const dialoguePct = chars > 0 ? Math.min(100, Math.round((dialogueChars / chars) * 100)) : 0;
       const paras = raw.split(/\r?\n+/).map(p => p.trim()).filter(Boolean);
       const maxPara = paras.reduce((max, p) => Math.max(max, countWords(p)), 0);
-      return { chars, readMin, dialoguePct, paragraphs: paras.length, maxPara };
+      const sentences = raw.split(/[。！？!?]+/).map(s => s.trim()).filter(Boolean);
+      const avgSentence = sentences.length > 0 ? Math.round(chars / sentences.length) : 0;
+      const fillers = [];
+      let fillerTotal = 0;
+      for (const word of STYLE_FILLER_WORDS) {
+        const hits = raw.match(new RegExp(word, "g"));
+        if (hits && hits.length) {
+          fillers.push({ word, count: hits.length });
+          fillerTotal += hits.length;
+        }
+      }
+      fillers.sort((a, b) => b.count - a.count);
+      return { chars, readMin, dialoguePct, paragraphs: paras.length, maxPara, sentences: sentences.length, avgSentence, fillerTotal, fillers };
     }
 
     function renderPacingStripHtml(text) {
       const p = computePacingStats(text);
       const warn = p.maxPara > 260 ? `<span class="pacing-warn">最長段 ${p.maxPara} 字（建議拆段）</span>` : `<span>最長段 <b>${p.maxPara}</b> 字</span>`;
-      return `<span>閱讀約 <b>${p.readMin}</b> 分</span><span>對話佔比 <b>${p.dialoguePct}%</b></span><span><b>${p.paragraphs}</b> 段</span>${warn}`;
+      const fillerHint = p.fillerTotal > 0 ? `<span class="${p.fillerTotal >= 8 ? "pacing-warn" : ""}">贅詞 <b>${p.fillerTotal}</b> 次</span>` : `<span>贅詞 <b>0</b></span>`;
+      return `<span>閱讀約 <b>${p.readMin}</b> 分</span><span>對話 <b>${p.dialoguePct}%</b></span><span>均句 <b>${p.avgSentence}</b> 字</span><span><b>${p.paragraphs}</b> 段</span>${warn}${fillerHint}<button type="button" class="pacing-link" data-action="open-style-diag">文風診斷</button>`;
     }
 
     function formatSnapTime(ts) {
@@ -3249,8 +3312,12 @@
         { group: "中央快捷操作", label: "全書檢索與安全取代", hint: "Scrivener", run: () => { closeCommandHub(); openSearchModal(); } },
         { group: "中央快捷操作", label: "專注寫作模式（含番茄鐘）", hint: "F8", run: () => { closeCommandHub(); openFocusMode(); } },
         { group: "中央快捷操作", label: "章節版本快照與比對還原", hint: "Snapshots", run: () => { closeCommandHub(); openSnapshotsModal(); } },
+        { group: "中央快捷操作", label: "文風與節奏即時診斷", hint: "贅詞・句長", run: () => { closeCommandHub(); state.styleDiagOpen = true; render(); } },
+        { group: "中央快捷操作", label: "智慧排版整理（標點／空行）", hint: "寫作台", run: () => { closeCommandHub(); smartFormatChapter(); } },
+        { group: "中央快捷操作", label: "切換場景中繼資訊（POV／時間／地點）", hint: "寫作台", run: () => { closeCommandHub(); state.page = "write"; state.sceneMetaOpen = !state.sceneMetaOpen; render(); } },
         { group: "中央快捷操作", label: "聖經速查抽屜（Codex）", hint: "側邊欄", run: () => { closeCommandHub(); toggleCodexDrawer(); } },
         { group: "中央快捷操作", label: "出版級編譯匯出（HTML/MD/TXT）", hint: "Compile", run: () => { closeCommandHub(); openCompileModal(); } },
+        { group: "中央快捷操作", label: "匯出完整專案備份（JSON）", hint: "跨裝置", run: () => { closeCommandHub(); backupCurrentBook(); } },
         { group: "中央快捷操作", label: "切換至 Gemini 雲端 API", hint: "三引擎", run: () => { closeCommandHub(); switchAiEngine(null, "gemini"); } },
         { group: "中央快捷操作", label: "管理外部 OpenAI 相容 API", hint: "三引擎", run: () => { closeCommandHub(); state.page = "integrations"; render(); } },
         { group: "中央快捷操作", label: "切換至本機 llama-server 常駐", hint: "三引擎", run: () => { closeCommandHub(); switchAiEngine(null, "local"); } },
@@ -3343,8 +3410,54 @@
         ${renderSnapshotsModal()}
         ${renderSearchModal()}
         ${renderCompileModal()}
+        ${renderStyleDiagModal()}
         ${renderCodexDrawer()}
         ${renderFocusOverlay()}
+      </div>`;
+    }
+
+    function renderStyleDiagModal() {
+      if (!state.styleDiagOpen) return "";
+      const ch = selectedChapter();
+      const draft = ch ? (state.drafts[ch.id] || ch) : null;
+      const body = document.getElementById("chapter-content")?.value ?? (draft ? stripChapterHeading(draft.content) : "");
+      const p = computePacingStats(body);
+      const paras = String(body || "").split(/\r?\n+/).map((line, i) => ({ idx: i + 1, words: countWords(line), text: line.trim() })).filter(x => x.text && x.words > 260).slice(0, 6);
+      const tip = p.dialoguePct < 15
+        ? "本章對話佔比較低，若節奏偏沉悶，可把部分說明轉為角色對話。"
+        : p.dialoguePct > 65
+          ? "本章對話偏多，可適當補充環境動作與心理留白以穩定畫面感。"
+          : p.avgSentence > 38
+            ? "平均句長偏長，適當切短句能強化動作與情緒節奏。"
+            : "對話比與句長分布落在舒適閱讀區間。";
+      return `<div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="文風與節奏診斷" data-modal-close="style-diag">
+        <div class="modal-card" style="max-width:680px">
+          <div class="modal-head">
+            <div>
+              <div class="eyebrow">STYLE DIAGNOSTICS · OFFLINE</div>
+              <h2>文風與節奏即時診斷</h2>
+              <p>${ch ? esc(draft?.title || ch.title) : "目前章節"} · 本機即時分析，無須耗用 AI 額度</p>
+            </div>
+            <button type="button" class="button ghost small" data-action="close-style-diag">關閉 Esc</button>
+          </div>
+          <div class="modal-body">
+            <div class="style-diag-grid">
+              <div class="analytics-kpi"><span>總字數</span><b>${p.chars.toLocaleString()}</b><small>字</small></div>
+              <div class="analytics-kpi"><span>對話佔比</span><b>${p.dialoguePct}</b><small>%</small></div>
+              <div class="analytics-kpi"><span>平均句長</span><b>${p.avgSentence}</b><small>字</small></div>
+              <div class="analytics-kpi"><span>高頻贅詞</span><b>${p.fillerTotal}</b><small>次</small></div>
+            </div>
+            <div class="integration-note" style="margin-bottom:12px"><b>節奏建議：</b>${esc(tip)}</div>
+            <div style="margin-bottom:14px">
+              <div class="tiny-label" style="margin-bottom:6px">高頻贅詞排行（點擊即可直接跳轉並選取該詞）</div>
+              ${p.fillers.length ? `<div class="filler-row">${p.fillers.map(f => `<button type="button" class="filler-tag" data-jump-term="${esc(f.word)}" title="點擊於編輯器定位「${esc(f.word)}」"><b>${esc(f.word)}</b> ${f.count} 次 →</button>`).join("")}</div>` : `<div class="muted" style="font-size:12px">目前沒有偵測到常見高頻贅詞，行文很俐落！</div>`}
+            </div>
+            <div>
+              <div class="tiny-label" style="margin-bottom:6px">過長段落提醒（超過 260 字，點擊跳至該段開頭方便拆段）</div>
+              ${paras.length ? `<div class="stack" style="gap:6px">${paras.map(item => `<button type="button" class="codex-entry para-jump-btn" data-jump-term="${esc(item.text.slice(0, 14))}"><div class="codex-entry-head"><strong>第 ${item.idx} 段</strong><span class="badge review">${item.words} 字 · 點擊定位</span></div><div class="codex-entry-body">${esc(item.text.slice(0, 110))}…</div></button>`).join("")}</div>` : `<div class="muted" style="font-size:12px">所有段落長度都在易讀範圍內。</div>`}
+            </div>
+          </div>
+        </div>
       </div>`;
     }
 
@@ -3742,7 +3855,45 @@
             </div>`).join("")}</div>` : `<div style="padding:14px 2px;color:var(--muted);font-size:12px;line-height:1.65">工作室目前安靜待命中，左下角的像素辦公室正在日常運作中。開始打字、儲存章節、切換雙引擎或執行健檢後，這裡會即時留下連動紀錄。</div>`}
           </div>
         </article>
-      </div>`;
+      </div>` + (() => {
+        const an = state.analytics || {};
+        const topFillers = Array.isArray(an.top_fillers) ? an.top_fillers : [];
+        const povDist = Array.isArray(an.pov_distribution) ? an.pov_distribution : [];
+        return `<article class="card analytics-card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">全書寫作分析與專案備份</div>
+              <div class="card-sub">對標 Scrivener / ProWritingAid：即時統計全書節奏、大綱覆蓋與視角分布，並支援整部作品 JSON 備份搬遷</div>
+            </div>
+            <span class="eyebrow">ANALYTICS · v1.2</span>
+          </div>
+          <div class="card-body">
+            <div class="analytics-kpis">
+              <div class="analytics-kpi"><span>均章字數</span><b>${Number(an.avg_words_per_chapter || 0).toLocaleString()}</b><small>字</small></div>
+              <div class="analytics-kpi"><span>平均對話比</span><b>${Number(an.avg_dialogue_pct || 0)}</b><small>%</small></div>
+              <div class="analytics-kpi"><span>平均句長</span><b>${Number(an.avg_sentence_len || 0)}</b><small>字</small></div>
+              <div class="analytics-kpi"><span>大綱覆蓋率</span><b>${Number(an.outline_coverage_pct || 0)}</b><small>%</small></div>
+              <div class="analytics-kpi"><span>POV 標記率</span><b>${Number(an.pov_tagged_pct || 0)}</b><small>%</small></div>
+            </div>
+            <div class="analytics-split">
+              <div>
+                <div class="tiny-label">全書高頻贅詞 Top 8</div>
+                ${topFillers.length ? `<div class="filler-row">${topFillers.map(f => `<span class="filler-tag"><b>${esc(f.word)}</b> ${f.count}</span>`).join("")}</div>` : `<div class="muted" style="font-size:12px;margin-top:6px">尚未偵測到明顯高頻贅詞。</div>`}
+              </div>
+              <div>
+                <div class="tiny-label">視角（POV）分布</div>
+                ${povDist.length ? `<div class="filler-row">${povDist.map(item => `<span class="pov-tag"><b>${esc(item.pov)}</b> ${item.count} 章</span>`).join("")}</div>` : `<div class="muted" style="font-size:12px;margin-top:6px">可在寫作台展開「場景」欄位標記每章視角角色。</div>`}
+              </div>
+            </div>
+            <div class="backup-row">
+              <button type="button" class="button secondary small" data-action="backup-book">↓ 匯出完整專案備份（JSON）</button>
+              <button type="button" class="button ghost small" data-action="import-book">↑ 匯入專案備份</button>
+              <input type="file" id="book-backup-file" accept=".json,application/json" style="display:none">
+              <span class="hint">備份包含章節、場景中繼、故事聖經、三級大綱、伏筆與討論室（不含任何金鑰）；匯入時會自動建立新作品不覆蓋現有資料。</span>
+            </div>
+          </div>
+        </article>`;
+      })();
     }
 
     function outlineOptionBrief(option) {
@@ -3872,6 +4023,33 @@
         <div class="chain-steps">${chainSteps.map(step => `<button type="button" class="chain-step ${step.done ? "done" : "todo"}" data-page="${step.page}" data-chain-key="${step.key}"><span class="chain-k">${esc(step.k)}<span class="chain-mark">${esc(step.mark)}</span></span><span class="chain-state">${step.done ? "✓" : "○"} ${esc(step.name)}</span><span class="chain-detail">${esc(step.detail)}</span></button>`).join("")}</div>
       </section>` : "";
 
+      const timelineBoardCard = chapterList.length ? `<section class="card section-gap">
+        <div class="card-head">
+          <div>
+            <div class="card-title">時間軸與場景卡總覽（對標 Scrivener / Campfire）</div>
+            <div class="card-sub">一眼檢查各章節奏、視角（POV）、時間地點與章尾鉤子；點擊卡片直接切到該章寫作台</div>
+          </div>
+          <span class="eyebrow">${chapterList.length} SCENES</span>
+        </div>
+        <div class="card-body">
+          <div class="timeline-board">${chapterList.map((ch, idx) => {
+            const co = chapterOutline(ch.id) || {};
+            const metaChips = [
+              ch.pov ? `<span class="scene-card-chip pov">POV：${esc(ch.pov)}</span>` : "",
+              ch.scene_time ? `<span class="scene-card-chip">${esc(ch.scene_time)}</span>` : "",
+              ch.location ? `<span class="scene-card-chip">${esc(ch.location)}</span>` : "",
+            ].filter(Boolean).join("");
+            const hookLine = (co.hook || co.goal || ch.notes || "").trim();
+            return `<button type="button" class="scene-card ${chapter && chapter.id === ch.id ? "active" : ""}" data-open="${esc(ch.id)}">
+              <div class="scene-card-head"><span>#${String(idx + 1).padStart(2, "0")} · ${ch.words.toLocaleString()} 字</span><span>${esc(statusLabel(ch.status))}</span></div>
+              <div class="scene-card-title">${esc(ch.title)}</div>
+              ${metaChips ? `<div class="scene-card-meta">${metaChips}</div>` : ""}
+              <div class="scene-card-hook">${hookLine ? esc(hookLine) : "尚未填寫鉤子／目標，點擊進入補完。"}</div>
+            </button>`;
+          }).join("")}</div>
+        </div>
+      </section>` : "";
+
       return heading(
         "企劃桌 · Outline",
         "先把骨架搭好，再讓主筆動筆。",
@@ -3879,6 +4057,7 @@
         `<button class="button secondary" data-page="write">前往寫作台 →</button>${chapter ? `<button class="button" data-open="${esc(chapter.id)}">繼續寫本章 →</button>` : ""}`
       ) +
       chainCard +
+      timelineBoardCard +
       `<section class="card"><div class="card-head"><div><div class="card-title">卷綱（第二級）</div><div class="card-sub">第一級總綱（一句話賣點、世界觀、角色）寫在故事聖經；卷綱承接總綱，管理一整卷的起承轉合</div></div><span class="eyebrow">${volumes.length} VOLUMES</span></div><div class="card-body">${volumeCards}</div></section>` +
       volumeForm +
       `<div class="card section-gap" style="padding:14px 18px"><div class="row-between">
@@ -3975,14 +4154,14 @@
             const hasOutline = Boolean((co.goal || "").trim() || (co.hook || "").trim() || (Array.isArray(co.beats) ? co.beats : []).length);
             const rev = state.reviewsLatest?.[ch.id];
             const openTk = rev ? (rev.tickets || []).filter(t => t.id === 0 || !(rev.resolved_ids || []).includes(t.id)).length : 0;
-            const hintTags = [hasOutline ? "有綱" : "缺綱", openTk ? `待修${openTk}` : ""].filter(Boolean).join(" · ");
+            const hintTags = [ch.pov ? ch.pov : "", hasOutline ? "有綱" : "缺綱", openTk ? `待修${openTk}` : ""].filter(Boolean).join(" · ");
             const canReorder = state.sort === "order" && !chFilterQ && chStatusF === "all";
             return `
             <div class="chapter-choice ${state.selected === ch.id ? "active" : ""}" ${canReorder ? `draggable="true" data-drag-chapter="${esc(ch.id)}"` : ""}>
               <span class="chapter-order">${String(index + 1).padStart(2, "0")}</span>
               <button class="chapter-open" data-open="${esc(ch.id)}">
                 <strong>${esc(ch.title)}${state.drafts[ch.id] ? " •" : ""}</strong>
-                <span>${ch.words.toLocaleString()} 字 · ${statusLabel(ch.status)}${hintTags ? ` · ${hintTags}` : ""}</span>
+                <span>${ch.words.toLocaleString()} 字 · ${statusLabel(ch.status)}${hintTags ? ` · ${esc(hintTags)}` : ""}</span>
               </button>
               ${canReorder ? `<div class="chapter-move"><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="-1" title="上移" aria-label="上移" ${index === 0 ? "disabled" : ""}>↑</button><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="1" title="下移" aria-label="下移" ${index === visibleChapters.length - 1 ? "disabled" : ""}>↓</button></div>` : ""}
               <button class="chapter-delete" data-delete-chapter="${esc(ch.id)}" title="刪除章節" aria-label="刪除章節">✕</button>
@@ -4006,12 +4185,17 @@
                 ${canUndo ? `<button class="button secondary small" data-action="undo-gen">↩ 還原</button>` : ""}
                 ${hasCliNoise(bodyText) ? `<button class="button secondary small" data-action="clean-noise" title="移除 llama-cli 標題、英文 Thinking Process 與尾端速度統計">清理雜訊</button>` : ""}
                 <button class="button secondary small" data-action="toggle-typo-bar" title="調整字型、行距與稿紙色調">排版</button>
+                <button class="button secondary small" data-action="toggle-scene-meta" ${chapter ? "" : "disabled"} title="標記視角角色（POV）、時間軸、地點與寫作備註">場景${chapter && (chapter.pov || chapter.scene_time || chapter.location || chapter.notes) ? `<i class="scene-meta-dot"></i>` : ""}</button>
                 <button class="button secondary small" data-action="toggle-codex" title="開啟故事聖經速查與靈感便條（免跳頁）">速查</button>
                 <button class="button secondary small" data-action="open-focus" ${chapter ? "" : "disabled"} title="無干擾專注寫作模式 + 番茄鐘（F8）">專注</button>
                 <div class="toolbar-menu-wrap">
                   <button type="button" class="button secondary small" data-action="toggle-toolbar-menu" ${chapter ? "" : "disabled"}>更多 ▾</button>
                   ${state.toolbarMenuOpen ? `<div class="toolbar-menu-drop" role="menu">
+                    <button type="button" data-action="smart-format">智慧排版整理（標點／空行）</button>
+                    <button type="button" data-action="insert-scene-break">插入分場分隔線（＊　＊　＊）</button>
+                    <div class="toolbar-menu-sep"></div>
                     <button type="button" data-action="open-snapshots">版本快照與比對</button>
+                    <button type="button" data-action="open-style-diag">文風與節奏診斷</button>
                     <button type="button" data-action="extract-lore">提取新設定提案</button>
                     <div class="toolbar-menu-sep"></div>
                     <button type="button" data-action="copy-chapter">複製純正文</button>
@@ -4040,15 +4224,23 @@
             <div class="editor-inputs">
               <input id="chapter-title" class="title-input" placeholder="章節標題，例如：第一話・雨停之前" value="${esc(draft?.title || "")}" ${chapter ? "" : "disabled"}>
             </div>
+            ${chapter && state.sceneMetaOpen ? `<div class="scene-meta-bar">
+              <label class="scene-meta-label">視角角色（POV）<input id="chapter-pov" class="text-input" placeholder="例如：林昭" value="${esc((draft?.pov ?? chapter.pov) || "")}"></label>
+              <label class="scene-meta-label">時間軸<input id="chapter-scene-time" class="text-input" placeholder="例如：第 3 日・黃昏" value="${esc((draft?.scene_time ?? chapter.scene_time) || "")}"></label>
+              <label class="scene-meta-label">場景地點<input id="chapter-location" class="text-input" placeholder="例如：舊圖書館三樓" value="${esc((draft?.location ?? chapter.location) || "")}"></label>
+              <label class="scene-meta-label scene-meta-notes">寫作備註（不會進入正文與匯出）<input id="chapter-notes" class="text-input" placeholder="記下本章要埋的細節、情緒重點或待查資料…" value="${esc((draft?.notes ?? chapter.notes) || "")}"></label>
+            </div>` : ""}
             <textarea id="chapter-content" class="editor-area" placeholder="先寫下一個畫面。可以是不合時宜的腳步聲、一封寄錯的信，或主角忽然想起的某句話……" ${chapter ? "" : "disabled"}>${esc(bodyText)}</textarea>
             <div id="selection-rewrite-slot">${state.selectedTextSnippet ? `<div class="selection-rewrite-bar"><span class="selection-rewrite-preview">已選取：「${esc(state.selectedTextSnippet.slice(0, 46))}${state.selectedTextSnippet.length > 46 ? "…" : ""}」</span><div class="selection-rewrite-actions"><button type="button" class="icon-tool-btn" data-rewrite="polish">潤色文筆</button><button type="button" class="icon-tool-btn" data-rewrite="expand">擴寫感官</button><button type="button" class="icon-tool-btn" data-rewrite="tighten">精簡節奏</button></div></div>` : ""}</div>
             <div class="pacing-strip" id="pacing-strip">${renderPacingStripHtml(bodyText)}</div>
             <div class="editor-footer">
               <div class="editor-footer-tools">
                 <button type="button" class="footer-mini-btn ${state.autoSaveEnabled ? "active" : ""}" data-action="toggle-autosave" title="閒置 6 秒自動儲存草稿">自動儲存：${state.autoSaveEnabled ? "開" : "關"}</button>
+                <button type="button" class="footer-mini-btn" data-action="insert-scene-break" title="在游標處插入分場線">＋ 分場</button>
+                <button type="button" class="footer-mini-btn" data-action="smart-format" title="一鍵整理標點與多餘空行">整理排版</button>
                 <button type="button" class="footer-mini-btn" data-action="scroll-editor-top" title="回到章首">↑ 頂端</button>
                 <button type="button" class="footer-mini-btn" data-action="scroll-editor-bottom" title="跳至章尾">↓ 文末</button>
-                <span>Ctrl+S 儲存 · Ctrl+Enter 生成 · F8 專注 · Ctrl+K 指令</span>
+                <span>Ctrl+S 儲存 · F8 專注 · Ctrl+K</span>
               </div>
               <div class="target-meter">
                 <div class="progress-bar"><div class="progress-seg ${words >= targetMin ? "final" : "plum"}" id="word-bar" style="width:${pct}%"></div></div>
@@ -5128,6 +5320,9 @@
         ["閱讀檢討組", metrics.readers ?? 0, "位"],
         ["未回收伏筆", metrics.open_foreshadowing ?? 0, "筆"],
         ["孤兒伏筆", metrics.orphan_foreshadowing ?? 0, "筆"],
+        ["大綱已覆蓋", metrics.outline_covered ?? 0, "章"],
+        ["過短／空章", metrics.empty_chapters ?? 0, "章"],
+        ["已標記 POV", metrics.pov_tagged ?? 0, "章"],
         ["誤存為章節的聖經", metrics.misplaced_bible_chapters ?? 0, "章"],
       ];
       return heading(
@@ -5392,7 +5587,7 @@
                 { department: "品管部・責編", model: geminiModel, thinking_level: "high" },
               ]).map(r => `<div class="route-item"><b>${esc(r.department || "部門")}${r.title ? `・${esc(r.title)}` : ""}</b><span>${esc(r.model || geminiModel)}${r.thinking_level ? ` · ${esc(r.thinking_level)}` : ""}</span></div>`).join("")}
             </div>
-            <div class="integration-note" style="margin-top:10px">金鑰由伺服器端 <code>GEMINI_API_KEY</code> 安全提供。若尚未設定，請到 AI Studio 的 <strong>Settings &gt; Secrets</strong> 新增，本介面不存放金鑰。</div>
+            <div class="integration-note" style="margin-top:10px">金鑰由伺服器端 <code>GEMINI_API_KEY</code> 管理，網頁介面不顯示 API Key 輸入欄。請於 AI Studio 的 <strong>Settings &gt; Secrets</strong> 確認或更新有效的 <code>GEMINI_API_KEY</code> 後重新測試連線。</div>
           </div>
           <div class="engine-subbox ${activeEngine === "local" ? "active" : ""}">
             <div class="engine-subbox-head">
@@ -5449,7 +5644,7 @@
           <label class="field">API Base URL<input id="ext-api-base" class="text-input" placeholder="https://api.openai.com/v1" value="${esc(extBaseVal)}"></label>
           <label class="field">模型名稱<input id="ext-api-model" class="text-input" list="ext-api-model-list" placeholder="gpt-4o-mini / deepseek-chat" value="${esc(extModelVal)}"><datalist id="ext-api-model-list">${extModelOptions}</datalist></label>
         </div>
-        <div class="integration-note" style="margin-top:10px">為保護金鑰安全，網頁介面不提供 API Key 輸入欄或明文儲存。請於 AI Studio 的 <strong>Settings &gt; Secrets</strong> 新增伺服器端環境變數 <code>OPENAI_API_KEY</code>（與 <code>GEMINI_API_KEY</code> 同級）。</div>
+        <div class="integration-note" style="margin-top:10px">網頁介面不提供 API Key 輸入欄：請於 AI Studio 的 <strong>Settings &gt; Secrets</strong> 新增伺服器端環境變數 <code>OPENAI_API_KEY</code>（與 <code>GEMINI_API_KEY</code> 同級）。若您使用本機 Rust 桌面版，請於桌面版 API 設定功能管理金鑰。</div>
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
           <button type="button" class="button ${extActive ? "secondary" : "primary"} small" data-action="save-ext-api" ${state.busy ? "disabled" : ""}>${extActive ? "更新外部 API 設定（目前啟用）" : "儲存並啟用外部 API"}</button>
           ${extActive ? `<button type="button" class="button ghost small" data-action="disable-ext-api" ${state.busy ? "disabled" : ""}>切回 Gemini</button>` : ""}
@@ -6185,13 +6380,23 @@
       if (title !== undefined && content !== undefined) {
         const original = selectedChapter();
         if (!original) return;
+        const existingDraft = state.drafts[state.selected];
+        const pov = document.getElementById("chapter-pov")?.value ?? existingDraft?.pov ?? original.pov ?? "";
+        const scene_time = document.getElementById("chapter-scene-time")?.value ?? existingDraft?.scene_time ?? original.scene_time ?? "";
+        const location = document.getElementById("chapter-location")?.value ?? existingDraft?.location ?? original.location ?? "";
+        const notes = document.getElementById("chapter-notes")?.value ?? existingDraft?.notes ?? original.notes ?? "";
         const originalBody = stripChapterHeading(original.content);
-        if (title === original.title && content.trim() === originalBody.trim() && !state.drafts[state.selected]) return;
+        const metaUnchanged = pov === (original.pov || "") && scene_time === (original.scene_time || "") && location === (original.location || "") && notes === (original.notes || "");
+        if (title === original.title && content.trim() === originalBody.trim() && metaUnchanged && !existingDraft) return;
         state.drafts[state.selected] = {
           ...original,
           title,
           content: `# ${title}\n\n${content}`,
           words: countWords(content),
+          pov,
+          scene_time,
+          location,
+          notes,
         };
       }
     }
@@ -6531,6 +6736,17 @@
         if (action === "replace-current-ch") return await runProjectReplace(true);
         if (action === "replace-all-ch") return await runProjectReplace(false);
         if (action === "open-focus") return openFocusMode();
+        if (action === "toggle-scene-meta") { state.sceneMetaOpen = !state.sceneMetaOpen; return render(); }
+        if (action === "open-style-diag") { state.styleDiagOpen = true; return render(); }
+        if (action === "close-style-diag") { state.styleDiagOpen = false; return render(); }
+        if (action === "smart-format") return smartFormatChapter();
+        if (action === "insert-scene-break") return insertSceneBreak();
+        if (action === "backup-book") return backupCurrentBook();
+        if (action === "import-book") {
+          const inp = document.getElementById("book-backup-file");
+          if (inp) { inp.value = ""; inp.click(); }
+          return;
+        }
         if (action === "close-focus") return closeFocusMode();
         if (action === "save-focus") return await saveFocusChapter();
         if (action === "toggle-pomo") return togglePomodoro();
@@ -7865,18 +8081,168 @@
       if (!state.selected) return;
       const title = document.getElementById("chapter-title").value.trim();
       const content = document.getElementById("chapter-content").value;
+      const payload = { title, content };
+      const povEl = document.getElementById("chapter-pov");
+      const timeEl = document.getElementById("chapter-scene-time");
+      const locEl = document.getElementById("chapter-location");
+      const notesEl = document.getElementById("chapter-notes");
+      if (povEl) payload.pov = povEl.value.trim();
+      if (timeEl) payload.scene_time = timeEl.value.trim();
+      if (locEl) payload.location = locEl.value.trim();
+      if (notesEl) payload.notes = notesEl.value.trim();
       button.disabled = true;
       try {
         await api(`/api/chapter/${encodeURIComponent(state.selected)}`, {
-          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, content }),
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
         });
         delete state.drafts[state.selected];
         recordActivity(`已儲存章節「${title}」`, "write", state.selected);
         await refresh();
-        toast("稿件已儲存至本機。");
+        toast("稿件與場景資訊已儲存至本機。");
       } finally {
         button.disabled = false;
       }
+    }
+
+    function backupCurrentBook() {
+      const id = state.activeBook || "default";
+      const a = document.createElement("a");
+      a.href = `/api/books/${encodeURIComponent(id)}/backup`;
+      a.download = "";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast("已開始下載完整專案備份（JSON）。");
+    }
+
+    async function handleBookBackupImport(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        const res = await api("/api/books/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        toast(`已匯入「${res.book?.title || "作品"}」（共 ${res.chaptersImported || 0} 章）！`);
+        await refresh();
+      } catch (err) {
+        toast(err.message || "匯入專案備份失敗，請確認檔案格式。", true);
+      }
+    }
+
+    document.addEventListener("change", (event) => {
+      if (event.target?.id === "book-backup-file" && event.target.files?.[0]) {
+        handleBookBackupImport(event.target.files[0]);
+      }
+    });
+
+    document.addEventListener("click", (event) => {
+      if (event.target?.dataset?.modalClose === "style-diag" && state.styleDiagOpen) {
+        state.styleDiagOpen = false;
+        render();
+        return;
+      }
+      const jumpBtn = event.target?.closest?.("[data-jump-term]");
+      if (jumpBtn) {
+        const term = jumpBtn.getAttribute("data-jump-term") || "";
+        if (term) jumpToEditorTerm(term);
+      }
+    });
+
+    document.addEventListener("input", (event) => {
+      const id = event.target?.id;
+      if (id === "chapter-pov" || id === "chapter-scene-time" || id === "chapter-location" || id === "chapter-notes") {
+        captureEditor();
+        markDirty();
+        scheduleAutoSave();
+      }
+    });
+
+    let lastJumpTerm = "";
+    let lastJumpIndex = -1;
+    function jumpToEditorTerm(term) {
+      state.styleDiagOpen = false;
+      if (state.page !== "write") state.page = "write";
+      render();
+      setTimeout(() => {
+        const ta = document.getElementById("chapter-content");
+        if (!ta) return;
+        const text = ta.value || "";
+        const startSearch = lastJumpTerm === term && lastJumpIndex >= 0 ? lastJumpIndex + term.length : 0;
+        let idx = text.indexOf(term, startSearch);
+        if (idx === -1 && startSearch > 0) idx = text.indexOf(term, 0);
+        if (idx === -1) return toast(`找不到「${term}」。`, true);
+        lastJumpTerm = term;
+        lastJumpIndex = idx;
+        ta.focus();
+        ta.setSelectionRange(idx, idx + term.length);
+        const before = text.slice(0, idx);
+        const lines = before.split("\n").length;
+        const approxRatio = Math.max(0, Math.min(1, lines / Math.max(1, text.split("\n").length)));
+        ta.scrollTop = Math.max(0, approxRatio * ta.scrollHeight - ta.clientHeight * 0.35);
+        const totalHits = Math.max(1, (text.split(term).length - 1));
+        const currentHit = (text.slice(0, idx).split(term).length);
+        toast(`已定位「${term}」（第 ${currentHit}/${totalHits} 處）`);
+      }, 30);
+    }
+
+    function insertSceneBreak() {
+      if (state.page !== "write") {
+        state.page = "write";
+        render();
+      }
+      const ta = document.getElementById("chapter-content");
+      if (!ta) return toast("請先開啟一個章節再插入分場。", true);
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      const before = ta.value.slice(0, start);
+      const after = ta.value.slice(end);
+      const prefix = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+      const suffix = after && !after.startsWith("\n\n") ? (after.startsWith("\n") ? "\n" : "\n\n") : "\n\n";
+      const insert = `${prefix}＊　＊　＊${suffix}`;
+      ta.value = before + insert + after;
+      const caret = (before + insert).length;
+      ta.focus();
+      ta.setSelectionRange(caret, caret);
+      handleEditorInput();
+      toast("已插入分場分隔線。");
+    }
+
+    function smartFormatChapter() {
+      if (state.page !== "write") {
+        state.page = "write";
+        render();
+      }
+      const ch = selectedChapter();
+      const ta = document.getElementById("chapter-content");
+      if (!ch || !ta) return toast("請先開啟一個章節再整理排版。", true);
+      const before = ta.value;
+      if (!before.trim()) return toast("目前章節沒有可整理的文字。", true);
+      let next = before
+        .replace(/\r\n/g, "\n")
+        .split("\n")
+        .map(line => line.replace(/[ \t]+$/g, ""))
+        .join("\n")
+        .replace(/\n{3,}/g, "\n\n");
+      // Convert paired straight ASCII quotes around Chinese text into corner brackets
+      next = next.replace(/"([^"\n]*[\u4e00-\u9fff][^"\n]*)"/g, "「$1」");
+      // Normalize half-width punctuation next to CJK characters
+      next = next
+        .replace(/([\u4e00-\u9fff]) ?: ?/g, "$1：")
+        .replace(/([\u4e00-\u9fff」』】）]) ?, ?/g, "$1，")
+        .replace(/([\u4e00-\u9fff」』】）]) ?!+/g, "$1！")
+        .replace(/([\u4e00-\u9fff」』】）]) ?\?+/g, "$1？");
+      next = next.trim();
+      if (next === before.trim()) {
+        return toast("版面已經很整齊，無須調整。");
+      }
+      state.undo[ch.id] = { title: document.getElementById("chapter-title")?.value || ch.title, body: before };
+      ta.value = next;
+      handleEditorInput();
+      render();
+      toast("已完成標點與空行排版整理（可點上方「↩ 還原」復原）。");
     }
 
     async function generateDraft(button) {
@@ -8097,14 +8463,31 @@
       state.busy = true;
       if (button) { button.disabled = true; button.textContent = "測試連線中…"; }
       try {
-        const res = await api("/api/ai/test", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ engine, ...form, api_base_url: state.settings.api_base_url, api_model: state.settings.api_model }),
-        });
+        let res;
+        try {
+          res = await api("/api/ai/test", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ engine, ...form, api_base_url: state.settings.api_base_url, api_model: state.settings.api_model }),
+          });
+        } catch (primaryErr) {
+          if (primaryErr && primaryErr.status === 404 && engine === "external") {
+            const base_url = (document.getElementById("ext-api-base")?.value ?? state.settings.api_base_url ?? "").trim();
+            const model = (document.getElementById("ext-api-model")?.value ?? state.settings.api_model ?? "").trim();
+            res = await api("/api/settings/api/test", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ base_url, model }),
+            });
+          } else if (primaryErr && primaryErr.status === 404) {
+            throw new Error("目前連線的後端尚未提供 /api/ai/test 測試端點（404）。若為本機 Rust 桌面版，請改用下方「測試外部 API 連線」；若為雲端預覽版，請重新啟動伺服器後再試。");
+          } else {
+            throw primaryErr;
+          }
+        }
         state.aiTestResult = { ok: true, ...res };
         state.engine = await api("/api/engine").catch(() => state.engine);
-        toast(`連線成功：${res.engine}（${res.latency_ms} ms）`);
+        toast(`連線成功：${res.engine || engine}（${res.latency_ms} ms）`);
       } catch (error) {
         state.aiTestResult = { ok: false, error: error.message || "連線失敗" };
         toast(error.message || "連線測試失敗", true);
@@ -8330,13 +8713,29 @@
         const title = titleEl.value.trim();
         const content = contentEl.value;
         if (!title) return;
+        const payload = { title, content };
+        const curDraft = state.drafts[state.selected];
+        if (!state.focusMode) {
+          const povEl = document.getElementById("chapter-pov");
+          const timeEl = document.getElementById("chapter-scene-time");
+          const locEl = document.getElementById("chapter-location");
+          const notesEl = document.getElementById("chapter-notes");
+          if (povEl) payload.pov = povEl.value.trim();
+          else if (curDraft?.pov !== undefined) payload.pov = String(curDraft.pov).trim();
+          if (timeEl) payload.scene_time = timeEl.value.trim();
+          else if (curDraft?.scene_time !== undefined) payload.scene_time = String(curDraft.scene_time).trim();
+          if (locEl) payload.location = locEl.value.trim();
+          else if (curDraft?.location !== undefined) payload.location = String(curDraft.location).trim();
+          if (notesEl) payload.notes = notesEl.value.trim();
+          else if (curDraft?.notes !== undefined) payload.notes = String(curDraft.notes).trim();
+        }
         try {
-          await api(`/api/chapter/${encodeURIComponent(state.selected)}`, {
-            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, content }),
+          const updated = await api(`/api/chapter/${encodeURIComponent(state.selected)}`, {
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
           });
           delete state.drafts[state.selected];
           const ch = state.chapters.find(c => c.id === state.selected);
-          if (ch) { ch.title = title; ch.content = `# ${title}\n\n${content}`; ch.words = countWords(content); }
+          if (ch) Object.assign(ch, updated);
           state.lastAutoSavedAt = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
           const saveEl = document.getElementById("save-state");
           const dotEl = document.getElementById("save-dot");
