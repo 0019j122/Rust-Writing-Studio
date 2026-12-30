@@ -1,0 +1,11 @@
+{
+  "active": "default",
+  "books": [
+    {
+      "id": "default",
+      "title": "紙燈與星圖",
+      "created_at": null,
+      "legacy": true
+    }
+  ]
+}

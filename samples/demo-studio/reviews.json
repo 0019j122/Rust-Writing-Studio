@@ -1,0 +1,209 @@
+{
+  "latest": {
+    "chapter-demo-01": {
+      "id": "rev-demo-01-r2",
+      "chapter_id": "chapter-demo-01",
+      "chapter_title": "第01話・潮聲裡的空白圖",
+      "created": 1798500000,
+      "round": 2,
+      "verdict": "pass",
+      "score": 88,
+      "summary": "陪審團 4 組：4 組通過、0 組退修。開篇以漏雨的油布傘與會發出潮聲的舊圖建立懸念，世界觀規則透過修復室的對話與行動揭露；章尾同時推動物件懸念與人物懸念，追讀力足夠。",
+      "tickets": [],
+      "resolved_ids": [1, 2],
+      "raw": "",
+      "mode": "panel",
+      "golden_three": true,
+      "gate_note": "黃金三章門檻通過",
+      "panel": [
+        {
+          "reviewer_id": "harsh_editor",
+          "reviewer_name": "月縞澪",
+          "reviewer_title": "毒舌責編",
+          "lens": "結構節奏",
+          "verdict": "pass",
+          "score": 87,
+          "drop_risk": 0,
+          "summary": "開頭 200 字內完成人物、異常物件與懸念；中段規則說明都有行動包裝，章尾兩個鉤子並行不亂。",
+          "highlight": "『像有人隔著很遠的岸邊喊她的名字』把潮聲與人物懸念綁在一起，很有效。",
+          "ticket_count": 0,
+          "ok": true
+        },
+        {
+          "reviewer_id": "reader_sawako",
+          "reviewer_name": "櫻峰爽子",
+          "reviewer_title": "讀者",
+          "lens": "閱讀感受與棄追風險",
+          "verdict": "pass",
+          "score": 89,
+          "drop_risk": 0,
+          "summary": "從舊貨市場到圖書館一路都有小謎題，不會一次塞太多設定；周硯送來半張圖時我真的想立刻翻下一章。",
+          "highlight": "修復室裡燈油味混著潮紙味，讀起來很有畫面。",
+          "ticket_count": 0,
+          "ok": true
+        },
+        {
+          "reviewer_id": "reader_yuna",
+          "reviewer_name": "獨樂川月奈",
+          "reviewer_title": "讀者",
+          "lens": "對白自然度",
+          "verdict": "pass",
+          "score": 86,
+          "drop_risk": 0,
+          "summary": "林栖的短句與沈霧的慢語速區分得出來；周硯的『先關門，再講道理』有記憶點。",
+          "highlight": "『它先開口的。』很符合林栖嘴硬又愛觀察的性格。",
+          "ticket_count": 0,
+          "ok": true
+        },
+        {
+          "reviewer_id": "chief_editor",
+          "reviewer_name": "霧島蒼",
+          "reviewer_title": "總編",
+          "lens": "商業鉤子與主線推進",
+          "verdict": "pass",
+          "score": 90,
+          "drop_risk": 0,
+          "summary": "第一章同時交付世界規則、主角目標、代價與七日倒數，章尾地圖自行移動留下明確追讀理由。",
+          "highlight": "錨定會借走一小段記憶的代價設定，讓後續每次解謎都有風險。",
+          "ticket_count": 0,
+          "ok": true
+        }
+      ],
+      "context_chapters": []
+    },
+    "chapter-demo-02": {
+      "id": "rev-demo-02-r1",
+      "chapter_id": "chapter-demo-02",
+      "chapter_title": "第02話・沒有名字的街",
+      "created": 1798500000,
+      "round": 1,
+      "verdict": "pass",
+      "score": 84,
+      "summary": "陪審團 4 組：4 組通過、0 組退修。燈塔段落把前文的地圖碎片收束成母親徽章與剖面圖，並在塔頂讓灰斗篷現身，章尾以紅線裂痕連結主角母親，懸念收放清楚。",
+      "tickets": [],
+      "resolved_ids": [1],
+      "raw": "",
+      "mode": "panel",
+      "golden_three": true,
+      "gate_note": "黃金三章門檻通過",
+      "panel": [
+        {
+          "reviewer_id": "harsh_editor",
+          "reviewer_name": "月縞澪",
+          "reviewer_title": "毒舌責編",
+          "lens": "結構節奏",
+          "verdict": "pass",
+          "score": 83,
+          "drop_risk": 0,
+          "summary": "從石階消失到塔頂對峙，空間推進清楚；灰斗篷的警告有明確立場，不是為阻擋而阻擋。",
+          "highlight": "『先關門，再講道理』在緊張段落裡保留角色幽默，節奏有鬆有緊。",
+          "ticket_count": 0,
+          "ok": true
+        },
+        {
+          "reviewer_id": "reader_sawako",
+          "reviewer_name": "櫻峰爽子",
+          "reviewer_title": "讀者",
+          "lens": "閱讀感受與棄追風險",
+          "verdict": "pass",
+          "score": 85,
+          "drop_risk": 0,
+          "summary": "鐵盒裡的徽章一出現就讓人覺得前面埋的母親線索接上了；灰斗篷拿同款油紙傘的結尾很勾人。",
+          "highlight": "燈焰白得沒有血色那段，氣氛一下子就冷下來了。",
+          "ticket_count": 0,
+          "ok": true
+        },
+        {
+          "reviewer_id": "reader_yuna",
+          "reviewer_name": "獨樂川月奈",
+          "reviewer_title": "讀者",
+          "lens": "對白自然度",
+          "verdict": "pass",
+          "score": 82,
+          "drop_risk": 0,
+          "summary": "灰斗篷的台詞有壓迫感，沒有直接把所有真相倒出來，保留了下一章的空間。",
+          "highlight": "『那條街不是你們該找回來的東西。』簡短但立場很清楚。",
+          "ticket_count": 0,
+          "ok": true
+        },
+        {
+          "reviewer_id": "chief_editor",
+          "reviewer_name": "霧島蒼",
+          "reviewer_title": "總編",
+          "lens": "商業鉤子與主線推進",
+          "verdict": "pass",
+          "score": 86,
+          "drop_risk": 0,
+          "summary": "章尾把灰斗篷直接綁進主角母親的舊物，讀者會想立刻知道對方身分；下一章應給出一部分答案，避免懸念空轉。",
+          "highlight": "舊傘裂痕作為辨識物，比直接說『他認識母親』更有力。",
+          "ticket_count": 0,
+          "ok": true
+        }
+      ],
+      "context_chapters": ["第01話・潮聲裡的空白圖"]
+    }
+  },
+  "history": [
+    {
+      "id": "rev-demo-02-r1",
+      "chapter_id": "chapter-demo-02",
+      "chapter_title": "第02話・沒有名字的街",
+      "created": 1798500000,
+      "round": 1,
+      "verdict": "pass",
+      "score": 84,
+      "summary": "陪審團 4 組：4 組通過、0 組退修。燈塔段落收束前文碎片並以灰斗篷現身留下懸念。",
+      "tickets": [],
+      "resolved_ids": [],
+      "raw": "",
+      "mode": "panel",
+      "golden_three": true,
+      "gate_note": "黃金三章門檻通過",
+      "panel": [],
+      "context_chapters": ["第01話・潮聲裡的空白圖"]
+    },
+    {
+      "id": "rev-demo-01-r1",
+      "chapter_id": "chapter-demo-01",
+      "chapter_title": "第01話・潮聲裡的空白圖",
+      "created": 1798490000,
+      "round": 1,
+      "verdict": "revise",
+      "score": 74,
+      "summary": "陪審團 4 組：1 組通過、3 組退修。主要問題是錨定代價說明過於像規則書，以及周硯送圖的動機不夠清楚。",
+      "tickets": [
+        {
+          "id": 1,
+          "kind": "世界觀說明",
+          "severity": "medium",
+          "location": "第 10 段",
+          "quote": "錨定需要一段真實的記憶，而且會忘記其中一個聲音、一種氣味，或一個人的臉。",
+          "issue": "規則本身有趣，但連續兩段都由沈霧直接說明，讀起來像設定稿。",
+          "instruction": "保留規則，但把最後一句改成林栖對母親聲音的具體聯想，讓代價立刻與主角產生關係。",
+          "reviewer_id": "harsh_editor",
+          "reviewer_name": "月縞澪",
+          "reviewer_lens": "結構節奏"
+        },
+        {
+          "id": 2,
+          "kind": "動機",
+          "severity": "medium",
+          "location": "第 13 段",
+          "quote": "先關門，再講道理。",
+          "issue": "周硯突然送來半張舊圖，讀者還不知道他為何願意幫忙。",
+          "instruction": "在周硯進門時補一個他認得林栖母親舊物的動作或眼神，暗示他守燈七年。",
+          "reviewer_id": "reader_sawako",
+          "reviewer_name": "櫻峰爽子",
+          "reviewer_lens": "閱讀感受與棄追風險"
+        }
+      ],
+      "resolved_ids": [1, 2],
+      "raw": "",
+      "mode": "panel",
+      "golden_three": true,
+      "gate_note": "需完成局部重寫後複核",
+      "panel": [],
+      "context_chapters": []
+    }
+  ]
+}

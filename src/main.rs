@@ -1575,20 +1575,141 @@ struct CreateTeamRequest {
     temperature: Option<f64>,
 }
 
-#[tokio::main]
-async fn main() {
-    let address = std::env::args()
-        .skip_while(|arg| arg != "web")
-        .nth(1)
-        .unwrap_or_else(|| "127.0.0.1:3000".to_owned());
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LaunchMode {
+    Web,
+    Demo,
+}
+
+const DEMO_DATA_DIR: &str = ".demo-studio";
+
+const DEMO_FILES: &[(&str, &str)] = &[
+    (
+        "books.json",
+        include_str!("../samples/demo-studio/books.json"),
+    ),
+    (
+        "bible.md",
+        include_str!("../samples/demo-studio/bible.md"),
+    ),
+    (
+        "chapter_meta.json",
+        include_str!("../samples/demo-studio/chapter_meta.json"),
+    ),
+    (
+        "outlines.json",
+        include_str!("../samples/demo-studio/outlines.json"),
+    ),
+    (
+        "tracker.json",
+        include_str!("../samples/demo-studio/tracker.json"),
+    ),
+    (
+        "reviews.json",
+        include_str!("../samples/demo-studio/reviews.json"),
+    ),
+    (
+        "chapters/chapter-demo-01.md",
+        include_str!("../samples/demo-studio/chapters/chapter-demo-01.md"),
+    ),
+    (
+        "chapters/chapter-demo-02.md",
+        include_str!("../samples/demo-studio/chapters/chapter-demo-02.md"),
+    ),
+    (
+        "chapters/chapter-demo-03.md",
+        include_str!("../samples/demo-studio/chapters/chapter-demo-03.md"),
+    ),
+];
+
+fn cli_help() -> &'static str {
+    "紙鳶 Studio — 本機寫作工作室\n\n用法：\n  studio                啟動一般工作台\n  studio web [位址]      啟動一般工作台（預設 127.0.0.1:3000）\n  studio demo [位址]     載入原創示範作品並啟動（資料放 .demo-studio/，不動 studio-data/）\n\n選項：\n  -h, --help      顯示這份說明\n  -V, --version   顯示版本\n\n環境變數：\n  STUDIO_DATA_DIR    指定工作室資料目錄（demo 模式預設 .demo-studio）\n  STUDIO_NO_BROWSER  設為 1 時不自動開啟瀏覽器\n"
+}
+
+fn parse_cli(raw_args: &[String]) -> Result<(LaunchMode, String), String> {
+    let mut mode = LaunchMode::Web;
+    let mut address: Option<String> = None;
+    for arg in raw_args {
+        match arg.as_str() {
+            "web" => mode = LaunchMode::Web,
+            "demo" => mode = LaunchMode::Demo,
+            other if other.starts_with('-') => return Err(format!("未知選項：{other}")),
+            other => {
+                if address.is_some() {
+                    return Err(format!("多餘的參數：{other}"));
+                }
+                address = Some(other.to_owned());
+            }
+        }
+    }
     let address = address
+        .unwrap_or_else(|| "127.0.0.1:3000".to_owned())
         .trim_start_matches("http://")
         .trim_start_matches("https://")
         .trim_end_matches('/')
         .to_owned();
-    let root = std::env::var_os("STUDIO_DATA_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("studio-data"));
+    if address.is_empty() {
+        return Err("監聽位址不可空白。".to_owned());
+    }
+    Ok((mode, address))
+}
+
+async fn seed_demo(root: &FsPath) -> std::io::Result<bool> {
+    let mut wrote = false;
+    for (relative, content) in DEMO_FILES {
+        let path = root.join(relative);
+        if fs::metadata(&path).await.is_ok() {
+            continue;
+        }
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).await?;
+        }
+        fs::write(&path, content).await?;
+        wrote = true;
+    }
+    Ok(wrote)
+}
+
+#[tokio::main]
+async fn main() {
+    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+    if raw_args
+        .iter()
+        .any(|arg| arg == "--help" || arg == "-h" || arg == "help")
+    {
+        print!("{}", cli_help());
+        return;
+    }
+    if raw_args
+        .iter()
+        .any(|arg| arg == "--version" || arg == "-V")
+    {
+        println!("studio {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    let (mode, address) = match parse_cli(&raw_args) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            eprintln!("{error}\n");
+            eprint!("{}", cli_help());
+            std::process::exit(2);
+        }
+    };
+    let root = match mode {
+        LaunchMode::Demo => std::env::var_os("STUDIO_DATA_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(DEMO_DATA_DIR)),
+        LaunchMode::Web => std::env::var_os("STUDIO_DATA_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("studio-data")),
+    };
+    if mode == LaunchMode::Demo {
+        if let Err(error) = seed_demo(&root).await {
+            eprintln!("無法建立示範工作台：{error}");
+            std::process::exit(1);
+        }
+        println!("紙鳶 Studio 示範工作台（資料：{}）", root.display());
+    }
     if let Err(error) = fs::create_dir_all(root.join("chapters")).await {
         eprintln!("無法建立工作室資料夾：{error}");
         std::process::exit(1);
@@ -5568,6 +5689,48 @@ mod tests {
         assert!(delete_book(State(state.clone()), Path("book-a".to_owned()))
             .await
             .is_err());
+        let _ = fs::remove_dir_all(&base).await;
+    }
+
+    #[test]
+    fn cli_parses_web_demo_and_default_address() {
+        let to_args = |items: &[&str]| items.iter().map(|item| (*item).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            parse_cli(&to_args(&[])).unwrap(),
+            (LaunchMode::Web, "127.0.0.1:3000".to_owned())
+        );
+        assert_eq!(
+            parse_cli(&to_args(&["web", "0.0.0.0:8080"])).unwrap(),
+            (LaunchMode::Web, "0.0.0.0:8080".to_owned())
+        );
+        assert_eq!(
+            parse_cli(&to_args(&["demo", "http://127.0.0.1:3100/"])).unwrap(),
+            (LaunchMode::Demo, "127.0.0.1:3100".to_owned())
+        );
+        assert_eq!(
+            parse_cli(&to_args(&["--unknown"])).unwrap_err(),
+            "未知選項：--unknown"
+        );
+        assert_eq!(
+            parse_cli(&to_args(&["web", "127.0.0.1:3000", "extra"])).unwrap_err(),
+            "多餘的參數：extra"
+        );
+    }
+
+    #[tokio::test]
+    async fn seed_demo_populates_workspace_without_overwriting_edits() {
+        let base = std::env::temp_dir().join(format!("studio-demo-seed-{}", now_millis()));
+        assert!(seed_demo(&base).await.unwrap());
+        let bible = fs::read_to_string(base.join("bible.md")).await.unwrap();
+        assert!(bible.contains("燈芯街"));
+        assert!(base.join("chapters").join("chapter-demo-01.md").is_file());
+
+        fs::write(base.join("bible.md"), "我的修改").await.unwrap();
+        assert!(!seed_demo(&base).await.unwrap());
+        assert_eq!(
+            fs::read_to_string(base.join("bible.md")).await.unwrap(),
+            "我的修改"
+        );
         let _ = fs::remove_dir_all(&base).await;
     }
 }

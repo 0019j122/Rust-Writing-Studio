@@ -1,74 +1,120 @@
-# 紙鳶 Studio — Rust Writing Studio
+# 紙鳶 Studio · Rust Writing Studio
 
-以 Rust、Axum 打造的本機輕小說工作室網頁。定位是「小團隊 + 爛機器也能穩定出貨」的單機寫作產線：章節管理、故事聖經、8GB VRAM 友善的本機 GGUF 生成、可選外部 OpenAI 相容 API、檢討修訂流程、Obsidian 互通、可自訂 Skills。
+**把一個人的靈感，變成一間能穩定出貨的寫作工作室。**
 
-## 啟動
+紙鳶 Studio 是一套本地優先（local-first）的繁體中文長篇／輕小說寫作工作室：以 **Rust + Axum** 打造，前端直接內嵌在執行檔中。它把「故事聖經 → 三級大綱 → 章節寫作 → 陪審團檢討 → 局部重寫 → 定稿 → 營運追蹤」串成一條可重複的產線，而不是又一個只會續寫的聊天框。
 
-需要 Rust stable 與 Cargo：
+[![CI](https://github.com/0019j122/Rust-Writing-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/0019j122/Rust-Writing-Studio/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)](Cargo.toml)
+[![Axum](https://img.shields.io/badge/Axum-0.8-5c7a6b)](Cargo.toml)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
+[English](README.en.md) · [完整功能總覽](docs/FEATURES.zh-TW.md) · [貢獻指南](CONTRIBUTING.md) · [安全性政策](SECURITY.md)
+
+![紙鳶 Studio 工作室總覽](docs/screenshots/home.png)
+
+## 為什麼是紙鳶 Studio
+
+- **角色分工，不是單一模型換皮**：總編（企劃）、主筆（創作）、設定師（資料）、毒舌責編（品管）＋讀者陪審團，各有職務權限；後端硬性擋下越權生成。
+- **檢討會真的改稿**：退修單要求位置、原文引用與修改指令；主筆只重寫被勾選的段落，其餘一字不動，修訂稿先進草稿，老闆按儲存前原稿不被覆蓋。
+- **故事聖經會自己省預算**：長篇超過上下文時，通用規則永遠保留，角色／道具／地點等具名條目依本章關鍵字、大綱與前文尾段聚焦注入。
+- **8GB VRAM 也能跑**：內建本機 `llama-cli`（GGUF）設定與單佇列排程；不想跑本機模型時，可切到 OpenAI 相容外部 API（OpenAI、OpenRouter、DeepSeek、Gemini、Groq、Ollama、LM Studio）。
+- **作品資料就是你自己的 Markdown**：章節、故事聖經、大綱、檢討與追蹤全存在本機資料夾；可與 Obsidian 互通，沒有雲端帳號與供應商鎖定。
+- **有公司制度的工作室**：工作室健檢、黃金三章門檻、口頭禪外洩攔截、跨章節連貫性檢查、伏筆與角色追蹤。
+
+## 30 秒看示範（免模型、免 API Key）
+
+想先看看長什麼樣子，直接啟動內建示範作品《紙燈與星圖》：
 
 ```bash
-cargo run -- web 127.0.0.1:3000
+cargo run -- demo
 ```
 
-瀏覽 `http://127.0.0.1:3000`。Windows 可執行 `run-server.bat`。預設工作室資料儲存在 `studio-data/`，可用 `STUDIO_DATA_DIR` 環境變數指定其他目錄；設定 `STUDIO_NO_BROWSER=1` 可停用啟動後自動開啟瀏覽器（測試或背景執行時方便）。所有本機推論共用同一條佇列，一次只跑一個 `llama-cli`。
+Windows 也可雙擊 `run-demo.bat`。第一次需要編譯 Rust 專案；完成後瀏覽器會自動開啟 `http://127.0.0.1:3000`。
 
-## 8GB / 28GB 單機建議（老闆現實版）
+示範資料會複製到 `.demo-studio/`（已加入 `.gitignore`），**不會動到你的 `studio-data/`**。你可以在裡面看到三章原創示範稿件、故事聖經、三級大綱、陪審團紀錄、伏筆與角色追蹤；要實際生成內容時，再到「模型與 API」設定本機模型或外部 API 即可。
 
-- **模型**：優先 4B（Q4_K_M / Q6_K）。8GB VRAM 不要硬上 7B+ 長上下文。
-- **推論**：`ctx-size 8192` 起步、`-ngl 999` 盡量全 GPU；爆 VRAM/逾時就降到 `ctx 4096`。
-- **生成策略**：每次 600–1200 字分段續寫，不要一次要 4000 字。品質靠「故事聖經 + 前文尾段 + 人工修稿」。
-- **出貨節奏**：單機務實 1 章/日（1500–2500 字定稿），先穩定再加速。
-- **後端保護**：生成使用 prompt 檔案模式（避免長提示命令列炸掉）、300 秒逾時、可調 temp/repeat/top_p/ctx。
+## 快速開始
 
-## 工作室功能
+需求：Rust stable（支援 edition 2024，建議 1.85 以上）與 Cargo。
 
-- **章節寫作**：Markdown 章節存於目前作品的 `chapters/`（預設作品為 `studio-data/chapters/`，新作品為 `studio-data/books/{id}/chapters/`），支援草稿/待檢討/定稿狀態、排序、草稿還原與字數統計。寫作台會記住上次選用的章節節奏、執行 Skill、目標篇幅、內容分級與寫入方式，生成後不會跳回預設；「銜接上一章」可指定前文章節，生成時會自動帶入該章尾段（誤存為故事聖經的章節會被排除，不當成前文）。
-- **多作品工作區**：頂欄「作品」下拉選單可切換作品或選「＋ 開新書專案…」；「管理」可替作品改名或刪除新作品，刪除前會再次確認，刪除目前作品會自動切回「既有作品」，既有作品保留原本 `studio-data/` 資料不可刪除。既有 `studio-data/` 不搬動，直接作為預設作品「既有作品」；新書建立於 `studio-data/books/{id}/`，各自擁有獨立的章節、故事聖經、三級大綱、檢討紀錄、設定提案與營運追蹤（`chapters/`、`bible.md`、`chapter_meta.json`、`outlines.json`、`reviews.json`、`lore_suggestions.json`、`tracker.json`）。`settings.json`、`team.json`、`skills/`、`models/`、`tools/` 整間工作室共用；作品清單與最後選取記在 `studio-data/books.json`，切換後自動載入該作品資料，若有未儲存草稿會先跳出確認，本機模型忙碌時不允許切換或刪除。
-- **故事聖經**：`studio-data/bible.md`，生成時自動注入，鎖定角色/世界觀/禁忌/章節規格。注入前會移除空白角色卡欄位與範本提示字（如「說話習慣 / 口頭禪：」未填值時不會送進模型）；誤存為故事聖經的章節（例如整份聖經被存成〈設定〉）不會被當成前文上下文或拿來生成序篇。**關鍵字聚焦注入**：聖經超過上下文預算時，通則條目（世界觀、故事基調、商業章節規格、文風與禁忌等）永遠保留；具名條目（角色、道具、招式、地點）會優先注入本章標題、故事構想、三級大綱與前文尾段命中者，其次才用剩餘預算補其他條目，省下 4096/8192 ctx 又避免長篇後期忘記早期設定。條目可用 `## 角色卡｜蕾娜塔` 標題、`姓名：…` 列或 `觸發關鍵字：別名、道具名` 行指定關鍵字；生成、退修單、陪審團、局部重寫與設定提取共用同一套聚焦規則，生成回應的 `meta.lore_keyword_mode`／`lore_focus`／`lore_omitted` 會回報本次聚焦結果。鎖定角色/世界觀/禁忌/章節規格；設定師可從章節「提取新設定」，先成為待審提案，經老闆套用才寫入聖經（`lore_suggestions.json`）。
-- **故事聖經快速設定（點選生成）**：不想從空白開始時，在故事聖經頁依序點選 **世界觀類型**（異世界、修仙世界、校園故事、都市異能、科幻末世、西幻魔法、武俠江湖、現代日常）、**故事基調**（搞笑、戰爭、戀愛、懸疑、熱血、療癒、黑暗、日常）、**主角原型＋人格特質**（最多 3 個，可填主角名字）與 **推進模式庫**（5 類 18 種：成長冒險／關係情感／建設經營／日常治癒／爽感推進；右側列出核心驅動、讀者回報、章節推進單位、階段回報、推進單元、適合衝突、必須信號、避免信號、解決方式、不適合與 AI 使用補充）。下方即時預覽 Markdown 草稿，可「複製草稿／附加到末尾／只套用到編輯器／套用並儲存」；覆蓋非空且不同的內容前會先確認，已套用過的草稿不會重複附加，儲存時保留手動補充，選擇會記在瀏覽器 localStorage。純前端範本，不改後端 API，生成時照樣從 `bible.md` 注入。
-- **虛擬編制與職務權限**：核心職務為總編（企劃部）、主筆（創作部）、設定師（資料部）、毒舌責編（品管部），加上讀者陪審團；每位成員有部門、系統提示詞、檢核清單、溫度與可勾選權限。`/api/generate` 由後端強制檢查職務權限，未具權限的生成會被拒絕；可聘僱/解僱讀者並編輯成員履歷卡。**受控角色扮演與防外洩**：模型會以員工的內在工作人格與職務規範思考，但人格欄位裡的引號口頭禪會直接從提示詞移除，不留下會被模型照抄的佔位字；生成、局部修訂與全章複掃都會攔截員工口頭禪、舊版提示佔位字與故事聖經空白欄位外洩，含外洩句的章節也不能設為定稿，避免人設台詞或表單標籤混進正文。
-- **三級大綱（與生成串接）**：第一級總綱（故事聖經）→ 第二級卷綱 → 第三級章綱（目標、阻礙、轉折、代價、鉤子）＋場景細綱（`[x]` 已完成／`[ ]` 待寫），卡關時由總編依這三級推演三個走向、老闆拍板（`outlines.json`）。「三級串接檢查」卡用四步（總綱／卷綱／章綱／生成）顯示本章哪一級還沒接上，點擊即可跳去補。生成、審稿、修訂、鉤子審核與劇情推演都由後端把 **所屬卷綱＋章綱＋已拍板走向＋場景細綱** 一起注入提示；主筆規則要求採用拍板走向、依序完成 `[ ]`、不重寫 `[x]`、不提前透支卷尾高潮。故事構想可留空，前端會自動帶入大綱草稿（已拍板走向優先），後端也接受空構想並回傳 `meta.auto_brief`／`meta.outline_injected`；拍板走向只覆寫空白或先前的拍板草稿，保留老闆手寫的構想；鉤子審核與劇情推演前會先自動存下畫面上的章綱。
-- **讀稿室與退修單**：`檢討 → 局部重寫 → 複核` 三階段；退修單強制列出至少 3 個具體缺點（位置、原文引用、修改指令），主筆只重寫被勾選退修點所在段落，其餘段落一字不動，修訂稿先進草稿，老闆按下儲存前原稿不覆寫，最多 3 輪。局部重寫結束會再全章掃描一次員工口頭禪外洩並自動清除；另提供 4–5 組專業視角陪審團獨立審稿（受控員工角色扮演、口頭禪先行遮蔽）、黃金三章嚴格門檻與引擎效能面板。審稿（退修單與陪審團）及局部重寫都會自動帶入前文章節尾段（依設定「參考前文章節數」，預設 3 章，受上下文預算限制；以已儲存章節為準），核對人物位置、傷勢、道具、時間線、關係、稱謂與能力代價等跨章節連貫性；前文只讀、不可退修或改寫，檢討紀錄會記下本輪實際參考的章節並顯示在讀稿室。
-- **工作室健檢（公司稽核）**：以固定規則檢查產線準備、內容品質、檢討流程、公司治理與資料一致性，產出健康分（A–E）與可點擊處理的待辦清單。檢查範圍包含模型／聖經就緒、誤存為章節的故事聖經、定稿字數與檢討狀態、未解退修單、重複段落、員工口頭禪外洩、章綱覆蓋、孤兒伏筆、核心職務與權限、陪審團人數，以及非核心成員同時握有撰稿與審稿權的「球員兼裁判」風險；首頁會顯示健檢摘要，側欄「工作室健檢」可重新執行。
-- **營運追蹤看板**：全書目標、每日產出（對照 1500–2500 字）、初審退修率、伏筆回收、角色狀態與好感度、章節 Kanban（`tracker.json`）。
-- **製作看板/SOP**：網頁內建 8GB 單機生產流程與硬體守則。
-- **AI 引擎（本機 GGUF／外部 API Key）**：預設使用本機 `llama-cli`（CUDA/Metal/Vulkan），可設定模型路徑、llama-cli 路徑、GPU 層數、ctx、溫度、repeat penalty、top_p。也可在「模型與 API」啟用外部 OpenAI 相容 Chat Completions（OpenAI、OpenRouter、DeepSeek、Gemini OpenAI 相容端點、Groq、Ollama、LM Studio），設定 API Base URL、模型名稱與 API Key 後，生成、檢討、陪審團、局部修訂、設定提取與劇情推演會共用同一個外部端點；可一鍵「測試連線」查看延遲與回覆，也可「取得模型清單」向端點查詢 `/models` 並從下拉選單帶入模型；遇到 429／5xx 暫時性錯誤會自動重試最多 2 次。外部 API 與本機引擎可隨時切換，外部設定不完整時會明確報錯而不會默默切回本機模型。API Key 只寫入本機且被 git 忽略的 `studio-data/settings.json`，所有 API 回應只提供遮罩提示（如 `sk-…abcd`）與是否已設定，不會回傳原始金鑰或寫入日誌；金鑰留空時僅沿用以同端點（scheme＋主機＋port）儲存的 Key，更換端點主機不會把舊金鑰送給新主機，需重新填入；`localhost`／區網自架端點（Ollama、LM Studio）可免金鑰。金鑰儲存後立即生效，不需重啟伺服器。
-- **Obsidian**：匯入 Vault Markdown，或匯出到 Vault 的 `Rust Writing Studio/`。
-- **Skills**：內建章節/大綱/對話/審稿/修訂/校對，可新增 Markdown Skill；「一鍵安裝技能包」（`POST /api/skills/install`）會遞迴掃描 `studio-data/skills/**/SKILL.md`（深度上限 5、跳過點開頭與 `_` 開頭目錄及建置目錄），安裝成頂層 `<slug>.md` 並加上 `installed_from` 來源標記；重複執行為冪等，不覆寫任何既有檔案，自訂技能 ID 可含中文。
-- **品質與價值海報**：`docs/studio-quality-poster.html`（1200×1600 原始碼）與 `docs/studio-quality-poster.png`（渲染成品）。
+```bash
+# 1. 下載後在專案目錄啟動一般工作台
+cargo run -- web 127.0.0.1:3000
 
-任何浪漫或親密情節的角色必須明確成年且彼此合意；不支援未成年人性化內容、強迫或剝削。生成提示使用通用輕小說技巧，不仿寫特定在世作家的獨特文風。
+# Windows 可直接雙擊 run-server.bat
+# 第一次啟動會編譯；之後開啟 http://127.0.0.1:3000
+```
 
-## 資料與注意事項
+接著到左側 **模型與 API** 選一種引擎：
 
-- 設定存於 `studio-data/settings.json`（內含外部 API Key，已被 git 忽略；請勿分享或提交此檔）；章節狀態存於目前作品的 `chapter_meta.json`；故事聖經存於目前作品的 `bible.md`。
-- 多作品資料：既有 `studio-data/` 仍為預設作品；新作品存於 `studio-data/books/{id}/`，內含各自的章節、故事聖經、大綱、檢討、設定提案與追蹤資料；作品清單與目前選取存於 `studio-data/books.json`。`settings.json`、`team.json`、`skills/`、`models/`、`tools/` 由所有作品共用。
-- 工作室制度資料：`team.json`（成員與權限）、`outlines.json`（三級大綱與劇情走向）、`reviews.json`（退修單與複核歷史）、`lore_suggestions.json`（設定提案）、`tracker.json`（KPI、伏筆與角色追蹤）；日期 key 以 UTC+8 計算。
-- 模型上傳上限 20 GB；建議直接填本機路徑避免複製大檔。
-- 預設只監聽 `127.0.0.1`。不要在未加入身分驗證與傳輸保護時公開到不受信任網路。
+1. **外部 API（最快）**：選擇預設端點或填入 OpenAI 相容的 Base URL、模型名稱與 API Key，可先「取得模型清單」與「測試連線」。API Key 只存在本機 `studio-data/settings.json`，所有 API 回應只會看到遮罩提示。
+2. **本機 GGUF（離線）**：填入 `llama-cli` 路徑、GGUF 模型路徑與 GPU 層數／ctx；所有本機推論共用同一條佇列，一次只跑一個推論程序。
 
-## API
+常用指令：
 
-- `GET /api/health`：服務狀態
-- `GET /api/books`、`POST /api/books`（`{title}` 建立新書並切換）、`POST /api/books/select`（`{id}` 切換作品）：多作品清單、建立與切換
-- `PUT /api/books/{id}`（`{title}` 作品改名）、`DELETE /api/books/{id}`（刪除新作品及其獨立資料夾；既有作品不可刪除，刪除目前作品會自動切回「既有作品」）
-- `GET /api/workspace`：目前作品的章節、成員、設定、故事聖經，另回傳 `books`、`active_book`、`book_title`
-- `POST /api/chapter`、`PUT /api/chapter/{id}`、`DELETE /api/chapter/{id}`：章節 CRUD
-- `POST /api/chapter/{id}/status`：更新章節狀態（draft/review/final）；`POST /api/chapter/order`：調整章節順序
-- `GET/PUT /api/bible`：讀寫故事聖經
-- `POST /api/team`、`PUT/DELETE /api/team/{id}`：新增、更新、解僱虛擬成員（含權限、提示詞、溫度）
-- `POST /api/outline/volume`、`DELETE /api/outline/volume/{id}`、`PUT /api/outline/chapter/{id}`：三級大綱
-- `POST /api/plot/options`、`POST /api/plot/choose`：推演三個劇情走向與拍板
-- `POST /api/review/tickets`、`POST /api/review/panel`、`POST /api/review/revise`：退修單、專業視角陪審團、局部重寫
-- `POST /api/lore/extract`、`POST /api/lore/apply`、`POST /api/lore/{id}/dismiss`：設定提案提取、套用、忽略
-- `PUT /api/tracker/goals`、`POST /api/tracker/foreshadow`、`DELETE /api/tracker/foreshadow/{id}`、`POST /api/tracker/character`、`DELETE /api/tracker/character/{id}`：KPI／伏筆／角色追蹤
-- `GET /api/models`、`POST /api/model/select`、`POST /api/model/upload`：列出、設定或上傳 GGUF
-- `POST /api/settings/runtime`：設定 llama-cli / GPU 層數 / ctx / temp / repeat / top_p / 參考前文章節數（`context_previous_chapters`，續寫與檢討共用）
-- `POST /api/settings/api`：儲存外部 OpenAI 相容 API 設定（`enabled`、`base_url`、`model`、`api_key`、`clear_key`）；`api_key` 留空會沿用以同端點儲存的既有金鑰，更換端點主機時需重新填入，`clear_key: true` 清除金鑰；回應只含遮罩提示與就緒狀態
-- `POST /api/settings/api/test`：以目前表單或已儲存設定送出最小 Chat Completions 測試，回傳延遲、模型與回覆預覽（不寫入設定；只會沿用同端點已儲存的金鑰）
-- `POST /api/settings/api/models`：以目前表單或已儲存設定查詢 OpenAI 相容端點的 `/models` 模型清單（不寫入設定；只會沿用同端點已儲存的金鑰）
-- `GET /api/engine`、`POST /api/engine/benchmark`：引擎狀態、外部 API 狀態與效能測試
-- `POST /api/generate`：本機模型生成（含 300 秒逾時、職務權限檢查；受控員工角色扮演提示，口頭禪先遮蔽再注入；正文與修訂輸出攔截員工口頭禪外洩；省略 `role` 時依技能自動對應；有 `chapter_id` 時自動注入三級大綱，`brief` 可留空但需先有章綱，回傳 `meta.outline_injected`／`meta.auto_brief`；故事聖經超過預算時依本章關鍵字聚焦注入，回傳 `meta.lore_keyword_mode`／`meta.lore_focus`／`meta.lore_omitted`）
-- `GET /api/audit`：執行工作室健檢，回傳健康分、分級、營運指標、檢查結果與待辦動作；`GET /api/workspace` 也會附帶同一份 `audit` 報告
-- `POST /api/vault`、`GET /api/vault/notes`、`POST /api/vault/import`、`POST /api/vault/export`：Obsidian 互通
-- `GET /api/skills`、`POST /api/skills`：列出與新增 Skills；`POST /api/skills/install`：一鍵安裝 `skills/**/SKILL.md`
+```bash
+cargo run -- --help      # 指令說明
+cargo run -- demo        # 載入原創示範作品（.demo-studio/）
+cargo run -- web         # 一般工作台（studio-data/）
+cargo test               # 執行全部測試
+```
+
+環境變數：`STUDIO_DATA_DIR` 可指定資料目錄；`STUDIO_NO_BROWSER=1` 可停用自動開啟瀏覽器。
+
+## 畫面
+
+| 章節寫作 | 閱讀檢討 |
+| --- | --- |
+| ![章節寫作](docs/screenshots/write.png) | ![閱讀檢討](docs/screenshots/review.png) |
+
+| 工作室總覽與健檢 | 本機／外部 API 引擎 |
+| --- | --- |
+| ![工作室總覽](docs/screenshots/home.png) | ![模型與 API](docs/screenshots/integrations.png) |
+
+## 核心功能
+
+- **章節寫作**：Markdown 章節、草稿／待檢討／定稿狀態、排序、草稿還原、字數統計、版本快照、專注寫作、字級調整與快捷鍵。
+- **多作品工作區**：一本書一個獨立資料夾，各自擁有章節、故事聖經、大綱、檢討、設定提案與追蹤資料；可新增、改名、切換與刪除新作品。
+- **故事聖經**：生成時自動注入；支援關鍵字聚焦、空白欄位清理、誤存聖經排除、設定師提案待審，以及純前端的快速設定範本。
+- **三級大綱**：總綱 → 卷綱 → 章綱（目標／阻礙／轉折／代價／鉤子）＋場景細綱；卡關時推演三個走向由老闆拍板，生成與審稿都會帶入。
+- **讀稿室與退修單**：檢討 → 局部重寫 → 複核，最多 3 輪；4–5 組專業視角陪審團、黃金三章門檻、跨章節前文對照。
+- **工作室健檢**：以固定規則檢查準備度、內容品質、檢討流程、公司治理與資料一致性，給出健康分與可點擊待辦。
+- **營運追蹤看板**：全書目標、每日產出、退修率、伏筆回收、角色狀態與 Kanban。
+- **AI 引擎**：本機 `llama-cli`／GGUF 與外部 OpenAI 相容 API 可隨時切換；外部 API 支援模型清單查詢、測試連線與 429／5xx 自動重試；API Key 遮罩、不寫日誌、不跨端點主機沿用。
+- **Obsidian 與 Skills**：Vault Markdown 匯入／匯出；可自訂 Markdown Skills 並一鍵安裝 `skills/**/SKILL.md` 技能包。
+
+更完整的規則、資料結構與全部 API 端點請見 [docs/FEATURES.zh-TW.md](docs/FEATURES.zh-TW.md)。
+
+## 專案結構
+
+```text
+src/
+  main.rs        Axum 路由、章節／多作品／設定、生成入口（run_llama）
+  studio.rs      大綱、劇情推演、退修單、陪審團、局部重寫、設定提案、追蹤
+  audit.rs       工作室健檢規則與健康分
+  engine.rs      本機引擎狀態、效能測試與 benchmark
+  provider.rs    外部 OpenAI 相容 API、模型清單、重試與金鑰遮罩
+web/index.html   內嵌 SPA（無前端建置流程）
+samples/         原創示範作品資料（demo 模式使用）
+docs/            完整功能文件、截圖與品質海報
+studio-data/     預設本機資料目錄（已 gitignore，不會上傳）
+```
+
+## 品質與安全
+
+- `cargo test` 覆蓋多作品、故事聖經聚焦、退修流程、設定與外部 API 金鑰遮罩／跨主機防護／重試／模型清單等 60 項測試；GitHub Actions 每次推送都會跑測試與建置。
+- 預設只監聽 `127.0.0.1`，沒有內建帳號系統；**請勿在未加上驗證與 TLS 的情況下公開到不受信任網路**。
+- `.env`、`studio-data/`、`settings.json`、模型檔與執行日誌都已列入 `.gitignore`；提交前請勿把 API Key 或私人創作資料帶進版本庫。
+- 內容政策：任何浪漫或親密情節的角色必須明確成年、清醒、合意且可隨時停止；不支援未成年人性化、強迫或剝削內容，也不仿寫特定在世作家的獨特文風。
+
+## 參與貢獻
+
+歡迎 issue、bug 回報、文件翻譯、測試與 PR。開始前請讀 [CONTRIBUTING.md](CONTRIBUTING.md)；安全性問題請依 [SECURITY.md](SECURITY.md) 私下回報。
+
+如果這個專案對你的寫作流程有幫助，歡迎按 Star、分享給正在寫長篇的朋友，或開 issue 告訴我們你最想先看到哪個功能。
+
+## 授權
+
+[Apache License 2.0](LICENSE)

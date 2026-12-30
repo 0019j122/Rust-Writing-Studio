@@ -2,6 +2,7 @@
 /dist/
 /target/
 /studio-data/
+/.demo-studio/
 /exports/
 /models/
 *.gguf

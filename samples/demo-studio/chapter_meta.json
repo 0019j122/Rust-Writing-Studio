@@ -1,0 +1,14 @@
+{
+  "chapter-demo-01": {
+    "order": 0,
+    "status": "final"
+  },
+  "chapter-demo-02": {
+    "order": 1,
+    "status": "review"
+  },
+  "chapter-demo-03": {
+    "order": 2,
+    "status": "draft"
+  }
+}

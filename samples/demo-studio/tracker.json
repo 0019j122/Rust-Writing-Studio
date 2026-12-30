@@ -1,0 +1,69 @@
+{
+  "daily_goal": 1500,
+  "book_goal": 30000,
+  "foreshadowing": [
+    {
+      "id": "fs-demo-01",
+      "title": "林栖母親留下的舊星圖為什麼也有燈芯街的空白",
+      "planted_chapter": "第01話・潮聲裡的空白圖",
+      "planted_chapter_id": "chapter-demo-01",
+      "note": "母親留下的鐵盒裡有同款星圖與紙條『記得燈芯街』；周硯又送來另一半舊圖，證明母親當年參與錨定。",
+      "status": "open",
+      "payoff_chapter": "第一卷第 4–5 話",
+      "created": 1798500000,
+      "updated": 1798500000
+    },
+    {
+      "id": "fs-demo-02",
+      "title": "無潮夜抹去的不是街道，而是居民被記住的名字",
+      "planted_chapter": "第02話・沒有名字的街",
+      "planted_chapter_id": "chapter-demo-02",
+      "note": "沈霧在空地畫線時說地還在、名字被抽走；周硯說眾人醒來後沒人記得那裡住過誰。",
+      "status": "open",
+      "payoff_chapter": "第一卷第 6–8 話",
+      "created": 1798500000,
+      "updated": 1798500000
+    },
+    {
+      "id": "fs-demo-03",
+      "title": "沈霧左手腕的舊墨線與灰斗篷臉上的墨線有關嗎",
+      "planted_chapter": "第03話・以記憶為錨",
+      "planted_chapter_id": "chapter-demo-03",
+      "note": "灰斗篷左眼下方有與沈霧手腕相似的舊墨線；沈霧對灰斗篷的出現異常沉默。",
+      "status": "open",
+      "payoff_chapter": "第一卷第 3 話",
+      "created": 1798500000,
+      "updated": 1798500000
+    }
+  ],
+  "characters": [
+    {
+      "id": "char-demo-linqi",
+      "name": "林栖",
+      "role": "主角／見習製圖師",
+      "status": "追查燈芯街真相",
+      "affection": 50,
+      "notes": "26 歲。能聽見舊地圖的潮聲；開始發現自己記不清母親的聲音。",
+      "updated": 1798500000
+    },
+    {
+      "id": "char-demo-shenwu",
+      "name": "沈霧",
+      "role": "檔案館修復師",
+      "status": "與林栖同行，隱瞞部分往事",
+      "affection": 42,
+      "notes": "29 歲。每次修復別人的記憶都會失去自己一小段往事；左手腕有舊墨線。",
+      "updated": 1798500000
+    },
+    {
+      "id": "char-demo-zhouyan",
+      "name": "周硯",
+      "role": "燈塔守人",
+      "status": "守住燈芯，警戒灰斗篷",
+      "affection": 35,
+      "notes": "58 歲。七年前無潮夜沒能記住一位老朋友的名字；一直替林栖母親守燈。",
+      "updated": 1798500000
+    }
+  ],
+  "daily": {}
+}
