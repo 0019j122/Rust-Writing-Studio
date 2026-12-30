@@ -21,9 +21,10 @@ use tokio::{
 
 mod audit;
 mod engine;
+mod provider;
 mod studio;
 
-/// 引擎最近一次推論的實測效能，供「模型與硬體」頁的 AI 生成引擎面板顯示。
+/// 引擎最近一次推論的實測效能，供「模型與 API」頁的 AI 生成引擎面板顯示。
 #[derive(Clone, Default, Serialize)]
 struct EngineStats {
     at: Option<u64>,
@@ -1018,6 +1019,16 @@ struct Settings {
     /// KV cache 型別：f16 / q8_0 / q4_0。
     cache_type_k: Option<String>,
     cache_type_v: Option<String>,
+    /// 外部 OpenAI 相容 API：啟用後生成、檢討與修訂改走外部端點；停用時使用本機 llama-cli。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    api_enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    api_base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    api_model: Option<String>,
+    /// 只儲存在本機 settings.json；任何 API 回應都不得包含此欄位。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    api_key: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -1663,6 +1674,8 @@ async fn main() {
         .route("/api/models", get(list_models))
         .route("/api/model/select", post(select_model))
         .route("/api/settings/runtime", post(update_runtime_settings))
+        .route("/api/settings/api", post(update_api_settings))
+        .route("/api/settings/api/test", post(test_api_settings))
         .route("/api/engine", get(engine::engine_report))
         .route("/api/engine/benchmark", post(engine::benchmark_engine))
         .route("/api/generate", post(generate))
@@ -1753,6 +1766,50 @@ async fn persist_settings(state: &AppState, settings: &Settings) -> Result<(), A
     fs::write(state.root.join("settings.json"), bytes)
         .await
         .map_err(ApiError::internal)
+}
+
+/// 回傳給瀏覽器的設定副本：移除原始 API Key，只提供遮罩提示與就緒狀態。
+fn public_settings(settings: &Settings) -> Value {
+    let key = settings
+        .api_key
+        .as_deref()
+        .map(provider::clean_api_key)
+        .unwrap_or_default();
+    let api_key_set = !key.is_empty();
+    let api_enabled = provider::is_enabled(settings);
+    let api_ready_error = if api_enabled {
+        provider::readiness(settings).err().unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let base_url = settings.api_base_url.clone().unwrap_or_default();
+    let api_host = provider::host_label(&base_url);
+    let mut value = serde_json::to_value(settings).unwrap_or_else(|_| json!({}));
+    if let Some(map) = value.as_object_mut() {
+        map.remove("api_key");
+        map.insert("api_enabled".to_owned(), json!(api_enabled));
+        map.insert("api_base_url".to_owned(), json!(base_url));
+        map.insert(
+            "api_model".to_owned(),
+            json!(settings.api_model.clone().unwrap_or_default()),
+        );
+        map.insert("api_key_set".to_owned(), json!(api_key_set));
+        map.insert(
+            "api_key_hint".to_owned(),
+            json!(if api_key_set {
+                provider::mask_api_key(&key)
+            } else {
+                String::new()
+            }),
+        );
+        map.insert(
+            "api_ready".to_owned(),
+            json!(api_enabled && api_ready_error.is_empty()),
+        );
+        map.insert("api_ready_error".to_owned(), json!(api_ready_error));
+        map.insert("api_host".to_owned(), json!(api_host));
+    }
+    value
 }
 
 fn default_book_meta() -> BookMeta {
@@ -3171,7 +3228,7 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
         "chapters": chapters,
         "members": members,
         "team": team,
-        "settings": settings,
+        "settings": public_settings(&settings),
         "workspace": book_root.to_string_lossy(),
         "books": registry.books,
         "active_book": active_book,
@@ -3656,7 +3713,142 @@ async fn update_runtime_settings(
     *state.settings.lock().map_err(ApiError::internal)? = settings.clone();
     Ok(Json(json!({
         "ok": true,
-        "settings": settings
+        "settings": public_settings(&settings)
+    })))
+}
+
+#[derive(Deserialize)]
+struct UpdateApiSettings {
+    enabled: Option<bool>,
+    base_url: Option<String>,
+    model: Option<String>,
+    api_key: Option<String>,
+    #[serde(default)]
+    clear_key: bool,
+}
+
+async fn update_api_settings(
+    State(state): State<AppState>,
+    Json(request): Json<UpdateApiSettings>,
+) -> Result<Json<Value>, ApiError> {
+    let mut settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    let previous_base = settings.api_base_url.clone().unwrap_or_default();
+    if let Some(enabled) = request.enabled {
+        settings.api_enabled = Some(enabled);
+    }
+    if let Some(raw) = request.base_url {
+        let trimmed = raw.trim();
+        settings.api_base_url = if trimmed.is_empty() {
+            None
+        } else {
+            Some(provider::validate_base_url(trimmed).map_err(ApiError::bad_request)?)
+        };
+    }
+    if let Some(raw) = request.model {
+        let trimmed = raw.trim();
+        settings.api_model = if trimmed.is_empty() {
+            None
+        } else {
+            Some(provider::validate_model_name(trimmed).map_err(ApiError::bad_request)?)
+        };
+    }
+    let mut supplied_key = false;
+    if request.clear_key {
+        settings.api_key = None;
+    } else if let Some(raw) = request.api_key {
+        let key = provider::validate_api_key(&raw).map_err(ApiError::bad_request)?;
+        if !key.is_empty() {
+            settings.api_key = Some(key);
+            supplied_key = true;
+        }
+    }
+    let new_base = settings.api_base_url.as_deref().unwrap_or("");
+    let base_host_changed = !previous_base.trim().is_empty()
+        && !new_base.trim().is_empty()
+        && !provider::same_origin(&previous_base, new_base);
+    if base_host_changed && !request.clear_key && !supplied_key {
+        if provider::requires_api_key(new_base) && settings.api_enabled.unwrap_or(false) {
+            return Err(ApiError::bad_request(
+                "已變更 API 端點主機，請一併填入新端點的 API Key（舊金鑰不會跨端點沿用）。",
+            ));
+        }
+        settings.api_key = None;
+    }
+    provider::readiness(&settings).map_err(ApiError::bad_request)?;
+    persist_settings(&state, &settings).await?;
+    *state.settings.lock().map_err(ApiError::internal)? = settings.clone();
+    Ok(Json(json!({
+        "ok": true,
+        "settings": public_settings(&settings)
+    })))
+}
+
+#[derive(Deserialize)]
+struct TestApiSettings {
+    base_url: Option<String>,
+    model: Option<String>,
+    api_key: Option<String>,
+}
+
+async fn test_api_settings(
+    State(state): State<AppState>,
+    Json(request): Json<TestApiSettings>,
+) -> Result<Json<Value>, ApiError> {
+    let settings = state.settings.lock().map_err(ApiError::internal)?.clone();
+    let raw_base = request.base_url.unwrap_or_default();
+    let base = if raw_base.trim().is_empty() {
+        settings.api_base_url.clone().unwrap_or_default()
+    } else {
+        raw_base
+    };
+    let base = provider::validate_base_url(&base).map_err(ApiError::bad_request)?;
+    let raw_model = request.model.unwrap_or_default();
+    let model = if raw_model.trim().is_empty() {
+        settings.api_model.clone().unwrap_or_default()
+    } else {
+        raw_model
+    };
+    let model = provider::validate_model_name(&model).map_err(ApiError::bad_request)?;
+    let stored_base = settings.api_base_url.as_deref().unwrap_or("").trim().to_owned();
+    let reuse_stored_key =
+        !stored_base.is_empty() && provider::same_origin(&stored_base, &base);
+    let draft_key = provider::validate_api_key(request.api_key.as_deref().unwrap_or(""))
+        .map_err(ApiError::bad_request)?;
+    let key = if !draft_key.is_empty() {
+        draft_key
+    } else if reuse_stored_key {
+        provider::clean_api_key(settings.api_key.as_deref().unwrap_or(""))
+    } else {
+        String::new()
+    };
+    if provider::requires_api_key(&base) && key.is_empty() {
+        let message = if !stored_base.is_empty() && !reuse_stored_key {
+            "已變更 API 端點主機，請填入新端點的 API Key 後再測試連線（舊金鑰不會跨端點沿用）。"
+        } else {
+            "此 API 端點需要 API Key；請先在欄位填入金鑰再測試連線。"
+        };
+        return Err(ApiError::bad_request(message));
+    }
+    let (outcome, latency_ms) = provider::test_connection(&base, &key, &model)
+        .await
+        .map_err(ApiError::bad_request)?;
+    let reply_text = outcome
+        .text
+        .trim()
+        .replace(|ch: char| ch == '\n' || ch == '\r' || ch == '\t', " ");
+    let reply = truncate_chars(&reply_text, 80);
+    let response_model = if outcome.response_model.is_empty() {
+        model
+    } else {
+        outcome.response_model
+    };
+    Ok(Json(json!({
+        "ok": true,
+        "latency_ms": latency_ms,
+        "model": response_model,
+        "reply": reply,
+        "prompt_tokens": outcome.prompt_tokens,
+        "completion_tokens": outcome.completion_tokens,
     })))
 }
 
@@ -3690,8 +3882,47 @@ async fn run_llama(
     temperature: f64,
     ctx_size: u32,
 ) -> Result<String, ApiError> {
+    if provider::is_enabled(settings) {
+        let _guard = state.inference.lock().await;
+        let run_started = std::time::Instant::now();
+        let outcome = provider::chat_completion(settings, prompt, n_predict, temperature)
+            .await
+            .map_err(ApiError::bad_request)?;
+        let duration_ms = run_started.elapsed().as_millis() as u64;
+        let seconds = (duration_ms as f64 / 1000.0).max(0.001);
+        let prompt_tokens = outcome.prompt_tokens;
+        let eval_tokens = outcome.completion_tokens;
+        let mode_label = format!("外部 API · {}", outcome.response_model);
+        if let Ok(mut slot) = state.engine_stats.lock() {
+            *slot = Some(EngineStats {
+                at: Some((now_millis() / 1000) as u64),
+                label: "生成".to_owned(),
+                mode: mode_label,
+                prompt_tokens,
+                prompt_tokens_per_sec: if prompt_tokens > 0 {
+                    prompt_tokens as f64 / seconds
+                } else {
+                    0.0
+                },
+                eval_tokens,
+                eval_tokens_per_sec: if eval_tokens > 0 {
+                    eval_tokens as f64 / seconds
+                } else {
+                    0.0
+                },
+                duration_ms,
+            });
+        }
+        let draft = clean_llama_output_against_prompt(&outcome.text, prompt);
+        if draft.trim().is_empty() {
+            return Err(ApiError::bad_request(
+                "模型沒有輸出內容；請檢查外部 API 模型、配額與內容審查設定，或再試一次。",
+            ));
+        }
+        return Ok(draft);
+    }
     let model = clean_win_path(&settings.model_path.clone().ok_or_else(|| {
-        ApiError::bad_request("尚未設定 GGUF 模型，請先到「模型與硬體」頁面載入模型。")
+        ApiError::bad_request("尚未設定 GGUF 模型，請先到「模型與 API」頁面載入本機模型，或啟用外部 API。")
     })?);
     {
         let path = FsPath::new(&model);
@@ -3857,7 +4088,7 @@ async fn run_llama(
     let output = output.map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             ApiError::bad_request(format!(
-                "找不到 llama-cli（目前設定：{llama_cli}）。請安裝含 GPU 後端的 llama.cpp，將 llama-cli 加入啟動工作室時的 PATH 並重新啟動伺服器，或在「模型與硬體」填入執行檔完整路徑。"
+                "找不到 llama-cli（目前設定：{llama_cli}）。請安裝含 GPU 後端的 llama.cpp，將 llama-cli 加入啟動工作室時的 PATH 並重新啟動伺服器，或在「模型與 API」填入執行檔完整路徑。"
             ))
         } else if error.kind() == std::io::ErrorKind::TimedOut {
             ApiError::bad_request(error.to_string())
@@ -4710,6 +4941,34 @@ impl IntoResponse for ApiError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn public_settings_redacts_api_key_and_reports_readiness() {
+        let mut settings = Settings::default();
+        settings.api_enabled = Some(true);
+        settings.api_base_url = Some("https://api.openai.com/v1".to_owned());
+        settings.api_model = Some("gpt-4o-mini".to_owned());
+        settings.api_key = Some("sk-super-secret-12345".to_owned());
+        let stored = serde_json::to_value(&settings).unwrap();
+        assert_eq!(stored["api_key"], json!("sk-super-secret-12345"));
+
+        let value = public_settings(&settings);
+        assert!(value.get("api_key").is_none());
+        assert!(!value.to_string().contains("sk-super-secret-12345"));
+        assert_eq!(value["api_key_set"], json!(true));
+        assert_eq!(value["api_key_hint"], json!("sk-…2345"));
+        assert_eq!(value["api_ready"], json!(true));
+        assert_eq!(value["api_host"], json!("api.openai.com"));
+
+        settings.api_key = None;
+        let value = public_settings(&settings);
+        assert_eq!(value["api_key_set"], json!(false));
+        assert_eq!(value["api_ready"], json!(false));
+        assert!(value["api_ready_error"]
+            .as_str()
+            .unwrap()
+            .contains("API Key"));
+    }
 
     #[test]
     fn strips_banner_thinking_and_stats() {

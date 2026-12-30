@@ -3,7 +3,7 @@
 
 use super::{
     Chapter, LoreData, OutlineData, PERSONA_META_LEAKS, ReviewRecord, ReviewsData, Settings,
-    TeamMember, Tracker, looks_like_bible, persona_leak_phrases,
+    TeamMember, Tracker, looks_like_bible, persona_leak_phrases, provider,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};
@@ -135,38 +135,71 @@ pub(crate) fn build_report(
     let mut checks: Vec<AuditCheck> = Vec::new();
 
     // 1. 模型與聖經：產線是否可開工
-    let model_path = settings.model_path.as_deref().map(str::trim).unwrap_or("");
-    if model_path.is_empty() {
-        checks.push(AuditCheck::issue(
-            "model",
-            "產線準備",
-            "error",
-            "本機模型尚未設定",
-            "尚未選擇 GGUF 模型，生成與修訂功能無法執行。",
-            "前往模型設定",
-            "integrations",
-            None,
-        ));
-    } else if model_exists == Some(false) {
-        checks.push(AuditCheck::issue(
-            "model",
-            "產線準備",
-            "error",
-            "模型檔案不存在",
-            format!("設定的模型檔案找不到：{}", truncate(model_path, 72)),
-            "重新選擇模型",
-            "integrations",
-            None,
-        ));
+    if provider::is_enabled(settings) {
+        match provider::readiness(settings) {
+            Ok(()) => {
+                let base = settings.api_base_url.as_deref().unwrap_or("");
+                let model = settings.api_model.as_deref().unwrap_or("");
+                checks.push(AuditCheck::pass(
+                    "model",
+                    "產線準備",
+                    "外部 API 已設定",
+                    format!(
+                        "外部 API：{}（模型：{}）",
+                        truncate(base, 60),
+                        truncate(model, 48)
+                    ),
+                    "查看 API 設定",
+                    "integrations",
+                ));
+            }
+            Err(reason) => {
+                checks.push(AuditCheck::issue(
+                    "model",
+                    "產線準備",
+                    "error",
+                    "外部 API 尚未就緒",
+                    reason,
+                    "前往 API 設定",
+                    "integrations",
+                    None,
+                ));
+            }
+        }
     } else {
-        checks.push(AuditCheck::pass(
-            "model",
-            "產線準備",
-            "本機模型已設定",
-            format!("使用模型：{}", truncate(model_path, 72)),
-            "查看模型設定",
-            "integrations",
-        ));
+        let model_path = settings.model_path.as_deref().map(str::trim).unwrap_or("");
+        if model_path.is_empty() {
+            checks.push(AuditCheck::issue(
+                "model",
+                "產線準備",
+                "error",
+                "本機模型尚未設定",
+                "尚未選擇 GGUF 模型，生成與修訂功能無法執行。",
+                "前往模型設定",
+                "integrations",
+                None,
+            ));
+        } else if model_exists == Some(false) {
+            checks.push(AuditCheck::issue(
+                "model",
+                "產線準備",
+                "error",
+                "模型檔案不存在",
+                format!("設定的模型檔案找不到：{}", truncate(model_path, 72)),
+                "重新選擇模型",
+                "integrations",
+                None,
+            ));
+        } else {
+            checks.push(AuditCheck::pass(
+                "model",
+                "產線準備",
+                "本機模型已設定",
+                format!("使用模型：{}", truncate(model_path, 72)),
+                "查看模型設定",
+                "integrations",
+            ));
+        }
     }
 
     if non_ws_count(bible) < 100 || bible.contains("作品聖經（模板）") {

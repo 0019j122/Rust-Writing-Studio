@@ -550,6 +550,27 @@ fn build_report(state: &AppState, settings: &Settings) -> Value {
         }
     }
 
+    let api_enabled = provider::is_enabled(settings);
+    let api_ready_error = if api_enabled {
+        provider::readiness(settings).err().unwrap_or_default()
+    } else {
+        String::new()
+    };
+    if api_enabled {
+        tips.insert(
+            0,
+            "外部 API 已啟用：生成、檢討與修訂會使用外部端點；以下本機模型與硬體估算僅供切回本機引擎時參考。"
+                .to_owned(),
+        );
+    }
+    let api_base_url = settings.api_base_url.clone().unwrap_or_default();
+    let api_host = provider::host_label(&api_base_url);
+    let api_key_set = settings
+        .api_key
+        .as_deref()
+        .map(provider::clean_api_key)
+        .is_some_and(|key| !key.is_empty());
+
     let quant = model_name
         .rsplit('.')
         .nth(1)
@@ -604,6 +625,15 @@ fn build_report(state: &AppState, settings: &Settings) -> Value {
             }
         },
         "stats": stats,
+        "api": {
+            "enabled": api_enabled,
+            "ready": api_enabled && api_ready_error.is_empty(),
+            "base_url": api_base_url,
+            "host": api_host,
+            "model": settings.api_model.clone().unwrap_or_default(),
+            "key_set": api_key_set,
+            "error": api_ready_error,
+        },
         "tips": tips
     })
 }
