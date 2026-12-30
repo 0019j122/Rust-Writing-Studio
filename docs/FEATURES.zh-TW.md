@@ -20,6 +20,7 @@
 - **三級大綱（與生成串接）**：第一級總綱（故事聖經）→ 第二級卷綱 → 第三級章綱（目標、阻礙、轉折、代價、鉤子）＋場景細綱（`[x]` 已完成／`[ ]` 待寫），卡關時由總編依這三級推演三個走向、老闆拍板（`outlines.json`）。「三級串接檢查」卡用四步（總綱／卷綱／章綱／生成）顯示本章哪一級還沒接上，點擊即可跳去補。生成、審稿、修訂、鉤子審核與劇情推演都由後端把 **所屬卷綱＋章綱＋已拍板走向＋場景細綱** 一起注入提示；主筆規則要求採用拍板走向、依序完成 `[ ]`、不重寫 `[x]`、不提前透支卷尾高潮。故事構想可留空，前端會自動帶入大綱草稿（已拍板走向優先），後端也接受空構想並回傳 `meta.auto_brief`／`meta.outline_injected`；拍板走向只覆寫空白或先前的拍板草稿，保留老闆手寫的構想；鉤子審核與劇情推演前會先自動存下畫面上的章綱。
 - **讀稿室與退修單**：`檢討 → 局部重寫 → 複核` 三階段；退修單強制列出至少 3 個具體缺點（位置、原文引用、修改指令），主筆只重寫被勾選退修點所在段落，其餘段落一字不動，修訂稿先進草稿，老闆按下儲存前原稿不覆寫，最多 3 輪。局部重寫結束會再全章掃描一次員工口頭禪外洩並自動清除；另提供 4–5 組專業視角陪審團獨立審稿（受控員工角色扮演、口頭禪先行遮蔽）、黃金三章嚴格門檻與引擎效能面板。審稿（退修單與陪審團）及局部重寫都會自動帶入前文章節尾段（依設定「參考前文章節數」，預設 3 章，受上下文預算限制；以已儲存章節為準），核對人物位置、傷勢、道具、時間線、關係、稱謂與能力代價等跨章節連貫性；前文只讀、不可退修或改寫，檢討紀錄會記下本輪實際參考的章節並顯示在讀稿室。
 - **工作室健檢（公司稽核）**：以固定規則檢查產線準備、內容品質、檢討流程、公司治理與資料一致性，產出健康分（A–E）與可點擊處理的待辦清單。檢查範圍包含模型／聖經就緒、誤存為章節的故事聖經、定稿字數與檢討狀態、未解退修單、重複段落、員工口頭禪外洩、章綱覆蓋、孤兒伏筆、核心職務與權限、陪審團人數，以及非核心成員同時握有撰稿與審稿權的「球員兼裁判」風險；首頁會顯示健檢摘要，側欄「工作室健檢」可重新執行。
+- **職員聊天室（角色扮演對談）**：側欄「職員聊天室」可開新房間，邀請 1–4 位工作室職員（總編、主筆、設定師、毒舌責編或讀者）與老闆角色扮演討論劇情；同一輪由後端依序讓各職員以遮罩後的人設、目前作品標題、關鍵字聚焦的故事聖經與近期對話歷史輪流回覆，不直接注入原始系統提示詞或引號口頭禪。回覆會自動移除姓名前綴與程式碼圍欄、壓縮空白並截斷過長內容；任何一位職員失敗或回傳空白時整輪訊息都不寫入（事務性），前端會把草稿保留在輸入框。空白標題的新房間會自動命名，送出第一則訊息後改以訊息摘要命名，自訂名稱則維持不變；可改名、調整成員與刪除房間，資料按作品各自存於 `chat_rooms.json`。
 - **營運追蹤看板**：全書目標、每日產出（對照 1500–2500 字）、初審退修率、伏筆回收、角色狀態與好感度、章節 Kanban（`tracker.json`）。
 - **製作看板/SOP**：網頁內建 8GB 單機生產流程與硬體守則。
 - **AI 引擎（本機 GGUF／外部 API Key）**：預設使用本機 `llama-cli`（CUDA/Metal/Vulkan），可設定模型路徑、llama-cli 路徑、GPU 層數、ctx、溫度、repeat penalty、top_p。也可在「模型與 API」啟用外部 OpenAI 相容 Chat Completions（OpenAI、OpenRouter、DeepSeek、Gemini OpenAI 相容端點、Groq、Ollama、LM Studio），設定 API Base URL、模型名稱與 API Key 後，生成、檢討、陪審團、局部修訂、設定提取與劇情推演會共用同一個外部端點；可一鍵「測試連線」查看延遲與回覆，也可「取得模型清單」向端點查詢 `/models` 並從下拉選單帶入模型；遇到 429／5xx 暫時性錯誤會自動重試最多 2 次。外部 API 與本機引擎可隨時切換，外部設定不完整時會明確報錯而不會默默切回本機模型。API Key 只寫入本機且被 git 忽略的 `studio-data/settings.json`，所有 API 回應只提供遮罩提示（如 `sk-…abcd`）與是否已設定，不會回傳原始金鑰或寫入日誌；金鑰留空時僅沿用以同端點（scheme＋主機＋port）儲存的 Key，更換端點主機不會把舊金鑰送給新主機，需重新填入；`localhost`／區網自架端點（Ollama、LM Studio）可免金鑰。金鑰儲存後立即生效，不需重啟伺服器。
@@ -33,7 +34,7 @@
 
 - 設定存於 `studio-data/settings.json`（內含外部 API Key，已被 git 忽略；請勿分享或提交此檔）；章節狀態存於目前作品的 `chapter_meta.json`；故事聖經存於目前作品的 `bible.md`。
 - 多作品資料：既有 `studio-data/` 仍為預設作品；新作品存於 `studio-data/books/{id}/`，內含各自的章節、故事聖經、大綱、檢討、設定提案與追蹤資料；作品清單與目前選取存於 `studio-data/books.json`。`settings.json`、`team.json`、`skills/`、`models/`、`tools/` 由所有作品共用。
-- 工作室制度資料：`team.json`（成員與權限）、`outlines.json`（三級大綱與劇情走向）、`reviews.json`（退修單與複核歷史）、`lore_suggestions.json`（設定提案）、`tracker.json`（KPI、伏筆與角色追蹤）；日期 key 以 UTC+8 計算。
+- 工作室制度資料：`team.json`（成員與權限）、`chat_rooms.json`（各作品的職員聊天室與訊息）、`outlines.json`（三級大綱與劇情走向）、`reviews.json`（退修單與複核歷史）、`lore_suggestions.json`（設定提案）、`tracker.json`（KPI、伏筆與角色追蹤）；日期 key 以 UTC+8 計算。
 - 模型上傳上限 20 GB；建議直接填本機路徑避免複製大檔。
 - 預設只監聽 `127.0.0.1`。不要在未加入身分驗證與傳輸保護時公開到不受信任網路。
 
@@ -42,10 +43,12 @@
 - `GET /api/health`：服務狀態
 - `GET /api/books`、`POST /api/books`（`{title}` 建立新書並切換）、`POST /api/books/select`（`{id}` 切換作品）：多作品清單、建立與切換
 - `PUT /api/books/{id}`（`{title}` 作品改名）、`DELETE /api/books/{id}`（刪除新作品及其獨立資料夾；既有作品不可刪除，刪除目前作品會自動切回「既有作品」）
-- `GET /api/workspace`：目前作品的章節、成員、設定、故事聖經，另回傳 `books`、`active_book`、`book_title`
+- `GET /api/workspace`：目前作品的章節、成員、設定、故事聖經與聊天室（`chat_rooms`），另回傳 `books`、`active_book`、`book_title`
 - `POST /api/chapter`、`PUT /api/chapter/{id}`、`DELETE /api/chapter/{id}`：章節 CRUD
 - `POST /api/chapter/{id}/status`：更新章節狀態（draft/review/final）；`POST /api/chapter/order`：調整章節順序
 - `GET/PUT /api/bible`：讀寫故事聖經
+- `POST /api/chat/rooms`（`{title, participants}`，1–4 位在職成員，空白標題自動命名）、`PUT /api/chat/rooms/{id}`（改名或調整成員）、`DELETE /api/chat/rooms/{id}`：職員聊天室 CRUD
+- `POST /api/chat/rooms/{id}/messages`（`{content, language}`）：送出老闆訊息並依序取得各職員角色扮演回覆；整輪成功才一併寫入訊息，失敗不留下半輪紀錄
 - `POST /api/team`、`PUT/DELETE /api/team/{id}`：新增、更新、解僱虛擬成員（含權限、提示詞、溫度）
 - `POST /api/outline/volume`、`DELETE /api/outline/volume/{id}`、`PUT /api/outline/chapter/{id}`：三級大綱
 - `POST /api/plot/options`、`POST /api/plot/choose`：推演三個劇情走向與拍板

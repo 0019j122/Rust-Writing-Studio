@@ -89,6 +89,10 @@ fn default_temperature() -> f64 {
     0.8
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct TeamMember {
     id: String,
@@ -978,6 +982,8 @@ struct AppState {
     cli_flags: Arc<Mutex<std::collections::HashMap<String, LlamaFlags>>>,
     /// 8GB VRAM 一次只能跑一個 llama-cli；用非同步鎖把推論排隊，避免同時啟動造成 OOM。
     inference: Arc<tokio::sync::Mutex<()>>,
+    /// 職員聊天室的讀寫與回覆序列化，避免連續送出覆寫同一份對話。
+    chat_lock: Arc<tokio::sync::Mutex<()>>,
     engine_stats: Arc<Mutex<Option<EngineStats>>>,
 }
 
@@ -1255,6 +1261,9 @@ struct Ticket {
     location: String,
     #[serde(default)]
     quote: String,
+    // 舊紀錄沒有此欄位時視為已驗證，避免對歷史退修單全部示警。
+    #[serde(default = "default_true")]
+    quote_verified: bool,
     #[serde(default)]
     issue: String,
     #[serde(default)]
@@ -1423,6 +1432,76 @@ struct LoreExtractRequest {
 struct LoreApplyRequest {
     id: String,
     indexes: Option<Vec<usize>>,
+}
+
+// ---------------------------------------------------------------------------
+// 職員角色扮演聊天室
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct ChatMessage {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    role: String,
+    #[serde(default)]
+    member_id: String,
+    #[serde(default)]
+    member_name: String,
+    #[serde(default)]
+    member_title: String,
+    #[serde(default)]
+    content: String,
+    #[serde(default)]
+    at: u64,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct ChatRoom {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    participants: Vec<String>,
+    #[serde(default)]
+    messages: Vec<ChatMessage>,
+    #[serde(default)]
+    created: u64,
+    #[serde(default)]
+    updated: u64,
+    #[serde(default)]
+    auto_title: bool,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct ChatData {
+    #[serde(default)]
+    rooms: Vec<ChatRoom>,
+}
+
+#[derive(Deserialize)]
+struct ChatRoomCreateRequest {
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    participants: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct ChatRoomUpdateRequest {
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    participants: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+struct ChatSendRequest {
+    #[serde(default)]
+    content: String,
+    #[serde(default)]
+    language: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -1747,6 +1826,7 @@ async fn main() {
         settings: Arc::new(Mutex::new(settings)),
         cli_flags: Arc::new(Mutex::new(std::collections::HashMap::new())),
         inference: Arc::new(tokio::sync::Mutex::new(())),
+        chat_lock: Arc::new(tokio::sync::Mutex::new(())),
         engine_stats: Arc::new(Mutex::new(None)),
     };
     let app = Router::new()
@@ -1787,6 +1867,15 @@ async fn main() {
         .route(
             "/api/tracker/character/{id}",
             delete(studio::delete_tracker_character),
+        )
+        .route("/api/chat/rooms", post(studio::create_chat_room))
+        .route(
+            "/api/chat/rooms/{id}",
+            put(studio::update_chat_room).delete(studio::delete_chat_room),
+        )
+        .route(
+            "/api/chat/rooms/{id}/messages",
+            post(studio::send_chat_message),
         )
         .route(
             "/api/model/upload",
@@ -2956,6 +3045,14 @@ async fn persist_lore(root: &FsPath, data: &LoreData) -> Result<(), ApiError> {
     write_json_file(&root.join("lore_suggestions.json"), data).await
 }
 
+async fn read_chat(root: &FsPath) -> ChatData {
+    read_json_file(&root.join("chat_rooms.json")).await
+}
+
+async fn persist_chat(root: &FsPath, data: &ChatData) -> Result<(), ApiError> {
+    write_json_file(&root.join("chat_rooms.json"), data).await
+}
+
 async fn read_tracker(root: &FsPath) -> Tracker {
     let mut tracker: Tracker = read_json_file(&root.join("tracker.json")).await;
     if tracker.daily_goal == 0 {
@@ -3311,6 +3408,7 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
     let tracker = read_tracker(&book_root).await;
     let lore = read_lore(&book_root).await;
     let reviews = read_reviews(&book_root).await;
+    let chat = read_chat(&book_root).await;
     let registry = read_books_registry(&state.root).await;
     let active_title = registry
         .books
@@ -3362,6 +3460,7 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
         "reviews_latest": reviews.latest,
         "review_summary": review_summary(&reviews),
         "audit": audit_report,
+        "chat_rooms": chat.rooms,
     })))
 }
 
@@ -5555,6 +5654,7 @@ mod tests {
             settings: Arc::new(Mutex::new(Settings::default())),
             cli_flags: Arc::new(Mutex::new(std::collections::HashMap::new())),
             inference: Arc::new(tokio::sync::Mutex::new(())),
+            chat_lock: Arc::new(tokio::sync::Mutex::new(())),
             engine_stats: Arc::new(Mutex::new(None)),
         }
     }

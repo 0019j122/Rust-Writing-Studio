@@ -488,6 +488,8 @@
     .ticket-no { color: var(--muted); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 1px; }
     .ticket-loc { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
     .ticket-quote { margin: 7px 0 6px 22px; padding: 6px 10px; border-left: 3px solid #d8c6d3; border-radius: 0 6px 6px 0; background: #fff; color: var(--ink-soft); font-family: "Noto Serif TC", "Songti TC", serif; font-size: 12px; line-height: 1.7; }
+    .ticket-quote.unverified { border-left-color: #c98a5a; background: #fdf6ed; }
+    .quote-warn { display: inline-block; margin-left: 6px; color: var(--danger); font-family: "Noto Sans TC", system-ui, sans-serif; font-size: 10.5px; font-weight: 600; }
     .ticket-line { margin: 3px 0 0 22px; color: var(--ink-soft); font-size: 11.5px; line-height: 1.7; }
     .ticket-line b { color: var(--plum-dark); font-weight: 650; }
     .record-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -920,8 +922,65 @@
     .char-detail-grid b { color: var(--ink); font-weight: 600; }
     .char-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
     .char-import-box { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf5; display: grid; gap: 8px; }
+
+    /* 職員聊天室 */
+    .chat-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .chat-rooms { position: sticky; top: 14px; display: flex; flex-direction: column; max-height: calc(100vh - 140px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); box-shadow: var(--shadow); overflow: hidden; }
+    .chat-rooms-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 12px; border-bottom: 1px solid var(--line); background: #fcfaf5; }
+    .chat-rooms-head strong { font-size: 12px; font-family: "Noto Serif TC", serif; }
+    .chat-rooms-head span { font-size: 10px; color: var(--muted); }
+    .chat-rooms-list { display: flex; flex-direction: column; gap: 4px; padding: 8px; overflow-y: auto; }
+    .chat-room-item { display: grid; gap: 3px; width: 100%; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; text-align: left; color: var(--ink); transition: background .15s ease, border-color .15s ease; }
+    .chat-room-item:hover { background: #f8f4ed; }
+    .chat-room-item.active { border-color: #d9c3d1; background: var(--plum-soft); }
+    .chat-room-title { font-size: 12px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-room-meta { display: flex; justify-content: space-between; gap: 6px; font-size: 10px; color: var(--muted); }
+    .chat-room-preview { font-size: 11px; color: var(--ink-soft); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .chat-rooms-empty { padding: 18px 12px; text-align: center; font-size: 11.5px; color: var(--muted); line-height: 1.7; }
+    .chat-shell { display: flex; flex-direction: column; min-height: 640px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); box-shadow: var(--shadow); overflow: hidden; }
+    .chat-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); background: #fcfaf5; }
+    .chat-title { margin: 0; font-family: "Noto Serif TC", Georgia, serif; font-size: 17px; font-weight: 700; }
+    .chat-participants { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .chat-participant-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border: 1px solid #e6d7e2; border-radius: 99px; background: #fff; font-size: 11px; color: var(--plum-dark); }
+    .chat-participant-chip .member-avatar { width: 20px; height: 20px; border-radius: 50%; font-size: 10px; }
+    .chat-participant-chip small { color: var(--muted); font-size: 10px; }
+    .chat-head-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+    .chat-messages { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; overflow-y: auto; min-height: 380px; max-height: 54vh; background: linear-gradient(180deg, #fffefa 0%, #fbf8f1 100%); }
+    .chat-empty { margin: auto; max-width: 430px; padding: 26px 20px; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.8; }
+    .chat-empty strong { display: block; margin-bottom: 6px; color: var(--ink); font-family: "Noto Serif TC", serif; font-size: 16px; }
+    .chat-msg { display: flex; gap: 9px; align-items: flex-start; max-width: 86%; }
+    .chat-msg.user { flex-direction: row-reverse; align-self: flex-end; }
+    .chat-msg .member-avatar { width: 34px; height: 34px; font-size: 13px; border-radius: 12px 12px 12px 4px; }
+    .chat-avatar-user { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 12px 12px 4px 12px; background: #e7ece6; color: #3f5d4f; font-family: "Noto Serif TC", serif; font-size: 13px; font-weight: 700; }
+    .chat-msg-body { display: grid; gap: 4px; min-width: 0; }
+    .chat-msg.user .chat-msg-body { justify-items: end; }
+    .chat-msg-meta { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); }
+    .chat-msg-meta strong { color: var(--ink); font-size: 11.5px; font-weight: 650; }
+    .chat-msg-meta .chat-msg-title { padding: 0 6px; border-radius: 99px; background: #f2ede4; color: #6d685f; font-size: 10px; }
+    .chat-bubble { padding: 10px 13px; border: 1px solid #eae3d8; border-radius: 4px 14px 14px 14px; background: #fff; color: #2d2b28; font-size: 13px; line-height: 1.82; white-space: pre-wrap; word-break: break-word; font-family: "Noto Serif TC", Georgia, serif; }
+    .chat-msg.user .chat-bubble { border-color: #d9c3d1; border-radius: 14px 4px 14px 14px; background: var(--plum-soft); color: var(--plum-dark); }
+    .chat-typing { display: inline-flex; align-items: center; gap: 8px; padding: 10px 13px; border: 1px dashed #e0d5c8; border-radius: 4px 14px 14px 14px; background: #fcfaf5; color: var(--muted); font-size: 11.5px; }
+    .chat-dots { display: inline-flex; gap: 3px; }
+    .chat-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--plum); opacity: .35; animation: chat-dot 1.1s infinite ease-in-out; }
+    .chat-dots i:nth-child(2) { animation-delay: .15s; }
+    .chat-dots i:nth-child(3) { animation-delay: .3s; }
+    @keyframes chat-dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: .9; transform: translateY(-3px); } }
+    .chat-compose { padding: 12px 14px 14px; border-top: 1px solid var(--line); background: #fcfaf5; }
+    .chat-compose textarea { width: 100%; min-height: 74px; max-height: 180px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-size: 13px; line-height: 1.7; resize: vertical; outline: none; }
+    .chat-compose textarea:focus { border-color: #c2a9ba; box-shadow: 0 0 0 3px rgba(114, 75, 102, 0.08); }
+    .chat-compose-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+    .chat-compose-foot .hint { font-size: 11px; color: var(--muted); line-height: 1.5; }
+    .chat-modal-members { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; max-height: 240px; overflow-y: auto; padding: 2px; }
+    .chat-modal-member { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 9px; background: #fcfaf5; cursor: pointer; font-size: 11.5px; }
+    .chat-modal-member:has(input:checked) { border-color: #c9aec0; background: var(--plum-soft); }
+    .chat-modal-member input { accent-color: var(--plum); }
+    .chat-modal-member .member-avatar { width: 26px; height: 26px; font-size: 11px; border-radius: 9px 9px 9px 3px; }
+    .chat-modal-member .chat-modal-info { display: grid; min-width: 0; line-height: 1.35; }
+    .chat-modal-info b { font-size: 11.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-modal-info small { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-modal-count { margin-left: auto; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
     @media (max-width: 1080px) { .hub-hero { grid-template-columns: 1fr; } .hub-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid { grid-template-columns: 1fr; } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } }
+    @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid { grid-template-columns: 1fr; } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } .chat-layout { grid-template-columns: 1fr; } .chat-rooms { position: static; max-height: 240px; } .chat-msg { max-width: 95%; } .chat-head { flex-direction: column; } }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
@@ -938,7 +997,7 @@
       }
     });
 
-    const validPages = ["home", "write", "outline", "bible", "review", "sop", "audit", "team", "integrations", "skills"];
+    const validPages = ["home", "write", "outline", "bible", "review", "sop", "audit", "team", "chat", "integrations", "skills"];
     const requestedPage = new URLSearchParams(location.search).get("page");
     const state = {
       page: validPages.includes(requestedPage) ? requestedPage : "home",
@@ -1003,6 +1062,11 @@
       charDraftOverride: null,
       teamHiring: false,
       teamEditing: null,
+      chatRooms: [],
+      chatRoomId: null,
+      chatDraft: "",
+      chatSending: false,
+      chatPending: null,
       studioMode: localStorage.getItem("studio-diorama-mode") || "auto",
       studioActivityLabel: "",
       typingUntil: 0,
@@ -1043,6 +1107,7 @@
       { id: "sop", icon: "kanban", label: "製作看板/SOP", group: "編輯" },
       { id: "audit", icon: "check", label: "工作室健檢", group: "編輯" },
       { id: "team", icon: "users", label: "工作室編制", group: "編輯" },
+      { id: "chat", icon: "chat", label: "職員聊天室", group: "編輯" },
       { id: "integrations", icon: "cpu", label: "模型與 API", group: "資源" },
       { id: "skills", icon: "sparkles", label: "Skills 工具箱", group: "資源" },
     ];
@@ -1060,6 +1125,7 @@
       chart: '<path d="M4 20V11M10 20V4M16 20v-6.5M22 20H2"/>',
       flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.2 4.2L17 12.5H5"/>',
       check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.6 2.6L16 9.6"/>',
+      chat: '<path d="M4 5.5h16v10.5H10l-4.5 3.5v-3.5H4V5.5z"/><path d="M8 9.5h8M8 12.5h5"/>',
     };
     const icon = (name, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 
@@ -1741,7 +1807,8 @@
       (record.tickets || []).forEach(ticket => {
         const mark = (record.resolved_ids || []).includes(ticket.id) ? "［已局部重寫］" : "";
         const owner = ticket.reviewer_name ? `（${ticket.reviewer_name}）` : "";
-        lines.push(`#${ticket.id} ${mark}[${ticket.kind}/${ticket.severity}]${owner} ${ticket.location || ""}\n引用：「${ticket.quote || ""}」\n問題：${ticket.issue}\n修改指令：${ticket.instruction}`);
+        const quoteNote = ticket.quote && ticket.quote_verified === false ? "（引用未見於正文）" : "";
+        lines.push(`#${ticket.id} ${mark}[${ticket.kind}/${ticket.severity}]${owner} ${ticket.location || ""}\n引用：「${ticket.quote || ""}」${quoteNote}\n問題：${ticket.issue}\n修改指令：${ticket.instruction}`);
       });
       if (!(record.tickets || []).length) lines.push("（沒有退修項目）");
       return lines.join("\n\n");
@@ -1856,6 +1923,9 @@
         const bookChanged = state.activeBook !== workspaceActive;
         state.activeBook = workspaceActive;
         state.activeBookTitle = workspace.book_title || "";
+        state.chatRooms = workspace.chat_rooms || [];
+        if (state.chatRoomId && !state.chatRooms.some(room => room.id === state.chatRoomId)) state.chatRoomId = null;
+        if (!state.chatRoomId && state.chatRooms.length) state.chatRoomId = [...state.chatRooms].sort((a, b) => (b.updated || 0) - (a.updated || 0))[0].id;
         if (bookChanged) loadActivityLog();
       }
       state.settings = workspace.settings || {};
@@ -4067,6 +4137,7 @@
       }).join("");
       const renderTicket = ticket => {
         const done = resolved.includes(ticket.id);
+        const quoteUnverified = Boolean(ticket.quote) && ticket.quote_verified === false;
         return `<div class="ticket ${done ? "resolved" : ""}">
           <div class="ticket-head">
             <input type="checkbox" data-ticket-id="${ticket.id}" ${done ? "checked disabled" : "checked"} aria-label="選取退修點 ${ticket.id}">
@@ -4077,7 +4148,7 @@
             ${done ? `<span class="badge final">已局部重寫</span>` : ""}
             <span class="ticket-loc">${esc(ticket.location || "未標位置")}</span>
           </div>
-          ${ticket.quote ? `<div class="ticket-quote">「${esc(ticket.quote)}」</div>` : ""}
+          ${ticket.quote ? `<div class="ticket-quote ${quoteUnverified ? "unverified" : ""}">「${esc(ticket.quote)}」${quoteUnverified ? `<span class="quote-warn">引用未見於正文，已改以段落位置定位</span>` : ""}</div>` : ""}
           <div class="ticket-line"><b>問題：</b>${esc(ticket.issue || "—")}</div>
           <div class="ticket-line"><b>修改指令：</b>${esc(ticket.instruction || "—")}</div>
         </div>`;
@@ -5450,6 +5521,264 @@
       </div>`;
     }
 
+    // ---------------------------------------------------------------------
+    // 職員聊天室：角色扮演對話（依作品分別儲存，不寫入稿件）
+    // ---------------------------------------------------------------------
+    function chatRoomsSorted() {
+      return [...(state.chatRooms || [])].sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    }
+
+    function ensureChatRoom() {
+      const rooms = state.chatRooms || [];
+      let room = rooms.find(item => item.id === state.chatRoomId) || null;
+      if (!room && rooms.length) {
+        room = chatRoomsSorted()[0];
+        state.chatRoomId = room.id;
+      }
+      if (!room) state.chatRoomId = null;
+      return room;
+    }
+
+    function chatMessageHtml(message) {
+      const isUser = message.role === "user";
+      const name = message.member_name || (isUser ? "老闆" : "職員");
+      const title = message.member_title || "";
+      const time = esc(formatSnapTime(message.at));
+      if (isUser) {
+        return `<div class="chat-msg user"><div class="chat-avatar-user">我</div><div class="chat-msg-body"><div class="chat-msg-meta"><strong>老闆</strong><span>${time}</span></div><div class="chat-bubble">${esc(message.content)}</div></div></div>`;
+      }
+      return `<div class="chat-msg"><div class="member-avatar">${esc((name || "?").slice(0, 1))}</div><div class="chat-msg-body"><div class="chat-msg-meta"><strong>${esc(name)}</strong>${title ? `<span class="chat-msg-title">${esc(title)}</span>` : ""}<span>${time}</span></div><div class="chat-bubble">${esc(message.content)}</div></div></div>`;
+    }
+
+    function chatPendingHtml(room) {
+      const pending = state.chatPending;
+      if (!pending || pending.roomId !== room.id) return "";
+      const names = (pending.participants || []).map(id => teamMember(id)?.name).filter(Boolean);
+      const nameText = names.join("、") || "職員";
+      return chatMessageHtml({ role: "user", member_name: "老闆", content: pending.content, at: pending.at }) +
+        `<div class="chat-msg"><div class="member-avatar">${esc(nameText.slice(0, 1) || "？")}</div><div class="chat-msg-body"><div class="chat-msg-meta"><strong>${esc(nameText)}</strong></div><div class="chat-typing"><span class="chat-dots"><i></i><i></i><i></i></span>正在思考怎麼回覆…</div></div></div>`;
+    }
+
+    function chatPage() {
+      const rooms = chatRoomsSorted();
+      const room = ensureChatRoom();
+      const team = state.team || [];
+      const newButton = `<button class="button" data-action="chat-new-room" ${state.chatSending ? "disabled" : ""}>＋ 開新聊天室</button>`;
+      const roomsHtml = rooms.length ? rooms.map(item => {
+        const participants = (item.participants || []).map(id => team.find(member => member.id === id)).filter(Boolean);
+        const names = participants.map(member => member.name).join("、") || "尚無與會職員";
+        const last = (item.messages || [])[(item.messages || []).length - 1];
+        const preview = last ? `${last.role === "user" ? "老闆" : (last.member_name || "職員")}：${last.content}` : "還沒有訊息，先向職員打個招呼吧。";
+        return `<button type="button" class="chat-room-item${room && item.id === room.id ? " active" : ""}" data-action="chat-select" data-id="${esc(item.id)}">
+          <div class="chat-room-title">${esc(item.title || "未命名聊天室")}</div>
+          <div class="chat-room-meta"><span>${esc(names)}</span><span>${esc(formatSnapTime(item.updated || item.created))}</span></div>
+          <div class="chat-room-preview">${esc(preview)}</div>
+        </button>`;
+      }).join("") : `<div class="chat-rooms-empty">還沒有聊天室。<br>按「開新聊天室」，把 1–4 位職員拉進來聊。</div>`;
+
+      let shellHtml = "";
+      if (!room) {
+        shellHtml = `<section class="chat-shell"><div class="chat-empty"><strong>開一間職員聊天室</strong>把總編、主筆、設定師或讀者拉進聊天室，用他們各自的角色語氣陪你聊劇情、試對白、推走向或單純吐槽卡關。<br>聊天室依作品分開儲存，回覆不會寫入章節或改動稿件。<br><button class="button small" style="margin-top:12px" data-action="chat-new-room" ${state.chatSending ? "disabled" : ""}>＋ 開新聊天室</button></div></section>`;
+      } else {
+        const rawParticipants = room.participants || [];
+        const participants = rawParticipants.map(id => team.find(member => member.id === id)).filter(Boolean);
+        const missingCount = rawParticipants.length - participants.length;
+        const chips = participants.map(member => `<span class="chat-participant-chip"><span class="member-avatar">${esc((member.name || "?").slice(0, 1))}</span>${esc(member.name)} <small>${esc(member.title || "")}</small></span>`).join("") +
+          (missingCount > 0 ? `<span class="chat-participant-chip" style="border-color:#e6c4c0;color:var(--danger)">${missingCount} 位成員已不在編制</span>` : "") ||
+          `<span class="chat-participant-chip" style="border-color:#e6c4c0;color:var(--danger)">尚無可回覆的職員，請編輯成員</span>`;
+        const messages = room.messages || [];
+        const pendingHtml = chatPendingHtml(room);
+        const messagesHtml = messages.length || pendingHtml
+          ? `${messages.map(chatMessageHtml).join("")}${pendingHtml}`
+          : `<div class="chat-empty"><strong>${esc(room.title || "聊天室")}</strong>${participants.length ? `${esc(participants.map(member => member.name).join("、"))} 已經在聊天室裡等你開話題。<br>可以聊：「這段轉折怎麼寫比較不突兀？」或「用你的語氣唸一遍這句台詞。」` : "聊天室裡的職員都已不在編制中，請按「名稱／成員」重新選擇與會職員。"}</div>`;
+        const locked = state.chatSending || !participants.length;
+        const canSend = !locked && Boolean(state.chatDraft.trim());
+        const hint = state.chatSending
+          ? "職員回覆中，請稍候…"
+          : participants.length
+            ? "Enter 送出・Shift+Enter 換行；回覆由目前 AI 引擎依職員角色扮演生成，不會寫入稿件。"
+            : "沒有可回覆的職員，請先按「名稱／成員」調整名單。";
+        shellHtml = `<section class="chat-shell">
+          <div class="chat-head">
+            <div style="min-width:0">
+              <h2 class="chat-title">${esc(room.title || "未命名聊天室")}</h2>
+              <div class="chat-participants">${chips}</div>
+            </div>
+            <div class="chat-head-actions">
+              <button type="button" class="button secondary small" data-action="chat-edit-room" data-id="${esc(room.id)}" ${state.chatSending ? "disabled" : ""}>名稱／成員</button>
+              <button type="button" class="button ghost small" data-action="chat-delete-room" data-id="${esc(room.id)}" ${state.chatSending ? "disabled" : ""}>刪除</button>
+            </div>
+          </div>
+          <div class="chat-messages" id="chat-messages">${messagesHtml}</div>
+          <div class="chat-compose">
+            <textarea id="chat-input" maxlength="4000" placeholder="對 ${esc(participants.map(member => member.name).join("、") || "職員")} 說點什麼…" ${locked ? "disabled" : ""}>${esc(state.chatDraft)}</textarea>
+            <div class="chat-compose-foot">
+              <span class="hint">${hint}</span>
+              <button type="button" class="button" data-action="chat-send" ${canSend ? "" : "disabled"}>${state.chatSending ? "回覆中…" : "送出訊息"}</button>
+            </div>
+          </div>
+        </section>`;
+      }
+
+      return heading(
+        "Room · 職員聊天室",
+        "把職員拉進聊天室，角色扮演聊出下一章。",
+        "選 1–4 位工作室職員組成聊天室，讓總編、主筆、設定師與讀者用各自的人格語氣和你對話：聊走向、試對白、討論角色動機，或請他們用角色口吻演一段。回覆由目前 AI 引擎依職員設定生成，會參考作品標題、故事聖經關鍵字節錄與近期對話；聊天室依作品分開儲存，內容不會寫入章節或改動稿件。",
+        newButton
+      ) + `<div class="chat-layout">
+        <aside class="chat-rooms">
+          <div class="chat-rooms-head"><strong>聊天室</strong><span>${rooms.length} 間</span></div>
+          <div class="chat-rooms-list">${roomsHtml}</div>
+        </aside>
+        ${shellHtml}
+      </div>`;
+    }
+
+    function openChatRoomModal(editId = "") {
+      if (state.chatSending) return toast("職員正在回覆中，請稍候。", true);
+      const team = state.team || [];
+      if (!team.length) return toast("工作室目前沒有職員，請先到「工作室編制」確認名單。", true);
+      const editing = editId ? (state.chatRooms || []).find(room => room.id === editId) : null;
+      if (editId && !editing) return toast("找不到這個聊天室（可能已被刪除）。", true);
+      const checked = new Set(editing ? (editing.participants || []) : [team[0].id]);
+      const modal = document.createElement("div");
+      modal.className = "modal-bg";
+      modal.innerHTML = `<form class="modal" id="chat-room-form" style="width:min(540px,100%)">
+        <h2>${editing ? "編輯聊天室" : "開新聊天室"}</h2>
+        <p>${editing ? "可調整聊天室名稱與與會職員；已建立的對話紀錄會保留。" : "選 1–4 位職員成立新的角色扮演聊天室。名稱留空時，會用第一則訊息自動命名。"}</p>
+        <label class="field">聊天室名稱${editing ? "" : "（選填）"}<input class="text-input" name="title" maxlength="80" value="${esc(editing ? editing.title || "" : "")}" placeholder="${editing ? "輸入聊天室名稱" : "留空自動命名"}"></label>
+        <div class="field">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>與會職員（1–4 位）</span><span class="chat-modal-count" id="chat-member-count">${checked.size}/4</span></div>
+          <div class="chat-modal-members">
+            ${team.map(member => `<label class="chat-modal-member"><input type="checkbox" value="${esc(member.id)}" ${checked.has(member.id) ? "checked" : ""}><span class="member-avatar">${esc((member.name || "?").slice(0, 1))}</span><span class="chat-modal-info"><b>${esc(member.name)}</b><small>${esc(member.title || "")}${member.department ? `・${esc(member.department)}` : ""}</small></span></label>`).join("")}
+          </div>
+        </div>
+        <div class="modal-actions"><button type="button" class="button secondary" data-close>取消</button><button class="button" type="submit">${editing ? "儲存變更" : "建立聊天室"}</button></div>
+      </form>`;
+      document.body.append(modal);
+      const boxes = [...modal.querySelectorAll('input[type="checkbox"]')];
+      boxes.forEach(box => box.addEventListener("change", () => {
+        let count = boxes.filter(item => item.checked).length;
+        if (count > 4) {
+          box.checked = false;
+          count = boxes.filter(item => item.checked).length;
+          toast("一間聊天室最多 4 位職員，讓對話保持清晰。", true);
+        }
+        const countEl = modal.querySelector("#chat-member-count");
+        if (countEl) countEl.textContent = `${count}/4`;
+      }));
+      modal.querySelector("[data-close]").onclick = () => modal.remove();
+      modal.onclick = event => { if (event.target === modal) modal.remove(); };
+      modal.querySelector('input[name="title"]')?.focus();
+      modal.querySelector("form").onsubmit = async event => {
+        event.preventDefault();
+        const title = String(new FormData(event.currentTarget).get("title") || "").trim();
+        const participants = boxes.filter(item => item.checked).map(item => item.value);
+        if (!participants.length) return toast("請至少選擇一位與會職員。", true);
+        if (participants.length > 4) return toast("一間聊天室最多 4 位職員。", true);
+        if (editing && !title) return toast("聊天室名稱不可空白。", true);
+        const submit = modal.querySelector('.modal-actions button[type="submit"]');
+        if (submit) submit.disabled = true;
+        try {
+          const result = editing
+            ? await api(`/api/chat/rooms/${encodeURIComponent(editing.id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, participants }) })
+            : await api("/api/chat/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, participants }) });
+          state.chatRooms = result.rooms || state.chatRooms;
+          if (result.room) state.chatRoomId = result.room.id;
+          if (!editing) state.chatDraft = "";
+          modal.remove();
+          render();
+          focusChatInput();
+          toast(editing ? "聊天室已更新。" : `已建立聊天室「${result.room?.title || ""}」。`);
+        } catch (error) {
+          if (submit) submit.disabled = false;
+          toast(error.message || "聊天室儲存失敗", true);
+        }
+      };
+    }
+
+    async function deleteChatRoom(button, id) {
+      if (state.chatSending) return toast("職員正在回覆中，請稍候。", true);
+      const room = (state.chatRooms || []).find(item => item.id === id);
+      if (!room) return;
+      const count = (room.messages || []).length;
+      if (!window.confirm(`要刪除聊天室「${room.title || "未命名聊天室"}」嗎？${count ? `裡面的 ${count} 則訊息會一併移除，` : ""}無法復原。`)) return;
+      if (button) button.disabled = true;
+      try {
+        const result = await api(`/api/chat/rooms/${encodeURIComponent(id)}`, { method: "DELETE" });
+        state.chatRooms = result.rooms || [];
+        if (state.chatRoomId === id) {
+          state.chatRoomId = chatRoomsSorted()[0]?.id || null;
+          state.chatDraft = "";
+        }
+        render();
+        toast("聊天室已刪除。");
+      } catch (error) {
+        if (button?.isConnected) button.disabled = false;
+        toast(error.message || "刪除失敗", true);
+      }
+    }
+
+    function scrollChatToBottom() {
+      setTimeout(() => {
+        const box = document.getElementById("chat-messages");
+        if (box) box.scrollTop = box.scrollHeight;
+      }, 0);
+    }
+
+    function focusChatInput() {
+      setTimeout(() => {
+        const input = document.getElementById("chat-input");
+        if (!input) return;
+        input.focus();
+        try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
+      }, 0);
+    }
+
+    async function sendChatMessage(button) {
+      if (state.chatSending) return;
+      const room = ensureChatRoom();
+      if (!room) return toast("請先建立聊天室。", true);
+      const input = document.getElementById("chat-input");
+      const content = String(input ? input.value : state.chatDraft).trim();
+      if (!content) return;
+      if (content.length > 4000) return toast("訊息最多 4000 字，請精簡後再送出。", true);
+      const participantIds = (room.participants || []).filter(id => teamMember(id));
+      if (!participantIds.length) return toast("聊天室裡的職員都已不在編制中，請先編輯成員。", true);
+      const bookEpoch = state.bookEpoch;
+      state.chatDraft = "";
+      state.chatSending = true;
+      state.chatPending = { roomId: room.id, content, participants: participantIds, at: Math.floor(Date.now() / 1000) };
+      render();
+      scrollChatToBottom();
+      try {
+        const result = await api(`/api/chat/rooms/${encodeURIComponent(room.id)}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content, language: state.language || "zh-TW" }),
+        });
+        state.chatSending = false;
+        state.chatPending = null;
+        if (bookEpoch === state.bookEpoch) {
+          state.chatRooms = result.rooms || state.chatRooms;
+          state.chatRoomId = result.room?.id || room.id;
+          render();
+          scrollChatToBottom();
+          focusChatInput();
+        }
+      } catch (error) {
+        state.chatSending = false;
+        state.chatPending = null;
+        if (bookEpoch === state.bookEpoch) {
+          state.chatDraft = content;
+          render();
+          scrollChatToBottom();
+          focusChatInput();
+          toast(`職員回覆失敗，訊息已保留在輸入框：${error.message || "未知錯誤"}`, true);
+        }
+      }
+    }
+
     function render() {
       const pages = {
         home: ["工作室總覽", homePage],
@@ -5460,6 +5789,7 @@
         sop: ["製作看板/SOP", sopPage],
         audit: ["工作室健檢", auditPage],
         team: ["工作室編制", teamPage],
+        chat: ["職員聊天室", chatPage],
         integrations: ["模型與 API", integrationsPage],
         skills: ["Skills 工具箱", skillsPage],
       };
@@ -5716,6 +6046,23 @@
       }
       document.querySelectorAll("[data-select-model]").forEach(el => el.addEventListener("click", () => quickSelectModel(el.dataset.selectModel, el)));
       document.querySelectorAll("[data-preset]").forEach(el => el.addEventListener("click", () => applyPreset(el.dataset.preset)));
+      if (state.page === "chat") {
+        const chatInput = document.getElementById("chat-input");
+        if (chatInput) {
+          chatInput.addEventListener("input", (event) => {
+            state.chatDraft = event.target.value;
+            const sendBtn = document.querySelector('[data-action="chat-send"]');
+            if (sendBtn && !state.chatSending) sendBtn.disabled = !state.chatDraft.trim();
+          });
+          chatInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+              event.preventDefault();
+              sendChatMessage();
+            }
+          });
+        }
+        scrollChatToBottom();
+      }
       document.querySelectorAll("[data-action]").forEach(el => el.addEventListener("click", () => runAction(el.dataset.action, el)));
       document.querySelectorAll("[data-import-note]").forEach(el => el.addEventListener("click", () => importNote(el.dataset.importNote).catch(error => toast(error.message, true))));
       document.getElementById("chapter-content")?.addEventListener("input", updateWordCount);
@@ -6217,6 +6564,21 @@
         if (action === "cancel-team") { state.teamHiring = false; return render(); }
         if (action === "create-team") return await createTeamMember(button);
         if (action === "delete-team") return await deleteTeamMember(button, id);
+        // 職員聊天室
+        if (action === "chat-new-room") return openChatRoomModal();
+        if (action === "chat-edit-room") return openChatRoomModal(id);
+        if (action === "chat-select") {
+          if (state.chatSending) return toast("職員正在回覆中，請稍候。", true);
+          if (state.chatRoomId !== id) {
+            state.chatRoomId = id;
+            state.chatDraft = "";
+          }
+          render();
+          focusChatInput();
+          return;
+        }
+        if (action === "chat-delete-room") return await deleteChatRoom(button, id);
+        if (action === "chat-send") return await sendChatMessage(button);
         if (action === "install-skills") return await installSkills(button);
         if (action === "run-audit") return await refreshAudit(button);
         if (action === "open-cmd-hub") return openCommandHub();
@@ -7186,10 +7548,20 @@
       state.characterEditing = null;
       state.teamHiring = false;
       state.teamEditing = null;
+      state.chatRooms = [];
+      state.chatRoomId = null;
+      state.chatDraft = "";
+      state.chatSending = false;
+      state.chatPending = null;
     }
 
     async function switchBook(id) {
       if (!id || id === state.activeBook) return render();
+      if (state.chatSending) {
+        toast("職員正在回覆中，請稍候再切換作品。", true);
+        render();
+        return;
+      }
       if (state.busy || state.generating) {
         toast("本機模型正在忙碌中，請稍候再切換作品。", true);
         render();

@@ -76,6 +76,7 @@ Environment variables: `STUDIO_DATA_DIR` overrides the data directory; `STUDIO_N
 - **Three-level outlining:** story bible → volume outline → chapter outline (goal / obstacle / turn / cost / hook) + scene beats. Plot options can be generated and chosen; outlines are injected into drafting and review.
 - **Editorial review room:** review → targeted revision → recheck, up to 3 rounds; 4–5 independent reviewer lenses, golden-first-three gate, and previous-chapter continuity context.
 - **Studio health audit:** deterministic checks across readiness, quality, review hygiene, governance, and data consistency, with a health score and clickable fixes.
+- **Staff chatroom:** bring 1–4 studio staff into a roleplay room; each replies in turn using their masked job persona, the book's story bible, and recent chat history. Catchphrase clauses are stripped before prompting, replies are cleaned of name prefixes and code fences, failed turns persist nothing, and rooms are stored per book in `chat_rooms.json`.
 - **Production tracker:** book/daily goals, rejection rate, foreshadowing payoff, character status, and chapter Kanban.
 - **AI engines:** local `llama-cli` / GGUF or external OpenAI-compatible Chat Completions; model discovery, connection test, automatic retry on 429/5xx; API key masking, no logging, and no cross-origin key reuse.
 - **Obsidian & Skills:** import/export Vault Markdown; custom Markdown skills and one-click installation of `skills/**/SKILL.md` packs.
@@ -87,7 +88,7 @@ The full Chinese reference covers every rule, data file, and API endpoint: [docs
 ```text
 src/
   main.rs        Axum routes, chapters, multi-book workspaces, settings, run_llama
-  studio.rs      outlines, plot options, review tickets/panel/revision, lore, tracker
+  studio.rs      outlines, plot options, review tickets/panel/revision, lore, chatroom, tracker
   audit.rs       health audit rules and scoring
   engine.rs      local engine status, benchmark, hardware report
   provider.rs    external OpenAI-compatible API, model list, retries, key redaction
@@ -99,7 +100,7 @@ studio-data/     default local data directory (gitignored, never committed)
 
 ## Quality and security
 
-- `cargo test` covers multi-book workspaces, lore focusing, review workflows, settings, API-key masking, cross-host protection, retries, and model discovery (60 tests). GitHub Actions runs tests and a build on every push.
+- `cargo test` covers multi-book workspaces, lore focusing, review workflows, settings, API-key masking, cross-host protection, retries, model discovery, and the staff chatroom (72 tests). GitHub Actions runs tests and a build on every push.
 - Listens on `127.0.0.1` by default and has no built-in authentication. **Do not expose it to untrusted networks without adding auth and TLS.**
 - `.env`, `studio-data/`, `settings.json`, model files, and logs are gitignored. Never commit API keys or private manuscript data.
 - Content policy: any romantic or intimate content must involve clearly adult, lucid, consenting characters who can stop at any time. Sexualization of minors, coercion, and exploitation are not supported. Prompts use general craft techniques rather than imitating living authors.
