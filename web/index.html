@@ -11,25 +11,32 @@
   <style>
     :root {
       color-scheme: light;
-      --paper: #f5f2eb;
-      --paper-deep: #ece6dc;
-      --white: #fffefa;
-      --ink: #252729;
-      --ink-soft: #4e4c46;
-      --muted: #7c7971;
-      --line: #e4ded3;
-      --plum: #724b66;
-      --plum-dark: #503147;
-      --plum-soft: #f2e8ef;
-      --sage: #5c7a6b;
-      --sage-soft: #e7f0eb;
-      --gold: #a97f3b;
+      --paper: #f6f4ef;
+      --paper-deep: #ece7dd;
+      --white: #fefdfb;
+      --ink: #1e1f22;
+      --ink-soft: #4a4741;
+      --muted: #76726a;
+      --line: #e2dcd0;
+      --plum: #6b3e5b;
+      --plum-dark: #4c273f;
+      --plum-soft: #f2e8ee;
+      --sage: #4f6f5f;
+      --sage-soft: #e5efe9;
+      --gold: #9e7330;
       --gold-soft: #f7efe0;
-      --danger: #a2443c;
-      --danger-soft: #f8e9e7;
-      --shadow: 0 12px 32px rgba(68, 54, 34, 0.06);
+      --danger: #9f3e36;
+      --danger-soft: #f8e8e6;
+      --shadow: 0 1px 3px rgba(38, 30, 22, 0.04), 0 10px 28px rgba(38, 30, 22, 0.045);
       --radius: 13px;
       --editor-font-size: 16px;
+      --editor-font-family: "Noto Serif TC", "Songti TC", Georgia, serif;
+      --editor-line-height: 2.0;
+      --canvas-bg: #fefdfb;
+      --canvas-surface: #faf8f3;
+      --canvas-ink: #262522;
+      --canvas-muted: #757168;
+      --canvas-line: #e4ded3;
       font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
       font-synthesis: none;
     }
@@ -70,7 +77,7 @@
 
     /* Main */
     .main { min-width: 0; padding: 0 34px 44px; }
-    .topbar { display: flex; height: 66px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+    .topbar { position: sticky; top: 0; z-index: 20; display: flex; height: 62px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); background: rgba(246, 244, 239, 0.9); backdrop-filter: blur(8px); }
     .breadcrumb { color: var(--muted); font-size: 12px; }
     .breadcrumb strong { color: var(--ink); font-weight: 650; }
     .top-actions { display: flex; align-items: center; gap: 10px; }
@@ -94,7 +101,7 @@
     .page { max-width: 1320px; margin: 0 auto; padding-top: 26px; }
     .page.write-page { max-width: none; margin: 0; }
     .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 22px; flex-wrap: wrap; }
-    h1 { margin: 5px 0 0; font-family: "Noto Serif TC", "Songti TC", Georgia, serif; font-size: clamp(23px, 2.6vw, 30px); font-weight: 600; letter-spacing: .01em; line-height: 1.25; }
+    h1 { margin: 5px 0 0; font-family: "Noto Serif TC", "Songti TC", Georgia, serif; font-size: clamp(23px, 2.5vw, 30px); font-weight: 600; letter-spacing: .01em; line-height: 1.25; text-wrap: balance; }
     .subtitle { margin: 7px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.65; max-width: 720px; }
     .heading-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
@@ -205,15 +212,68 @@
     .text-input, .select-input { height: 36px; padding: 0 10px; }
     .text-area { min-height: 110px; padding: 11px 12px; line-height: 1.75; resize: vertical; }
     .text-input:focus, .select-input:focus, .text-area:focus { border-color: #b490a7; box-shadow: 0 0 0 3px rgba(114, 75, 102, 0.12); }
-    .editor-area { width: 100%; min-height: 430px; padding: 18px 24px 26px; border: 0; outline: 0; background: #fffefa; color: #2d2d2a; font-family: "Noto Serif TC", "Songti TC", Georgia, serif; font-size: var(--editor-font-size, 16px); line-height: 2.05; resize: vertical; }
+    .editor-area { width: 100%; min-height: 450px; padding: 20px 28px 28px; border: 0; outline: 0; background: var(--canvas-bg); color: var(--canvas-ink); font-family: var(--editor-font-family); font-size: var(--editor-font-size, 16px); line-height: var(--editor-line-height, 2.0); resize: vertical; transition: background .18s ease, color .18s ease; }
+    .editor-card[data-canvas-theme="night"] .editor-inputs,
+    .editor-card[data-canvas-theme="celadon"] .editor-inputs,
+    .editor-card[data-canvas-theme="white"] .editor-inputs,
+    .editor-card[data-canvas-theme="paper"] .editor-inputs { background: var(--canvas-bg); }
+    .editor-card[data-canvas-theme="night"] .title-input { color: var(--canvas-ink); border-bottom-color: var(--canvas-line); }
+    .editor-card[data-canvas-theme="night"] .title-input::placeholder,
+    .editor-card[data-canvas-theme="night"] .editor-area::placeholder { color: #7e7b74; }
+    .editor-card[data-canvas-theme="night"] .pacing-strip,
+    .editor-card[data-canvas-theme="night"] .editor-footer { background: var(--canvas-surface); color: var(--canvas-muted); border-top-color: var(--canvas-line); }
+    .editor-card[data-canvas-theme="night"] .pacing-strip b { color: #cfcbc2; }
+    .editor-card[data-canvas-theme="night"] .editor-footer button { color: #d5d0c7; border-color: #3a3d42; }
+    .canvas-theme-paper { --canvas-bg: #fefdfb; --canvas-surface: #faf8f3; --canvas-ink: #262522; --canvas-muted: #757168; --canvas-line: #e4ded3; }
+    .canvas-theme-white { --canvas-bg: #ffffff; --canvas-surface: #f7f7f6; --canvas-ink: #1d1e20; --canvas-muted: #6e7075; --canvas-line: #e5e5e4; }
+    .canvas-theme-celadon { --canvas-bg: #edf2ee; --canvas-surface: #e4ece6; --canvas-ink: #222925; --canvas-muted: #5b6961; --canvas-line: #d4dfd7; }
+    .canvas-theme-night { --canvas-bg: #1e2023; --canvas-surface: #25282c; --canvas-ink: #e5e1d8; --canvas-muted: #9a968d; --canvas-line: #34373c; }
     .font-size-ctrl { display: inline-flex; align-items: center; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: #fffefa; overflow: hidden; }
     .font-size-ctrl button { height: 100%; padding: 0 7px; border: 0; background: transparent; color: var(--ink-soft); font-size: 11px; font-weight: 600; line-height: 1; transition: background .12s, color .12s; }
     .font-size-ctrl button:hover:not(:disabled) { background: var(--plum-soft); color: var(--plum-dark); }
     .font-size-ctrl button:disabled { opacity: .38; cursor: default; }
     .font-size-ctrl .font-size-val { min-width: 38px; padding: 0 5px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); color: var(--ink); font-variant-numeric: tabular-nums; font-size: 11px; }
-    .editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 20px; border-top: 1px solid #efeae1; background: #fcfaf6; color: var(--muted); font-size: 11px; flex-wrap: wrap; }
-    .target-meter { display: flex; align-items: center; gap: 8px; min-width: 190px; }
+    .typo-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--line); background: #f8f5ef; font-size: 11px; color: var(--ink-soft); }
+    .typo-group { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .typo-label { color: var(--muted); font-size: 10.5px; font-weight: 600; margin-right: 2px; }
+    .typo-seg { display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fffefa; color: var(--ink-soft); font-size: 11px; font-weight: 600; transition: .12s; }
+    .typo-seg:hover { border-color: #c2a9ba; color: var(--plum-dark); }
+    .typo-seg.active { border-color: var(--plum); background: var(--plum-soft); color: var(--plum-dark); }
+    .swatch-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fffefa; color: var(--ink-soft); font-size: 11px; font-weight: 600; }
+    .swatch-btn.active { border-color: var(--plum); color: var(--plum-dark); box-shadow: 0 0 0 1px var(--plum); }
+    .swatch-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); display: inline-block; }
+    .toolbar-menu-wrap { position: relative; display: inline-flex; }
+    .toolbar-menu-drop { position: absolute; right: 0; top: calc(100% + 5px); z-index: 40; min-width: 172px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: #fefdfb; box-shadow: 0 12px 32px rgba(32, 26, 20, 0.12); display: grid; gap: 2px; }
+    .toolbar-menu-drop button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 7px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-soft); font-size: 12px; font-weight: 500; text-align: left; }
+    .toolbar-menu-drop button:hover:not(:disabled) { background: var(--plum-soft); color: var(--plum-dark); }
+    .toolbar-menu-drop button:disabled { opacity: .45; cursor: default; }
+    .toolbar-menu-sep { height: 1px; margin: 3px 6px; background: #ece7dd; }
+    .chapter-filter-box { display: grid; gap: 6px; padding: 0 2px 9px; margin-bottom: 6px; border-bottom: 1px solid #ede8de; }
+    .chapter-filter-input { height: 30px; padding: 0 9px; font-size: 11.5px; }
+    .chapter-status-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+    .chapter-status-tab { padding: 3px 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); font-size: 10.5px; font-weight: 600; transition: .12s; }
+    .chapter-status-tab:hover { background: #f2eee6; color: var(--ink); }
+    .chapter-status-tab.active { background: var(--plum-soft); border-color: #dfd0da; color: var(--plum-dark); }
+    .chapter-nav-pair { display: inline-flex; align-items: center; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: #fffefa; overflow: hidden; }
+    .chapter-nav-pair button { width: 24px; height: 100%; padding: 0; border: 0; background: transparent; color: var(--ink-soft); font-size: 13px; line-height: 1; }
+    .chapter-nav-pair button + button { border-left: 1px solid var(--line); }
+    .chapter-nav-pair button:hover:not(:disabled) { background: var(--plum-soft); color: var(--plum-dark); }
+    .chapter-nav-pair button:disabled { opacity: .35; cursor: default; }
+    .editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 18px; border-top: 1px solid #efeae1; background: #fcfaf6; color: var(--muted); font-size: 11px; flex-wrap: wrap; }
+    .editor-footer-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .footer-mini-btn { padding: 2px 7px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--ink-soft); font-size: 10.5px; font-weight: 600; cursor: pointer; }
+    .footer-mini-btn:hover { border-color: var(--plum); color: var(--plum-dark); }
+    .footer-mini-btn.active { border-color: var(--sage); background: var(--sage-soft); color: #2f5442; }
+    .codex-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 8px 14px; border-bottom: 1px solid #f0ece4; background: #f8f5ef; }
+    .codex-tab { padding: 6px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 600; cursor: pointer; }
+    .codex-tab.active { background: #fffefa; border-color: var(--line); color: var(--plum-dark); }
+    .codex-memo-wrap { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+    .codex-memo-area { flex: 1; min-height: 280px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: #fffdf8; color: var(--ink); font-size: 12.5px; line-height: 1.75; resize: none; outline: none; }
+    .codex-memo-area:focus { border-color: var(--plum); }
+    .target-meter { display: flex; align-items: center; gap: 8px; min-width: 190px; font-variant-numeric: tabular-nums; }
     .target-meter .progress-bar { width: 100px; height: 6px; }
+    .gen-panel-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fffefa; color: var(--ink-soft); font-size: 11px; font-weight: 600; cursor: pointer; }
+    .gen-panel-toggle:hover { border-color: var(--plum); color: var(--plum-dark); }
 
     .gen-panel { margin-top: 14px; padding: 18px; }
     .gen-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
@@ -488,8 +548,6 @@
     .ticket-no { color: var(--muted); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 1px; }
     .ticket-loc { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
     .ticket-quote { margin: 7px 0 6px 22px; padding: 6px 10px; border-left: 3px solid #d8c6d3; border-radius: 0 6px 6px 0; background: #fff; color: var(--ink-soft); font-family: "Noto Serif TC", "Songti TC", serif; font-size: 12px; line-height: 1.7; }
-    .ticket-quote.unverified { border-left-color: #c98a5a; background: #fdf6ed; }
-    .quote-warn { display: inline-block; margin-left: 6px; color: var(--danger); font-family: "Noto Sans TC", system-ui, sans-serif; font-size: 10.5px; font-weight: 600; }
     .ticket-line { margin: 3px 0 0 22px; color: var(--ink-soft); font-size: 11.5px; line-height: 1.7; }
     .ticket-line b { color: var(--plum-dark); font-weight: 650; }
     .record-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -771,8 +829,8 @@
 
     /* Mini Studio Diorama (Bottom-Left Sidebar) */
     .mini-studio { border: 1px solid var(--line); border-radius: 12px; background: #fffefa; overflow: hidden; }
-    .mini-studio-stage { position: relative; display: block; width: 100%; height: 118px; padding: 0; border: 0; background: #e3ebf2; cursor: pointer; overflow: hidden; }
-    .mini-studio-stage canvas { display: block; width: 100%; height: 100%; }
+    .mini-studio-stage { position: relative; display: block; width: 100%; height: 136px; padding: 0; border: 0; background: #2c2628; cursor: pointer; overflow: hidden; }
+    .mini-studio-stage canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
     .mini-studio-foot { padding: 7px 10px 8px; border-top: 1px solid var(--line); background: #fbf9f4; }
     .mini-studio-status { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--ink-soft); }
     .mini-studio-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -905,82 +963,25 @@
     .codex-entry-head strong { font-size: 12.5px; color: var(--plum-dark); }
     .codex-entry-body { font-size: 12px; color: var(--ink-soft); line-height: 1.6; white-space: pre-wrap; max-height: 150px; overflow-y: auto; }
 
-    .focus-overlay { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; background: #f8f4ec; color: var(--ink); }
-    .focus-topbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 12px 24px; border-bottom: 1px solid #e7e0d4; background: rgba(255, 253, 248, 0.92); }
-    .focus-meta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .focus-meta strong { color: var(--ink); font-family: "Noto Serif TC", Georgia, serif; font-size: 14px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .focus-overlay { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; background: var(--canvas-bg); color: var(--canvas-ink); transition: background .18s ease, color .18s ease; }
+    .focus-topbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 12px 24px; border-bottom: 1px solid var(--canvas-line); background: var(--canvas-surface); }
+    .focus-meta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--canvas-muted); font-variant-numeric: tabular-nums; }
+    .focus-meta strong { color: var(--canvas-ink); font-family: "Noto Serif TC", Georgia, serif; font-size: 14px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .focus-pomo { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fffefa; font-variant-numeric: tabular-nums; color: var(--ink); }
     .focus-pomo button { padding: 0 4px; border: 0; background: transparent; color: var(--plum-dark); font-size: 11px; font-weight: 600; cursor: pointer; }
     .focus-canvas { flex: 1; overflow-y: auto; padding: 36px 24px 64px; display: flex; justify-content: center; }
     .focus-column { width: min(720px, 100%); display: flex; flex-direction: column; gap: 14px; }
-    .focus-title-input { border: 0; background: transparent; font-family: "Noto Serif TC", Georgia, serif; font-size: 28px; font-weight: 700; color: var(--ink); outline: none; padding: 4px 0; border-bottom: 1px solid transparent; }
-    .focus-title-input:focus { border-bottom-color: var(--line); }
-    .focus-textarea { flex: 1; min-height: calc(100vh - 220px); border: 0; background: transparent; font-family: "Noto Serif TC", Georgia, serif; font-size: var(--editor-font-size, 16px); line-height: 2.05; color: #2a2622; resize: none; outline: none; }
+    .focus-title-input { border: 0; background: transparent; font-family: var(--editor-font-family); font-size: 28px; font-weight: 700; color: var(--canvas-ink); outline: none; padding: 4px 0; border-bottom: 1px solid transparent; }
+    .focus-title-input:focus { border-bottom-color: var(--canvas-line); }
+    .focus-textarea { flex: 1; min-height: calc(100vh - 220px); border: 0; background: transparent; font-family: var(--editor-font-family); font-size: var(--editor-font-size, 16px); line-height: var(--editor-line-height, 2.0); color: var(--canvas-ink); resize: none; outline: none; }
 
     .char-tpl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: #f8f4ed; border: 1px solid #ede6da; }
     .char-detail-grid { display: grid; gap: 3px; font-size: 11.5px; color: var(--ink-soft); line-height: 1.55; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #ece6dc; }
     .char-detail-grid b { color: var(--ink); font-weight: 600; }
     .char-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
     .char-import-box { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf5; display: grid; gap: 8px; }
-
-    /* 職員聊天室 */
-    .chat-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
-    .chat-rooms { position: sticky; top: 14px; display: flex; flex-direction: column; max-height: calc(100vh - 140px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); box-shadow: var(--shadow); overflow: hidden; }
-    .chat-rooms-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 12px; border-bottom: 1px solid var(--line); background: #fcfaf5; }
-    .chat-rooms-head strong { font-size: 12px; font-family: "Noto Serif TC", serif; }
-    .chat-rooms-head span { font-size: 10px; color: var(--muted); }
-    .chat-rooms-list { display: flex; flex-direction: column; gap: 4px; padding: 8px; overflow-y: auto; }
-    .chat-room-item { display: grid; gap: 3px; width: 100%; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; text-align: left; color: var(--ink); transition: background .15s ease, border-color .15s ease; }
-    .chat-room-item:hover { background: #f8f4ed; }
-    .chat-room-item.active { border-color: #d9c3d1; background: var(--plum-soft); }
-    .chat-room-title { font-size: 12px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .chat-room-meta { display: flex; justify-content: space-between; gap: 6px; font-size: 10px; color: var(--muted); }
-    .chat-room-preview { font-size: 11px; color: var(--ink-soft); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .chat-rooms-empty { padding: 18px 12px; text-align: center; font-size: 11.5px; color: var(--muted); line-height: 1.7; }
-    .chat-shell { display: flex; flex-direction: column; min-height: 640px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); box-shadow: var(--shadow); overflow: hidden; }
-    .chat-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); background: #fcfaf5; }
-    .chat-title { margin: 0; font-family: "Noto Serif TC", Georgia, serif; font-size: 17px; font-weight: 700; }
-    .chat-participants { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
-    .chat-participant-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border: 1px solid #e6d7e2; border-radius: 99px; background: #fff; font-size: 11px; color: var(--plum-dark); }
-    .chat-participant-chip .member-avatar { width: 20px; height: 20px; border-radius: 50%; font-size: 10px; }
-    .chat-participant-chip small { color: var(--muted); font-size: 10px; }
-    .chat-head-actions { display: flex; gap: 6px; flex: 0 0 auto; }
-    .chat-messages { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; overflow-y: auto; min-height: 380px; max-height: 54vh; background: linear-gradient(180deg, #fffefa 0%, #fbf8f1 100%); }
-    .chat-empty { margin: auto; max-width: 430px; padding: 26px 20px; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.8; }
-    .chat-empty strong { display: block; margin-bottom: 6px; color: var(--ink); font-family: "Noto Serif TC", serif; font-size: 16px; }
-    .chat-msg { display: flex; gap: 9px; align-items: flex-start; max-width: 86%; }
-    .chat-msg.user { flex-direction: row-reverse; align-self: flex-end; }
-    .chat-msg .member-avatar { width: 34px; height: 34px; font-size: 13px; border-radius: 12px 12px 12px 4px; }
-    .chat-avatar-user { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 12px 12px 4px 12px; background: #e7ece6; color: #3f5d4f; font-family: "Noto Serif TC", serif; font-size: 13px; font-weight: 700; }
-    .chat-msg-body { display: grid; gap: 4px; min-width: 0; }
-    .chat-msg.user .chat-msg-body { justify-items: end; }
-    .chat-msg-meta { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); }
-    .chat-msg-meta strong { color: var(--ink); font-size: 11.5px; font-weight: 650; }
-    .chat-msg-meta .chat-msg-title { padding: 0 6px; border-radius: 99px; background: #f2ede4; color: #6d685f; font-size: 10px; }
-    .chat-bubble { padding: 10px 13px; border: 1px solid #eae3d8; border-radius: 4px 14px 14px 14px; background: #fff; color: #2d2b28; font-size: 13px; line-height: 1.82; white-space: pre-wrap; word-break: break-word; font-family: "Noto Serif TC", Georgia, serif; }
-    .chat-msg.user .chat-bubble { border-color: #d9c3d1; border-radius: 14px 4px 14px 14px; background: var(--plum-soft); color: var(--plum-dark); }
-    .chat-typing { display: inline-flex; align-items: center; gap: 8px; padding: 10px 13px; border: 1px dashed #e0d5c8; border-radius: 4px 14px 14px 14px; background: #fcfaf5; color: var(--muted); font-size: 11.5px; }
-    .chat-dots { display: inline-flex; gap: 3px; }
-    .chat-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--plum); opacity: .35; animation: chat-dot 1.1s infinite ease-in-out; }
-    .chat-dots i:nth-child(2) { animation-delay: .15s; }
-    .chat-dots i:nth-child(3) { animation-delay: .3s; }
-    @keyframes chat-dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: .9; transform: translateY(-3px); } }
-    .chat-compose { padding: 12px 14px 14px; border-top: 1px solid var(--line); background: #fcfaf5; }
-    .chat-compose textarea { width: 100%; min-height: 74px; max-height: 180px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-size: 13px; line-height: 1.7; resize: vertical; outline: none; }
-    .chat-compose textarea:focus { border-color: #c2a9ba; box-shadow: 0 0 0 3px rgba(114, 75, 102, 0.08); }
-    .chat-compose-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
-    .chat-compose-foot .hint { font-size: 11px; color: var(--muted); line-height: 1.5; }
-    .chat-modal-members { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; max-height: 240px; overflow-y: auto; padding: 2px; }
-    .chat-modal-member { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 9px; background: #fcfaf5; cursor: pointer; font-size: 11.5px; }
-    .chat-modal-member:has(input:checked) { border-color: #c9aec0; background: var(--plum-soft); }
-    .chat-modal-member input { accent-color: var(--plum); }
-    .chat-modal-member .member-avatar { width: 26px; height: 26px; font-size: 11px; border-radius: 9px 9px 9px 3px; }
-    .chat-modal-member .chat-modal-info { display: grid; min-width: 0; line-height: 1.35; }
-    .chat-modal-info b { font-size: 11.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .chat-modal-info small { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .chat-modal-count { margin-left: auto; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
     @media (max-width: 1080px) { .hub-hero { grid-template-columns: 1fr; } .hub-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid { grid-template-columns: 1fr; } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } .chat-layout { grid-template-columns: 1fr; } .chat-rooms { position: static; max-height: 240px; } .chat-msg { max-width: 95%; } .chat-head { flex-direction: column; } }
+    @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid { grid-template-columns: 1fr; } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
@@ -997,7 +998,7 @@
       }
     });
 
-    const validPages = ["home", "write", "outline", "bible", "review", "sop", "audit", "team", "chat", "integrations", "skills"];
+    const validPages = ["home", "write", "outline", "bible", "review", "sop", "audit", "team", "integrations", "skills"];
     const requestedPage = new URLSearchParams(location.search).get("page");
     const state = {
       page: validPages.includes(requestedPage) ? requestedPage : "home",
@@ -1040,14 +1041,26 @@
         const saved = Number(localStorage.getItem("editor-font-size"));
         return Number.isFinite(saved) && saved >= 12 && saved <= 28 ? Math.round(saved) : 16;
       })(),
+      editorFontFamily: localStorage.getItem("editor-font-family") === "sans" ? "sans" : "serif",
+      editorLineHeight: localStorage.getItem("editor-line-height") === "relaxed" ? "relaxed" : "normal",
+      editorTheme: ["paper", "white", "celadon", "night"].includes(localStorage.getItem("editor-canvas-theme")) ? localStorage.getItem("editor-canvas-theme") : "paper",
+      typoOpen: false,
+      toolbarMenuOpen: false,
+      genPanelCollapsed: localStorage.getItem("gen-panel-collapsed") === "1",
+      autoSaveEnabled: localStorage.getItem("editor-autosave") === "1",
+      autoSaveTimer: null,
+      lastAutoSavedAt: "",
+      chapterFilter: "",
+      chapterStatusFilter: "all",
+      codexTab: "codex",
       language: localStorage.getItem("output-language") || "zh-TW",
       prevChapterId: "auto",
       dragId: null,
       models: [],
       modelDir: "",
-      modelRepairTried: false,
       engine: null,
       aiStatus: null,
+      aiTestResult: null,
       generating: false,
       genSeconds: 0,
       genTimer: null,
@@ -1062,11 +1075,6 @@
       charDraftOverride: null,
       teamHiring: false,
       teamEditing: null,
-      chatRooms: [],
-      chatRoomId: null,
-      chatDraft: "",
-      chatSending: false,
-      chatPending: null,
       studioMode: localStorage.getItem("studio-diorama-mode") || "auto",
       studioActivityLabel: "",
       typingUntil: 0,
@@ -1107,8 +1115,7 @@
       { id: "sop", icon: "kanban", label: "製作看板/SOP", group: "編輯" },
       { id: "audit", icon: "check", label: "工作室健檢", group: "編輯" },
       { id: "team", icon: "users", label: "工作室編制", group: "編輯" },
-      { id: "chat", icon: "chat", label: "職員聊天室", group: "編輯" },
-      { id: "integrations", icon: "cpu", label: "模型與 API", group: "資源" },
+      { id: "integrations", icon: "cpu", label: "模型與硬體", group: "資源" },
       { id: "skills", icon: "sparkles", label: "Skills 工具箱", group: "資源" },
     ];
     const ICON_PATHS = {
@@ -1125,7 +1132,6 @@
       chart: '<path d="M4 20V11M10 20V4M16 20v-6.5M22 20H2"/>',
       flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.2 4.2L17 12.5H5"/>',
       check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.6 2.6L16 9.6"/>',
-      chat: '<path d="M4 5.5h16v10.5H10l-4.5 3.5v-3.5H4V5.5z"/><path d="M8 9.5h8M8 12.5h5"/>',
     };
     const icon = (name, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 
@@ -1807,8 +1813,7 @@
       (record.tickets || []).forEach(ticket => {
         const mark = (record.resolved_ids || []).includes(ticket.id) ? "［已局部重寫］" : "";
         const owner = ticket.reviewer_name ? `（${ticket.reviewer_name}）` : "";
-        const quoteNote = ticket.quote && ticket.quote_verified === false ? "（引用未見於正文）" : "";
-        lines.push(`#${ticket.id} ${mark}[${ticket.kind}/${ticket.severity}]${owner} ${ticket.location || ""}\n引用：「${ticket.quote || ""}」${quoteNote}\n問題：${ticket.issue}\n修改指令：${ticket.instruction}`);
+        lines.push(`#${ticket.id} ${mark}[${ticket.kind}/${ticket.severity}]${owner} ${ticket.location || ""}\n引用：「${ticket.quote || ""}」\n問題：${ticket.issue}\n修改指令：${ticket.instruction}`);
       });
       if (!(record.tickets || []).length) lines.push("（沒有退修項目）");
       return lines.join("\n\n");
@@ -1868,9 +1873,6 @@
       if (target && (target.tagName === "TEXTAREA" || (target.tagName === "INPUT" && target.type !== "checkbox" && target.type !== "file" && target.id !== "cmd-input" && target.id !== "project-search-input" && target.id !== "codex-search-input"))) {
         notifyStudioTyping();
       }
-      if (target && (target.id === "api-base-url" || target.id === "api-key")) {
-        resetApiModelPicker();
-      }
     });
 
     function sortedChapters() {
@@ -1889,24 +1891,6 @@
       return payload;
     }
 
-    function pickReplacementModel(oldPath, models) {
-      const oldBase = String(oldPath || "").split(/[\\/]/).pop().toLowerCase();
-      let best = null;
-      let bestScore = -1;
-      for (const item of models || []) {
-        if (!item || !item.name) continue;
-        const name = String(item.name).toLowerCase();
-        let common = 0;
-        while (common < name.length && common < oldBase.length && name[common] === oldBase[common]) common += 1;
-        const score = common * 1e12 + Number(item.updated || 0);
-        if (score > bestScore) {
-          bestScore = score;
-          best = item;
-        }
-      }
-      return best;
-    }
-
     async function refresh() {
       const refreshSeq = ++state.refreshSeq;
       const bookEpoch = state.bookEpoch;
@@ -1923,9 +1907,6 @@
         const bookChanged = state.activeBook !== workspaceActive;
         state.activeBook = workspaceActive;
         state.activeBookTitle = workspace.book_title || "";
-        state.chatRooms = workspace.chat_rooms || [];
-        if (state.chatRoomId && !state.chatRooms.some(room => room.id === state.chatRoomId)) state.chatRoomId = null;
-        if (!state.chatRoomId && state.chatRooms.length) state.chatRoomId = [...state.chatRooms].sort((a, b) => (b.updated || 0) - (a.updated || 0))[0].id;
         if (bookChanged) loadActivityLog();
       }
       state.settings = workspace.settings || {};
@@ -1953,24 +1934,6 @@
       if (state.volumeEditing && !(state.outline.volumes || []).some(volume => volume.id === state.volumeEditing)) state.volumeEditing = null;
       if (state.foreshadowEditing && !(state.tracker.foreshadowing || []).some(item => item.id === state.foreshadowEditing)) state.foreshadowEditing = null;
       if (state.characterEditing && !(state.tracker.characters || []).some(item => item.id === state.characterEditing)) state.characterEditing = null;
-      if (!state.modelRepairTried && engine && engine.model && engine.model.exists === false && state.models.length) {
-        state.modelRepairTried = true;
-        const replacement = pickReplacementModel(state.settings.model_path || "", state.models);
-        if (replacement) {
-          try {
-            const selected = await api("/api/model/select", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ path: replacement.path }),
-            });
-            state.settings.model_path = selected.path;
-            state.engine = await api("/api/engine").catch(() => state.engine);
-            toast(`原設定的模型檔案不存在，已自動選用「${replacement.name}」。`);
-          } catch (_) {
-            // 保留原本的錯誤提示，讓使用者手動選用模型。
-          }
-        }
-      }
       render();
     }
 
@@ -2640,85 +2603,41 @@
       closeCompileModal();
     }
 
-    function apiSettingsInfo() {
-      const s = state.settings || {};
-      return {
-        enabled: !!s.api_enabled,
-        base: String(s.api_base_url || "").trim(),
-        model: String(s.api_model || "").trim(),
-        keySet: !!s.api_key_set,
-        hint: s.api_key_hint || "",
-        host: s.api_host || "",
-        ready: !!s.api_enabled && !!s.api_ready,
-        error: s.api_ready_error || "",
-      };
-    }
-
     function engineReadySummary() {
-      const api = apiSettingsInfo();
-      if (api.enabled) {
-        const modelName = (api.model || "").slice(0, 28);
-        if (!api.ready) {
-          const reason = api.error || "請到模型與 API 頁補齊外部 API 設定";
-          return {
-            ready: false,
-            engine: "external-api",
-            title: "外部 API 未就緒",
-            pill: "API 未就緒",
-            detail: reason,
-            alert: reason,
-          };
-        }
+      const activeEngine = state.settings.ai_engine === "local" ? "local" : "gemini";
+      const localBackend = state.settings.local_backend === "cli" ? "cli" : "server";
+      const geminiReady = Boolean(state.engine?.gemini?.configured ?? state.aiStatus?.gemini_configured);
+      const serverOnline = Boolean(state.engine?.llama_server?.online ?? state.aiStatus?.llama_server_online);
+      const hasModel = Boolean(state.settings.model_path);
+      if (activeEngine === "gemini") {
+        const shortModel = (state.settings.gemini_model || "gemini-helium").replace("gemini-", "");
         return {
-          ready: true,
-          engine: "external-api",
-          title: "外部 API 就緒",
-          pill: modelName || "外部 API",
-          detail: `${modelName} · ${api.host || "外部 API"}`,
-          alert: "",
+          ready: geminiReady,
+          engine: "gemini",
+          title: geminiReady ? "Gemini 雲端" : "待設金鑰",
+          pill: geminiReady ? `Gemini · ${shortModel}` : "Gemini 待設金鑰",
+          detail: geminiReady ? `雙層路由 · ${state.settings.gemini_model || "gemini-helium"}` : "請在 Secrets 設定 GEMINI_API_KEY",
+          alert: geminiReady ? "" : "Gemini 雲端引擎尚未設定 GEMINI_API_KEY（或可切換至本機 llama-server）",
         };
       }
-      const modelPath = state.settings.model_path || "";
-      const modelName = modelPath ? (modelPath.split(/[\\/]/).pop() || "").slice(0, 26) : "";
-      const modelInfo = state.engine?.model || {};
-      const llamaFound = state.engine?.llama?.found !== false;
-      if (!modelPath) {
+      if (localBackend === "server") {
         return {
-          ready: false,
-          engine: "llama-cli",
-          title: "未載入模型",
-          pill: "未設定模型",
-          detail: "請先選擇本機 GGUF 模型路徑",
-          alert: "尚未設定本機 GGUF 模型路徑",
+          ready: serverOnline,
+          engine: "llama-server",
+          title: serverOnline ? "常駐連線中" : "服務未連線",
+          pill: serverOnline ? "llama-server 常駐" : "llama-server 離線",
+          detail: serverOnline ? `${state.settings.llama_server_url || "http://127.0.0.1:8080"} · KV Cache 重用` : `無法連線 ${state.settings.llama_server_url || "http://127.0.0.1:8080"}`,
+          alert: serverOnline ? "" : "本機 llama-server 尚未連線，請啟動常駐服務或切換至 Gemini 雲端",
         };
       }
-      if (modelInfo.exists === false) {
-        return {
-          ready: false,
-          engine: "llama-cli",
-          title: "模型檔案不存在",
-          pill: "模型遺失",
-          detail: modelName,
-          alert: `找不到設定的模型檔案「${modelName}」，請到引擎頁重新選用現有 GGUF 模型`,
-        };
-      }
-      if (!llamaFound) {
-        return {
-          ready: false,
-          engine: "llama-cli",
-          title: "找不到 llama-cli",
-          pill: "引擎未就緒",
-          detail: "請設定 llama-cli 路徑",
-          alert: "找不到 llama-cli，請到引擎頁設定執行檔路徑",
-        };
-      }
+      const modelName = hasModel ? (state.settings.model_path.split(/[\\/]/).pop() || "").slice(0, 22) : "";
       return {
-        ready: true,
+        ready: hasModel,
         engine: "llama-cli",
-        title: "本機引擎就緒",
-        pill: modelName || "本機引擎",
-        detail: modelName ? `${modelName} · llama-cli` : "llama-cli",
-        alert: "",
+        title: hasModel ? "CLI 已設定" : "未載入模型",
+        pill: hasModel ? modelName : "未設定模型",
+        detail: hasModel ? modelName : "請先選擇本機 GGUF 模型路徑",
+        alert: hasModel ? "" : "尚未設定本機 GGUF 模型路徑",
       };
     }
 
@@ -2750,15 +2669,15 @@
     }
 
     function getMiniStudioState() {
-      if (state.studioMode === "idle") return { mode: "idle", label: "預覽中 · 雪地放紙鳶" };
-      if (state.studioMode === "work") return { mode: "work", label: "預覽中 · 團隊趕稿協作" };
+      if (state.studioMode === "idle") return { mode: "idle", label: "日常辦公 · 巡視走動" };
+      if (state.studioMode === "work") return { mode: "work", label: "全員趕稿 · 辦公室衝刺" };
       if (state.generating || state.busy) {
-        return { mode: "work", label: state.studioActivityLabel ? `協作中 · ${state.studioActivityLabel.slice(0, 10)}` : "協作中 · 團隊忙碌中" };
+        return { mode: "work", label: state.studioActivityLabel ? `趕稿中 · ${state.studioActivityLabel.slice(0, 10)}` : "趕稿中 · 團隊協作衝刺" };
       }
       if (Date.now() < state.typingUntil) {
         return { mode: "typing", label: "打字中 · 主筆同步寫稿" };
       }
-      return { mode: "idle", label: "空閒中 · 雪地放紙鳶" };
+      return { mode: "idle", label: "日常辦公 · 工作室運作中" };
     }
 
     function updateMiniStudioCaption() {
@@ -2766,7 +2685,7 @@
       const modeBtn = document.getElementById("mini-studio-mode");
       if (lbl) lbl.textContent = getMiniStudioState().label;
       if (modeBtn) {
-        modeBtn.textContent = state.studioMode === "auto" ? "自動" : state.studioMode === "idle" ? "放風箏" : "趕稿中";
+        modeBtn.textContent = state.studioMode === "auto" ? "自動" : state.studioMode === "idle" ? "日常" : "趕稿";
       }
     }
 
@@ -2784,509 +2703,441 @@
 
     function miniStudioCard() {
       const info = getMiniStudioState();
-      const modeText = state.studioMode === "auto" ? "自動" : state.studioMode === "idle" ? "放風箏" : "趕稿中";
+      const modeText = state.studioMode === "auto" ? "自動" : state.studioMode === "idle" ? "日常" : "趕稿";
       return `<div class="mini-studio">
-        <button type="button" class="mini-studio-stage" id="mini-studio-stage" title="點擊吹一陣風，陪小人物放紙鳶！">
-          <canvas id="mini-studio-canvas" aria-label="紙鳶小工作室即時動畫"></canvas>
+        <button type="button" class="mini-studio-stage" id="mini-studio-stage" title="點擊辦公室派發任務或端杯咖啡！">
+          <canvas id="mini-studio-canvas" width="112" height="68" aria-label="像素辦公室平面圖即時動畫"></canvas>
         </button>
         <div class="mini-studio-foot">
           <div class="mini-studio-status">
             <span class="mini-studio-label" id="mini-studio-label">${esc(info.label)}</span>
-            <button type="button" class="mini-studio-mode" id="mini-studio-mode" title="切換動畫模式：自動連動／雪地放風箏／團隊趕稿">${modeText}</button>
+            <button type="button" class="mini-studio-mode" id="mini-studio-mode" title="切換動畫模式：自動連動／日常辦公／全員趕稿">${modeText}</button>
           </div>
           <div class="mini-studio-meta">
-            <span>創作小組 · ${state.members.length} 位</span>
+            <span>像素辦公室 · ${state.members.length} 位在班</span>
             <button type="button" class="mini-studio-hub" data-action="open-cmd-hub">總控 ⌘K</button>
           </div>
         </div>
       </div>`;
     }
 
-    // Persistent Canvas 2D diorama engine (keeps snowflakes & kite motion seamless across renders)
+    // Persistent Pixel-Art Top-Down Office Floor Plan Engine (112x68 logical pixel grid)
+    const OFFICE_W = 112;
+    const OFFICE_H = 68;
+    const OFFICE_STATIONS = {
+      editorDesk: { x: 18, y: 27, act: "type" },
+      board:      { x: 19, y: 17, act: "plan" },
+      deskTopL:   { x: 46, y: 24, act: "type" },
+      deskTopR:   { x: 61, y: 24, act: "type" },
+      deskBotL:   { x: 46, y: 45, act: "type" },
+      deskBotR:   { x: 61, y: 45, act: "type" },
+      shelfL:     { x: 85, y: 18, act: "browse" },
+      shelfR:     { x: 96, y: 18, act: "browse" },
+      archiveTbl: { x: 90, y: 29, act: "read" },
+      coffee:     { x: 85, y: 46, act: "coffee" },
+      loungeL:    { x: 88, y: 55, act: "chat" },
+      loungeR:    { x: 98, y: 55, act: "chat" },
+      hallMid:    { x: 54, y: 34, act: "pause" },
+      doorway:    { x: 32, y: 34, act: "pause" },
+    };
+
+    function officeRoute(fromX, fromY, target) {
+      const pts = [];
+      const roomOf = (x) => (x < 34 ? "L" : x > 74 ? "R" : "C");
+      const rA = roomOf(fromX);
+      const rB = roomOf(target.x);
+      if (rA !== rB) {
+        if (rA === "L") pts.push({ x: 30, y: 35 }, { x: 36, y: 35 });
+        if (rA === "R") pts.push({ x: 77, y: 35 }, { x: 71, y: 35 });
+        if (rB === "L") pts.push({ x: 36, y: 35 }, { x: 30, y: 35 });
+        if (rB === "R") pts.push({ x: 71, y: 35 }, { x: 77, y: 35 });
+      } else if (rA === "C" && ((fromY < 30 && target.y > 40) || (fromY > 40 && target.y < 30))) {
+        pts.push({ x: 54, y: 35 });
+      }
+      pts.push({ x: target.x, y: target.y });
+      return pts;
+    }
+
     const diorama = {
       started: false,
       lastTs: 0,
       t: 0,
       gust: 0,
-      gustX: 0,
-      flakes: Array.from({ length: 28 }, (_, i) => ({
-        x: (i * 41) % 240,
-        y: (i * 23) % 125,
-        r: 0.9 + (i % 3) * 0.55,
-        vy: 11 + (i % 5) * 4.2,
-        vx: -8 - (i % 4) * 2.5,
-        phase: i * 0.9,
-      })),
-      puffs: [
-        { age: 0.2, dx: 0 },
-        { age: 1.1, dx: 3 },
-        { age: 2.0, dx: 6 },
-      ],
       sparks: [],
+      lastMode: "idle",
+      staff: [
+        { id: "chief", name: "總編", hair: "#d8a84a", shirt: "#7b4367", pants: "#382c36", skin: "#f4ccb0", item: "paper",
+          x: 18, y: 27, station: "editorDesk", queue: [], timer: 4.2, phase: 0.2,
+          idleList: ["editorDesk", "board", "doorway", "coffee"], workList: ["editorDesk", "board"] },
+        { id: "writer", name: "主筆", hair: "#4a332a", shirt: "#4f7261", pants: "#2f3834", skin: "#f5cfb2", item: "paper",
+          x: 46, y: 24, station: "deskTopL", queue: [], timer: 6.0, phase: 1.1,
+          idleList: ["deskTopL", "deskTopL", "coffee", "hallMid"], workList: ["deskTopL"] },
+        { id: "lore", name: "設定", hair: "#2b3d59", shirt: "#3e6c78", pants: "#2d3540", skin: "#f2c8aa", item: "book",
+          x: 85, y: 18, station: "shelfL", queue: [], timer: 3.8, phase: 2.0,
+          idleList: ["shelfL", "archiveTbl", "coffee", "hallMid"], workList: ["archiveTbl", "shelfL"] },
+        { id: "editor", name: "責編", hair: "#272329", shirt: "#933f48", pants: "#2c282b", skin: "#f4ceb4", item: "paper",
+          x: 46, y: 45, station: "deskBotL", queue: [], timer: 3.4, phase: 2.8,
+          idleList: ["deskBotL", "doorway", "coffee", "loungeL"], workList: ["deskBotL"] },
+        { id: "pacing", name: "讀者", hair: "#87533b", shirt: "#b8823c", pants: "#3a332a", skin: "#f6d2b8", item: "cup",
+          x: 88, y: 55, station: "loungeL", queue: [], timer: 4.5, phase: 3.6,
+          idleList: ["loungeL", "coffee", "deskBotR", "hallMid"], workList: ["deskBotR", "loungeL"] },
+        { id: "canon", name: "考據", hair: "#5d5e66", shirt: "#50648a", pants: "#2f333d", skin: "#f3cbb0", item: "book",
+          x: 61, y: 24, station: "deskTopR", queue: [], timer: 5.0, phase: 4.4,
+          idleList: ["deskTopR", "shelfR", "loungeR", "coffee"], workList: ["deskTopR", "shelfR"] },
+      ],
     };
+
+    function sendStaffTo(person, stationKey, fast = false) {
+      const target = OFFICE_STATIONS[stationKey];
+      if (!target) return;
+      person.station = stationKey;
+      person.queue = officeRoute(person.x, person.y, target);
+      person.fast = fast;
+    }
 
     function triggerDioramaGust() {
       diorama.gust = 1.0;
-      for (let i = 0; i < 6; i++) {
+      const keys = Object.keys(OFFICE_STATIONS);
+      diorama.staff.forEach((p, i) => {
+        if (i === 1 && getMiniStudioState().mode === "typing") return;
+        if (Math.random() < 0.7 || i % 2 === 0) {
+          const next = p.idleList[Math.floor(Math.random() * p.idleList.length)] || keys[i % keys.length];
+          sendStaffTo(p, next, true);
+          p.timer = 2.4 + Math.random() * 2.2;
+        }
         diorama.sparks.push({
-          x: 132 + Math.random() * 58,
-          y: 22 + Math.random() * 28,
-          vx: 16 + Math.random() * 22,
-          vy: -18 - Math.random() * 14,
+          x: Math.round(p.x),
+          y: Math.round(p.y - 10),
+          vy: -6 - Math.random() * 4,
           life: 1.0,
+          color: i % 2 === 0 ? "#f0a960" : "#d88aa4",
         });
+      });
+    }
+
+    function px(ctx, x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    }
+
+    function drawOfficeBackdrop(ctx, t, isBusy) {
+      // Base outer wall frame
+      px(ctx, 0, 0, OFFICE_W, OFFICE_H, "#3b2f31");
+      // Top wall wainscoting + wallpaper
+      px(ctx, 2, 2, OFFICE_W - 4, 11, "#e8dfd1");
+      px(ctx, 2, 11, OFFICE_W - 4, 2, "#cbbeaa");
+
+      // Top windows with warm daylight
+      const winXs = [8, 20, 42, 56, 80, 94];
+      for (const wx of winXs) {
+        px(ctx, wx, 3, 9, 7, "#6e5a53");
+        px(ctx, wx + 1, 4, 7, 5, isBusy ? "#f6d79b" : "#b9d7e3");
+        px(ctx, wx + 4, 4, 1, 5, "#7e6b62");
+        px(ctx, wx + 1, 4, 2, 2, isBusy ? "#fff0ca" : "#e3f2f7");
+      }
+
+      // Left room floor (Editorial wooden planks)
+      for (let y = 13; y < 65; y += 4) {
+        for (let x = 2; x < 32; x += 8) {
+          const alt = ((x / 8) + (y / 4)) % 2 === 0;
+          px(ctx, x, y, Math.min(8, 32 - x), Math.min(4, 65 - y), alt ? "#d9b88f" : "#cfa97e");
+          px(ctx, x, y + 3, Math.min(8, 32 - x), 1, "#be966b");
+        }
+      }
+
+      // Center hall floor (Cream studio tiles)
+      for (let y = 13; y < 65; y += 6) {
+        for (let x = 34; x < 74; x += 6) {
+          const alt = ((x - 34) / 6 + (y - 13) / 6) % 2 === 0;
+          px(ctx, x, y, Math.min(6, 74 - x), Math.min(6, 65 - y), alt ? "#efe7d9" : "#e6dccb");
+        }
+      }
+      // Woven plum runner rug in center corridor
+      px(ctx, 36, 32, 36, 7, "#8e5c78");
+      px(ctx, 37, 33, 34, 5, "#a6718e");
+      px(ctx, 39, 34, 30, 3, "#7a4d66");
+      for (let rx = 41; rx < 68; rx += 5) px(ctx, rx, 35, 2, 1, "#e8d2de");
+
+      // Right Top floor (Lore archive warm wood)
+      for (let y = 13; y < 38; y += 4) {
+        for (let x = 76; x < 110; x += 8) {
+          const alt = ((x / 8) + (y / 4)) % 2 === 0;
+          px(ctx, x, y, Math.min(8, 110 - x), Math.min(4, 38 - y), alt ? "#c6b199" : "#b9a289");
+        }
+      }
+
+      // Right Bottom floor (Pantry checkerboard)
+      for (let y = 39; y < 65; y += 5) {
+        for (let x = 76; x < 110; x += 5) {
+          const alt = ((x - 76) / 5 + (y - 39) / 5) % 2 === 0;
+          px(ctx, x, y, Math.min(5, 110 - x), Math.min(5, 65 - y), alt ? "#efeae0" : "#d8d1c4");
+        }
+      }
+
+      // Soft sunlight beams from top windows
+      ctx.save();
+      ctx.fillStyle = isBusy ? "rgba(255, 224, 150, 0.14)" : "rgba(255, 250, 228, 0.16)";
+      for (const wx of winXs) {
+        ctx.beginPath();
+        ctx.moveTo(wx + 1, 13);
+        ctx.lineTo(wx + 8, 13);
+        ctx.lineTo(wx + 12, 24);
+        ctx.lineTo(wx + 3, 24);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Interior partition walls (wide hallways around y=31..39)
+      px(ctx, 32, 13, 2, 18, "#6a5552");
+      px(ctx, 32, 40, 2, 25, "#6a5552");
+      px(ctx, 32, 13, 2, 2, "#8b726b");
+      px(ctx, 32, 40, 2, 2, "#8b726b");
+      px(ctx, 74, 13, 2, 18, "#6a5552");
+      px(ctx, 74, 40, 2, 25, "#6a5552");
+      px(ctx, 74, 13, 2, 2, "#8b726b");
+      px(ctx, 74, 40, 2, 2, "#8b726b");
+      px(ctx, 84, 38, 26, 2, "#6a5552");
+      px(ctx, 84, 38, 26, 1, "#8b726b");
+
+      // Entrance mat & bottom outer wall
+      px(ctx, 49, 62, 10, 3, "#6b4d42");
+      px(ctx, 50, 63, 8, 1, "#8b6658");
+      px(ctx, 2, 65, 47, 3, "#3b2f31");
+      px(ctx, 59, 65, 51, 3, "#3b2f31");
+
+      // Cork story-arc board (Left room)
+      px(ctx, 11, 13, 15, 6, "#5e4332");
+      px(ctx, 12, 14, 13, 4, "#b58456");
+      px(ctx, 13, 15, 3, 2, "#fff8d6");
+      px(ctx, 17, 15, 3, 2, "#f3d5e2");
+      px(ctx, 21, 15, 3, 2, "#d8eadf");
+      px(ctx, 15, 16, 2, 1, "#a03f48");
+      px(ctx, 20, 16, 1, 1, "#a03f48");
+
+      // Bookshelves (Right Top)
+      for (const sx of [78, 91]) {
+        px(ctx, sx, 13, 12, 5, "#5a3d2b");
+        px(ctx, sx + 1, 14, 10, 3, "#3c281c");
+        const spines = ["#7b4367", "#4f7261", "#c5984b", "#4c6788", "#a44b4f", "#d2c4b0"];
+        for (let i = 0; i < 10; i++) {
+          px(ctx, sx + 1 + i, 14, 1, i % 3 === 0 ? 3 : 2, spines[(i + sx) % spines.length]);
+        }
+      }
+
+      // Coffee bar counter (Right Bottom)
+      px(ctx, 78, 40, 16, 5, "#6b5446");
+      px(ctx, 78, 40, 16, 2, "#c8bca8");
+      px(ctx, 81, 39, 4, 3, "#3d3f44");
+      px(ctx, 82, 41, 2, 1, "#d97a54");
+      px(ctx, 88, 40, 2, 2, "#fffefa");
+      px(ctx, 91, 40, 2, 2, "#e5b887");
+      const sy = Math.floor(t * 4) % 4;
+      px(ctx, 82 + (sy % 2), 37 - sy, 1, 1, "rgba(255,255,255,0.75)");
+      px(ctx, 83, 36 - ((sy + 2) % 4), 1, 1, "rgba(255,255,255,0.5)");
+
+      // Potted plants
+      for (const [plx, ply] of [[4, 15], [4, 58], [36, 59], [104, 58], [68, 15]]) {
+        px(ctx, plx, ply + 2, 4, 3, "#a86448");
+        px(ctx, plx + 1, ply + 1, 2, 2, "#4f7a5a");
+        px(ctx, plx, ply, 4, 2, "#609169");
+        px(ctx, plx + 1, ply - 1, 2, 1, "#7cb083");
+      }
+
+      // Wall clock
+      px(ctx, 51, 5, 4, 4, "#fffefa");
+      px(ctx, 52, 6, 1, 2, "#3b2f31");
+      px(ctx, 53, 7, 1, 1, "#7b4367");
+    }
+
+    function drawDeskFurniture(ctx, x, y, w, glowOn, t, lamp) {
+      px(ctx, x + 1, y + 7, w, 1, "rgba(45, 32, 22, 0.2)");
+      px(ctx, x + 1, y + 5, 1, 2, "#4d382a");
+      px(ctx, x + w - 2, y + 5, 1, 2, "#4d382a");
+      px(ctx, x, y, w, 5, "#8f6544");
+      px(ctx, x, y, w, 1, "#ab7d57");
+      px(ctx, x, y + 4, w, 1, "#6f4c31");
+      const mx = x + Math.floor(w / 2) - 3;
+      px(ctx, mx, y - 3, 6, 4, "#31343a");
+      const flicker = glowOn && Math.sin(t * 9 + x) > -0.4;
+      px(ctx, mx + 1, y - 2, 4, 2, glowOn ? (flicker ? "#a5e8df" : "#7fd3cc") : "#647a85");
+      px(ctx, mx, y + 2, 5, 1, "#e5e0d7");
+      px(ctx, x + 1, y + 1, 3, 2, "#fffdf5");
+      if (lamp) {
+        px(ctx, x + w - 3, y - 1, 2, 2, "#d8a448");
+        if (glowOn) px(ctx, x + w - 4, y + 1, 4, 2, "rgba(255, 222, 130, 0.35)");
       }
     }
 
-    function drawChibi(ctx, x, y, opts = {}) {
-      const { scarf = "#724b66", hat = "#5e4356", bob = 0, armAngle = 0, legSwing = 0, sitting = false, facing = 1 } = opts;
-      ctx.save();
-      ctx.translate(x, y + bob);
-      ctx.scale(facing, 1);
+    function drawChair(ctx, x, y) {
+      px(ctx, x, y, 4, 3, "#5a4956");
+      px(ctx, x + 1, y, 2, 1, "#7b6476");
+      px(ctx, x + 1, y + 3, 2, 1, "#3b3238");
+    }
 
-      // Legs
-      if (!sitting) {
-        ctx.strokeStyle = "#3c353a";
-        ctx.lineWidth = 2.1;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(-2, -1); ctx.lineTo(-2 - legSwing * 2.6, 5);
-        ctx.moveTo(2, -1); ctx.lineTo(2 + legSwing * 2.6, 5);
-        ctx.stroke();
+    function drawPixelStaff(ctx, p, t, isWorkMode, isTypingMode) {
+      const moving = p.queue.length > 0;
+      const x = Math.round(p.x);
+      const y = Math.round(p.y);
+      const step = moving ? Math.floor(t * 8 + p.phase) % 2 : 0;
+      const typing = !moving && (p.station === "deskTopL" || p.station === "deskTopR" || p.station === "deskBotL" || p.station === "editorDesk");
+      const armBob = typing && (isWorkMode || isTypingMode || Math.sin(t * 5 + p.phase) > 0) ? Math.floor(t * 12 + p.phase) % 2 : 0;
+      const bodyBob = moving ? (step ? -1 : 0) : 0;
+
+      px(ctx, x - 2, y + 1, 5, 1, "rgba(38, 28, 22, 0.28)");
+      px(ctx, x - 2, y - 1 + (moving ? (step ? 0 : -1) : 0), 2, 2, p.pants);
+      px(ctx, x + 1, y - 1 + (moving ? (step ? -1 : 0) : 0), 2, 2, p.pants);
+      px(ctx, x - 2, y - 4 + bodyBob, 5, 3, p.shirt);
+      px(ctx, x - 3, y - 4 + bodyBob + armBob, 1, 2, p.shirt);
+      px(ctx, x + 3, y - 4 + bodyBob + (typing ? 1 - armBob : 0), 1, 2, p.shirt);
+      px(ctx, x - 2, y - 8 + bodyBob, 5, 4, p.skin);
+      px(ctx, x - 2, y - 9 + bodyBob, 5, 2, p.hair);
+      px(ctx, x - 3, y - 8 + bodyBob, 1, 2, p.hair);
+      px(ctx, x + 3, y - 8 + bodyBob, 1, 2, p.hair);
+      px(ctx, x - 1, y - 6 + bodyBob, 1, 1, "#262022");
+      px(ctx, x + 1, y - 6 + bodyBob, 1, 1, "#262022");
+
+      if (moving && p.item === "paper") {
+        px(ctx, x + 3, y - 3 + bodyBob, 2, 2, "#fffdf5");
+      } else if (moving && p.item === "book") {
+        px(ctx, x + 3, y - 3 + bodyBob, 2, 2, "#6b4d6d");
+      } else if (p.station === "coffee" || (moving && p.item === "cup")) {
+        px(ctx, x + 3, y - 3 + bodyBob, 2, 2, "#fffefa");
+        px(ctx, x + 3, y - 3 + bodyBob, 1, 1, "#8f5b3a");
       }
-      // Coat body
-      ctx.fillStyle = opts.coat || "#faf7f2";
-      ctx.strokeStyle = "#4d4642";
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.roundRect(-4.6, -10.5, 9.2, sitting ? 8.5 : 10, 3.2);
-      ctx.fill();
-      ctx.stroke();
 
-      // Scarf + fluttering tail
-      ctx.fillStyle = scarf;
-      ctx.beginPath();
-      ctx.roundRect(-4.8, -11.5, 9.6, 3.2, 1.5);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-3.5, -9.8);
-      ctx.quadraticCurveTo(-8.5, -8.5 + Math.sin(diorama.t * 5 + x) * 1.6, -10.5 - diorama.gust * 3, -6.5);
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = scarf;
-      ctx.stroke();
-
-      // Arm
-      ctx.strokeStyle = scarf;
-      ctx.lineWidth = 1.9;
-      ctx.beginPath();
-      ctx.moveTo(2.5, -8);
-      ctx.lineTo(2.5 + Math.cos(armAngle) * 6.5, -8 + Math.sin(armAngle) * 6.5);
-      ctx.stroke();
-
-      // Head
-      ctx.fillStyle = "#fce7d6";
-      ctx.strokeStyle = "#5a4d44";
-      ctx.lineWidth = 0.7;
-      ctx.beginPath();
-      ctx.arc(0, -15.6, 4.7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Eyes & rosy cheeks
-      ctx.fillStyle = "#2b2528";
-      ctx.fillRect(1.0, -16.1, 1.2, 1.4);
-      ctx.fillRect(-1.8, -16.1, 1.2, 1.4);
-      ctx.fillStyle = "rgba(218, 128, 128, 0.55)";
-      ctx.beginPath();
-      ctx.arc(2.5, -14.6, 1.1, 0, Math.PI * 2);
-      ctx.arc(-2.5, -14.6, 1.1, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Knit beanie + pom-pom
-      ctx.fillStyle = hat;
-      ctx.beginPath();
-      ctx.arc(0, -16.9, 4.9, Math.PI, 0);
-      ctx.fill();
-      ctx.fillStyle = "#fffefa";
-      ctx.beginPath();
-      ctx.arc(0, -22.2, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.restore();
+      const showBubble = isWorkMode || (isTypingMode && p.id === "writer") || (!moving && Math.sin(t * 1.4 + p.phase * 2) > 0.55);
+      if (showBubble && !moving) {
+        const by = y - 13 - (Math.floor(t * 2.4 + p.phase) % 2);
+        px(ctx, x - 2, by, 5, 3, "#fffefa");
+        px(ctx, x - 1, by + 3, 2, 1, "#fffefa");
+        if (p.station === "coffee") {
+          px(ctx, x - 1, by + 1, 3, 1, "#8e5c3c");
+        } else if (p.station === "loungeL" || p.station === "loungeR") {
+          px(ctx, x - 1, by + 1, 1, 1, "#7b4367");
+          px(ctx, x + 1, by + 1, 1, 1, "#7b4367");
+        } else if (isWorkMode || (isTypingMode && p.id === "writer")) {
+          const dot = Math.floor(t * 6 + p.phase) % 3;
+          px(ctx, x - 1, by + 1, 1, 1, "#5c7a6b");
+          px(ctx, x - 1 + dot, by + 1, 1, 1, "#a44b4f");
+        } else {
+          px(ctx, x - 1, by + 1, 3, 1, "#7b4367");
+        }
+      }
     }
 
     function drawMiniStudioFrame(dt) {
       const canvas = document.getElementById("mini-studio-canvas");
       if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width < 10 || rect.height < 10) return;
-      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-      const targetW = Math.round(rect.width * dpr);
-      const targetH = Math.round(rect.height * dpr);
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
+      if (canvas.width !== OFFICE_W || canvas.height !== OFFICE_H) {
+        canvas.width = OFFICE_W;
+        canvas.height = OFFICE_H;
       }
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      ctx.imageSmoothingEnabled = false;
 
-      const W = 224;
-      const H = 118;
-      ctx.save();
-      ctx.scale(canvas.width / W, canvas.height / H);
-
-      const ms = getMiniStudioState().mode;
-      const isWork = ms === "work";
-      const isTyping = ms === "typing";
+      const studio = getMiniStudioState();
+      const isWork = studio.mode === "work";
+      const isTyping = studio.mode === "typing";
       diorama.t += dt;
-      diorama.gust = Math.max(0, diorama.gust - dt * 0.9);
+      diorama.gust = Math.max(0, diorama.gust - dt * 1.1);
       const t = diorama.t;
-      const wind = 1 + diorama.gust * 2.2 + (isWork ? 0.55 : 0);
 
-      // 1. Sky
-      const sky = ctx.createLinearGradient(0, 0, 0, H);
-      if (isWork) {
-        sky.addColorStop(0, "#46516d");
-        sky.addColorStop(0.58, "#8c7d96");
-        sky.addColorStop(1, "#f0dfc8");
-      } else if (isTyping) {
-        sky.addColorStop(0, "#9ab0c7");
-        sky.addColorStop(0.6, "#dce3ea");
-        sky.addColorStop(1, "#f3e8da");
-      } else {
-        sky.addColorStop(0, "#c8d9e8");
-        sky.addColorStop(0.62, "#e8edf0");
-        sky.addColorStop(1, "#f6f2ea");
+      if (isWork && diorama.lastMode !== "work") {
+        diorama.staff.forEach((p, i) => {
+          sendStaffTo(p, p.workList[i % p.workList.length], true);
+          p.timer = 4 + i * 0.5;
+        });
       }
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, W, H);
+      diorama.lastMode = studio.mode;
 
-      // Soft sun / winter moon
-      ctx.fillStyle = isWork ? "rgba(255, 240, 198, 0.9)" : "rgba(255, 252, 240, 0.85)";
-      ctx.beginPath();
-      ctx.arc(isWork ? 186 : 178, isWork ? 22 : 26, isWork ? 9.5 : 12, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Distant hills
-      ctx.fillStyle = isWork ? "#a7a4b5" : "#dce5eb";
-      ctx.beginPath();
-      ctx.moveTo(0, 76);
-      ctx.quadraticCurveTo(56, 52, 118, 70);
-      ctx.quadraticCurveTo(175, 50, 224, 68);
-      ctx.lineTo(224, H); ctx.lineTo(0, H); ctx.closePath();
-      ctx.fill();
-
-      // Pine trees
-      const pines = [[88, 72, 14], [104, 74, 10], [202, 74, 13], [214, 77, 10]];
-      for (const [px, py, ph] of pines) {
-        ctx.fillStyle = isWork ? "#546368" : "#6b8577";
-        ctx.beginPath();
-        ctx.moveTo(px, py - ph);
-        ctx.lineTo(px - ph * 0.42, py);
-        ctx.lineTo(px + ph * 0.42, py);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#faf8f4";
-        ctx.beginPath();
-        ctx.moveTo(px, py - ph);
-        ctx.lineTo(px - ph * 0.24, py - ph * 0.56);
-        ctx.lineTo(px + ph * 0.24, py - ph * 0.56);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      // Snow foreground meadow
-      ctx.fillStyle = isWork ? "#e9e5e0" : "#f7f5f0";
-      ctx.beginPath();
-      ctx.moveTo(0, 82);
-      ctx.quadraticCurveTo(72, 74, 142, 82);
-      ctx.quadraticCurveTo(192, 86, 224, 79);
-      ctx.lineTo(224, H); ctx.lineTo(0, H); ctx.closePath();
-      ctx.fill();
-
-      // Soft snow mound highlight
-      ctx.fillStyle = isWork ? "#f3f0eb" : "#fffefa";
-      ctx.beginPath();
-      ctx.moveTo(0, 96);
-      ctx.quadraticCurveTo(108, 86, 224, 98);
-      ctx.lineTo(224, H); ctx.lineTo(0, H); ctx.closePath();
-      ctx.fill();
-
-      // 2. Cozy Paper-Kite Cottage (left)
-      const cx = 12, cy = 47, cw = isWork ? 82 : 66, ch = 44;
-
-      // Chimney smoke
-      ctx.fillStyle = isWork ? "rgba(255,248,236,0.75)" : "rgba(255,254,250,0.68)";
-      for (const p of diorama.puffs) {
-        p.age += dt * (isWork ? 1.45 : isTyping ? 1.0 : 0.65);
-        if (p.age > 2.6) p.age = 0;
-        const frac = p.age / 2.6;
-        const sx = cx + 16 + frac * 14 + Math.sin(t * 2.5 + p.dx) * 3;
-        const sy = cy - 19 - frac * 22;
-        ctx.globalAlpha = Math.max(0, 0.72 * (1 - frac));
-        ctx.beginPath();
-        ctx.arc(sx, sy, 3 + frac * 5.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // Chimney
-      ctx.fillStyle = "#6c4b5d";
-      ctx.fillRect(cx + 12, cy - 18, 9, 15);
-      ctx.fillStyle = "#fffefa";
-      ctx.fillRect(cx + 11, cy - 19.5, 11, 2.5);
-
-      // Cottage wall
-      ctx.fillStyle = "#f9f3e8";
-      ctx.strokeStyle = "#9c8e82";
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.roundRect(cx, cy, cw, ch, 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Roof + snow cap
-      ctx.fillStyle = "#5e4155";
-      ctx.beginPath();
-      ctx.moveTo(cx - 7, cy + 4);
-      ctx.lineTo(cx + cw / 2, cy - 22);
-      ctx.lineTo(cx + cw + 7, cy + 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#fffefa";
-      ctx.beginPath();
-      ctx.moveTo(cx - 8, cy + 4);
-      ctx.lineTo(cx + cw / 2, cy - 23);
-      ctx.lineTo(cx + cw + 8, cy + 4);
-      ctx.quadraticCurveTo(cx + cw / 2, cy - 14, cx - 8, cy + 4);
-      ctx.fill();
-
-      // Door
-      ctx.fillStyle = "#8a6850";
-      ctx.beginPath();
-      ctx.roundRect(cx + 8, cy + 22, 13, 22, [5, 5, 0, 0]);
-      ctx.fill();
-
-      // Studio window (warm glowing cutaway when typing / working!)
-      const wx = cx + 26, wy = cy + 12, ww = isWork ? 48 : 32, wh = isWork ? 26 : 22;
-      if (isWork || isTyping) {
-        ctx.fillStyle = "rgba(255, 206, 108, 0.24)";
-        ctx.beginPath();
-        ctx.roundRect(wx - 5, wy - 5, ww + 10, wh + 10, 6);
-        ctx.fill();
-      }
-      ctx.fillStyle = isWork ? "#ffdc94" : isTyping ? "#ffe4ad" : "#efe2c6";
-      ctx.strokeStyle = "#7a6354";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(wx, wy, ww, wh, 3);
-      ctx.fill();
-      ctx.stroke();
-
-      // Window interior characters & desk
-      if (isWork) {
-        // Desk bar + glowing monitor
-        ctx.fillStyle = "#8c6950";
-        ctx.fillRect(wx + 2, wy + wh - 6, ww - 4, 6);
-        // 3 mini staff working inside the cutaway
-        drawChibi(ctx, wx + 11, wy + wh - 4, { scarf: "#724b66", hat: "#503147", sitting: true, bob: Math.sin(t * 14) * 0.7, armAngle: Math.sin(t * 18) * 0.25 - 0.1 });
-        drawChibi(ctx, wx + 25, wy + wh - 4, { scarf: "#5c7a6b", hat: "#405c4f", sitting: true, bob: Math.sin(t * 11 + 1) * 0.6, armAngle: -0.45 + Math.sin(t * 8) * 0.2 });
-        drawChibi(ctx, wx + 38, wy + wh - 4, { scarf: "#a97f3b", hat: "#7d5b24", sitting: true, bob: Math.sin(t * 12 + 2) * 0.6, armAngle: 0.2 + Math.sin(t * 16) * 0.25, facing: -1 });
-        // Flying paper motes inside window
-        ctx.fillStyle = "#fffefa";
-        for (let i = 0; i < 3; i++) {
-          const py = wy + 6 - ((t * 12 + i * 7) % 10);
-          ctx.fillRect(wx + 12 + i * 11 + Math.sin(t * 4 + i) * 2, py, 3.2, 4);
+      for (const p of diorama.staff) {
+        if (p.queue.length > 0) {
+          const target = p.queue[0];
+          const dx = target.x - p.x;
+          const dy = target.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          const speed = (isWork || p.fast ? 26 : 15) * dt;
+          if (dist <= speed) {
+            p.x = target.x;
+            p.y = target.y;
+            p.queue.shift();
+            if (!p.queue.length) p.fast = false;
+          } else {
+            p.x += (dx / dist) * speed;
+            p.y += (dy / dist) * speed;
+          }
+        } else {
+          p.timer -= dt;
+          if (p.timer <= 0) {
+            if (isTyping && p.id === "writer") {
+              p.timer = 3.0;
+            } else {
+              const pool = isWork ? p.workList : p.idleList;
+              let next = pool[Math.floor(Math.random() * pool.length)];
+              if (next === p.station && pool.length > 1) {
+                next = pool[(pool.indexOf(next) + 1) % pool.length];
+              }
+              sendStaffTo(p, next, isWork);
+              p.timer = isWork ? (5 + Math.random() * 4) : (2.8 + Math.random() * 3.8);
+            }
+          }
         }
-      } else if (isTyping) {
-        ctx.fillStyle = "#8c6950";
-        ctx.fillRect(wx + 3, wy + wh - 5, ww - 6, 5);
-        // Glowing laptop
-        ctx.fillStyle = "#fffefa";
-        ctx.fillRect(wx + 17, wy + wh - 11, 7, 5);
-        drawChibi(ctx, wx + 12, wy + wh - 3, { scarf: "#724b66", hat: "#503147", sitting: true, bob: Math.sin(t * 16) * 0.8, armAngle: Math.sin(t * 20) * 0.2 });
-        // Typing dots
-        ctx.fillStyle = "#724b66";
-        for (let i = 0; i < 3; i++) {
-          const lift = Math.sin(t * 8 + i * 1.1) > 0.3 ? -1.4 : 0;
-          ctx.beginPath();
-          ctx.arc(wx + 16 + i * 3.8, wy + 5 + lift, 1, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else {
-        // Cozy cross-mullion window
-        ctx.strokeStyle = "#8c7464";
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(wx + ww / 2, wy); ctx.lineTo(wx + ww / 2, wy + wh);
-        ctx.moveTo(wx, wy + wh / 2); ctx.lineTo(wx + ww, wy + wh / 2);
-        ctx.stroke();
       }
 
-      // 3. Cute Snowman (right foreground)
-      const smx = 186, smy = 95;
-      ctx.fillStyle = "#fffefa";
-      ctx.strokeStyle = "#c9c5bc";
-      ctx.lineWidth = 0.7;
-      ctx.beginPath(); ctx.arc(smx, smy, 7.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(smx, smy - 10, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#2b2528";
-      ctx.fillRect(smx - 2.1, smy - 11.4, 1.1, 1.1);
-      ctx.fillRect(smx + 1.0, smy - 11.4, 1.1, 1.1);
-      ctx.fillStyle = "#d97a3b";
-      ctx.beginPath(); ctx.moveTo(smx, smy - 9.8); ctx.lineTo(smx + 4.5, smy - 9.1); ctx.lineTo(smx, smy - 8.5); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#724b66";
-      ctx.fillRect(smx - 4.6, smy - 6.3, 9.2, 2.2);
-      ctx.fillRect(smx - 3.6, smy - 17, 7.2, 3.2);
+      drawOfficeBackdrop(ctx, t, isWork);
 
-      // 4. Paper Kite (紙鳶) flying with curved string & tail ribbon
-      const kiteX = (isWork ? 174 : isTyping ? 166 : 162) + Math.sin(t * 1.45 * wind) * (9 + diorama.gust * 6);
-      const kiteY = (isWork ? 19 : isTyping ? 30 : 24) + Math.cos(t * 1.9 * wind) * 4.5 - diorama.gust * 9;
-      const runnerX = 114 + (ms === "idle" ? Math.sin(t * 1.2) * 12 : 0);
-      const runnerY = 95;
-      const stringStartX = ms === "idle" ? runnerX + 7 : (isWork ? cx + cw - 2 : 112);
-      const stringStartY = ms === "idle" ? runnerY - 12 : (isWork ? cy + 8 : 82);
+      const drawables = [
+        { y: 24, draw: () => drawDeskFurniture(ctx, 11, 20, 15, isWork || isTyping, t, true) },
+        { y: 26, draw: () => drawChair(ctx, 16, 26) },
+        { y: 21, draw: () => drawDeskFurniture(ctx, 40, 18, 12, isWork || isTyping, t, false) },
+        { y: 21, draw: () => drawDeskFurniture(ctx, 55, 18, 12, isWork, t, false) },
+        { y: 23, draw: () => drawChair(ctx, 44, 24) },
+        { y: 23, draw: () => drawChair(ctx, 59, 24) },
+        { y: 42, draw: () => drawDeskFurniture(ctx, 40, 39, 12, isWork, t, false) },
+        { y: 42, draw: () => drawDeskFurniture(ctx, 55, 39, 12, isWork, t, true) },
+        { y: 44, draw: () => drawChair(ctx, 44, 45) },
+        { y: 44, draw: () => drawChair(ctx, 59, 45) },
+        { y: 26, draw: () => {
+          px(ctx, 84, 23, 12, 4, "#855d3f");
+          px(ctx, 84, 23, 12, 1, "#a67855");
+          px(ctx, 87, 24, 5, 2, "#fffdf5");
+          px(ctx, 89, 24, 1, 2, "#d8c7a9");
+        }},
+        { y: 54, draw: () => {
+          px(ctx, 90, 52, 6, 4, "#c9a781");
+          px(ctx, 91, 51, 4, 5, "#d8ba96");
+          px(ctx, 92, 53, 2, 1, "#fffefa");
+          px(ctx, 87, 54, 2, 2, "#8c5c76");
+          px(ctx, 97, 54, 2, 2, "#5c7a6b");
+        }},
+      ];
 
-      // Fence post when kite is tethered
-      if (ms !== "idle" && !isWork) {
-        ctx.fillStyle = "#8a6850";
-        ctx.fillRect(110, 81, 4, 16);
-      }
-
-      // Kite string
-      ctx.strokeStyle = "rgba(80, 49, 71, 0.55)";
-      ctx.lineWidth = 0.85;
-      ctx.beginPath();
-      ctx.moveTo(stringStartX, stringStartY);
-      ctx.quadraticCurveTo((stringStartX + kiteX) / 2 - 4, (stringStartY + kiteY) / 2 + 12, kiteX, kiteY + 4);
-      ctx.stroke();
-
-      // Tail ribbon
-      ctx.strokeStyle = "#a97f3b";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(kiteX, kiteY + 7);
-      ctx.bezierCurveTo(
-        kiteX - 8, kiteY + 14 + Math.sin(t * 6) * 3,
-        kiteX - 18, kiteY + 10 + Math.cos(t * 5) * 3,
-        kiteX - 24 - diorama.gust * 6, kiteY + 19 + Math.sin(t * 7) * 4
-      );
-      ctx.stroke();
-
-      // Kite diamond body
-      ctx.save();
-      ctx.translate(kiteX, kiteY);
-      ctx.rotate(Math.sin(t * 2.1) * 0.16 + 0.18);
-      ctx.fillStyle = "#724b66";
-      ctx.beginPath();
-      ctx.moveTo(0, -8); ctx.lineTo(7, 0); ctx.lineTo(0, 8.5); ctx.lineTo(-7, 0); ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#f4e6d0";
-      ctx.beginPath();
-      ctx.moveTo(0, -8); ctx.lineTo(7, 0); ctx.lineTo(0, 0); ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "#e5c687";
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(0, -8); ctx.lineTo(0, 8.5);
-      ctx.moveTo(-7, 0); ctx.lineTo(7, 0);
-      ctx.stroke();
-      ctx.restore();
-
-      // 5. Outdoor Chibi Characters (playing in snow when idle!)
-      if (ms === "idle") {
-        // Kite runner trotting back and forth
-        drawChibi(ctx, runnerX, runnerY, {
-          scarf: "#724b66",
-          hat: "#503147",
-          bob: Math.abs(Math.sin(t * 7.2)) * -2.2,
-          legSwing: Math.sin(t * 7.2),
-          armAngle: -0.68,
-          facing: 1,
-        });
-        // Friend playing by the snowman, tossing snowball
-        const throwCycle = (t * 0.9) % 2;
-        drawChibi(ctx, 158, 97, {
-          scarf: "#5c7a6b",
-          hat: "#3f5d4f",
-          bob: Math.abs(Math.sin(t * 3.8 + 1)) * -1.1,
-          armAngle: throwCycle < 0.8 ? -0.9 + throwCycle * 1.1 : -0.2,
-          facing: 1,
-        });
-        if (throwCycle < 0.9) {
-          const f = throwCycle / 0.9;
-          ctx.fillStyle = "#fffefa";
-          ctx.beginPath();
-          ctx.arc(163 + f * 20, 84 - Math.sin(f * Math.PI) * 14, 1.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        // Third staff member sipping cocoa near the cottage
-        drawChibi(ctx, 84, 93, {
-          scarf: "#a97f3b",
-          hat: "#7a5820",
-          sitting: true,
-          bob: Math.sin(t * 2.2) * 0.4,
-          armAngle: -0.35,
-          facing: 1,
-        });
-        // Cocoa mug steam
-        ctx.strokeStyle = "rgba(255,254,250,0.85)";
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(91, 82);
-        ctx.quadraticCurveTo(92.5, 78 + Math.sin(t * 4) * 1, 90, 74);
-        ctx.stroke();
-      } else if (isTyping) {
-        // One companion peeking outside waving at the writer
-        drawChibi(ctx, 146, 97, {
-          scarf: "#5c7a6b",
-          hat: "#3f5d4f",
-          bob: Math.sin(t * 4) * 0.6,
-          armAngle: -1.1 + Math.sin(t * 7) * 0.35,
-          facing: -1,
-        });
-      } else {
-        // Work mode: messenger outside rushing back with a scroll/ticket
-        const dashX = 112 + (Math.sin(t * 2.4) * 12);
-        drawChibi(ctx, dashX, 96, {
-          scarf: "#724b66",
-          hat: "#503147",
-          bob: Math.abs(Math.sin(t * 9)) * -2,
-          legSwing: Math.sin(t * 9),
-          armAngle: -0.4,
-          facing: Math.cos(t * 2.4) >= 0 ? 1 : -1,
+      for (const p of diorama.staff) {
+        drawables.push({
+          y: p.y + 0.5,
+          draw: () => drawPixelStaff(ctx, p, t, isWork, isTyping),
         });
       }
 
-      // 6. Gust sparkles
+      drawables.sort((a, b) => a.y - b.y);
+      for (const d of drawables) d.draw();
+
       for (let i = diorama.sparks.length - 1; i >= 0; i--) {
         const sp = diorama.sparks[i];
-        sp.x += sp.vx * dt;
-        sp.y += sp.vy * dt;
         sp.life -= dt * 1.4;
+        sp.y += sp.vy * dt;
         if (sp.life <= 0) { diorama.sparks.splice(i, 1); continue; }
-        ctx.globalAlpha = sp.life;
-        ctx.fillStyle = "#f4cb77";
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // 7. Drifting Snowflakes
-      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-      for (const fl of diorama.flakes) {
-        fl.x += (fl.vx * wind + Math.sin(t * 1.5 + fl.phase) * 7) * dt;
-        fl.y += fl.vy * (0.9 + diorama.gust * 0.5) * dt;
-        if (fl.y > H + 3) { fl.y = -3; fl.x = Math.random() * W; }
-        if (fl.x < -3) fl.x = W + 3;
-        if (fl.x > W + 3) fl.x = -3;
-        ctx.beginPath();
-        ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = Math.max(0, sp.life);
+        px(ctx, sp.x, sp.y, 1, 1, sp.color);
+        px(ctx, sp.x - 1, sp.y, 1, 1, "#fffefa");
+        ctx.globalAlpha = 1;
       }
 
-      ctx.restore();
+      if (isWork) {
+        px(ctx, 0, 0, OFFICE_W, 1, "#d8a448");
+      }
     }
 
     function startMiniStudioLoop() {
@@ -3327,10 +3178,11 @@
         { group: "中央快捷操作", label: "章節版本快照與比對還原", hint: "Snapshots", run: () => { closeCommandHub(); openSnapshotsModal(); } },
         { group: "中央快捷操作", label: "聖經速查抽屜（Codex）", hint: "側邊欄", run: () => { closeCommandHub(); toggleCodexDrawer(); } },
         { group: "中央快捷操作", label: "出版級編譯匯出（HTML/MD/TXT）", hint: "Compile", run: () => { closeCommandHub(); openCompileModal(); } },
-        { group: "中央快捷操作", label: "開啟模型、API Key 與硬體設定", hint: "模型與 API", run: () => { closeCommandHub(); state.page = "integrations"; render(); } },
+        { group: "中央快捷操作", label: "切換至 Gemini 雲端 API", hint: "雙引擎", run: () => { closeCommandHub(); switchAiEngine(null, "gemini"); } },
+        { group: "中央快捷操作", label: "切換至本機 llama-server 常駐", hint: "雙引擎", run: () => { closeCommandHub(); switchAiEngine(null, "local"); } },
         { group: "中央快捷操作", label: "立即執行工作室健檢", hint: "品管", run: () => { closeCommandHub(); state.page = "audit"; render(); refreshAudit(); } },
         { group: "中央快捷操作", label: "建立新章節", hint: "創作", run: () => { closeCommandHub(); createChapter(); } },
-        { group: "中央快捷操作", label: "小工作室：切換「自動 / 放風箏 / 趕稿」", hint: "左下動畫", run: () => { cycleStudioMode(); closeCommandHub(); } }
+        { group: "中央快捷操作", label: "小工作室：切換「自動 / 日常辦公 / 全員趕稿」", hint: "左下動畫", run: () => { cycleStudioMode(); closeCommandHub(); } }
       );
       if (activeCh) {
         items.push(
@@ -3351,7 +3203,7 @@
         <div class="cmd-dialog">
           <div class="cmd-input-wrap">
             <span style="color:var(--muted);font-size:13px">搜尋</span>
-            <input id="cmd-input" class="cmd-input" placeholder="輸入頁面、章節名稱或動作（例如：大綱、引擎、健檢）…" value="${esc(state.cmdQuery)}">
+            <input id="cmd-input" class="cmd-input" placeholder="輸入頁面、章節名稱或動作（例如：大綱、Gemini、健檢）…" value="${esc(state.cmdQuery)}">
             <button type="button" class="button ghost xs" data-action="close-cmd-hub">ESC</button>
           </div>
           <div class="cmd-list" id="cmd-list">
@@ -3382,7 +3234,7 @@
       state.studioMode = order[(idx + 1) % order.length];
       localStorage.setItem("studio-diorama-mode", state.studioMode);
       updateMiniStudioCaption();
-      const labels = { auto: "自動連動工作室狀態", idle: "預覽：雪地放紙鳶", work: "預覽：團隊趕稿協作" };
+      const labels = { auto: "自動連動工作室狀態", idle: "預覽：日常辦公走動", work: "預覽：全員趕稿衝刺" };
       toast(`小工作室動畫已切換為：${labels[state.studioMode]}`);
     }
 
@@ -3405,9 +3257,9 @@
             <div class="breadcrumb">紙鳶 Studio　/　<strong>${esc(title)}</strong>${unsavedCount ? `　·　<span style="color:var(--gold);font-weight:600">${unsavedCount} 份未儲存</span>` : ""}</div>
             <div class="top-actions">
               <div class="book-switch" title="切換作品或開新書專案"><span class="book-switch-label">作品</span><select id="book-select" class="book-select" aria-label="切換作品">${bookOptions}</select><button type="button" id="book-manage" class="book-manage" title="管理作品：改名／刪除">管理</button></div>
-              <button class="cmd-trigger" data-action="open-cmd-hub" title="快速跳轉頁面、章節與 AI 引擎 (Ctrl+K)">中央連動 <kbd>⌘K</kbd></button>
+              <button class="cmd-trigger" data-action="open-cmd-hub" title="快速跳轉頁面、章節與雙引擎 (Ctrl+K)">中央連動 <kbd>⌘K</kbd></button>
               <button class="topbar-metric" data-page="sop" title="今日累計產出字數（UTC+8），點擊查看看板"><span>${icon("pen", "icon-inline")}</span>今日 <b>${signed(todayWords())}</b> 字</button>
-              <button class="status-pill ${eng.ready ? "" : "warn"}" data-page="integrations" title="點擊管理 AI 引擎、API Key 與硬體設定"><i></i>${esc(eng.pill)}</button>
+              <button class="status-pill ${eng.ready ? "" : "warn"}" data-page="integrations" title="點擊管理雙引擎與硬體設定"><i></i>${esc(eng.pill)}</button>
             </div>
           </header>
           <section class="page ${state.page === "write" ? "write-page" : ""}">${content}</section>
@@ -3569,29 +3421,44 @@
 
     function renderCodexDrawer() {
       if (!state.codexOpen) return "";
+      const tab = state.codexTab === "memo" ? "memo" : "codex";
       const q = (state.codexQuery || "").trim().toLowerCase();
       const entries = parseBibleCodexEntries().filter(e => !q || `${e.title} ${e.body}`.toLowerCase().includes(q));
       window.__codexEntries = entries;
-      return `<aside class="codex-drawer" aria-label="故事聖經速查">
+      const memoKey = `studio-memo-${state.activeBookId || "default"}`;
+      const memoVal = localStorage.getItem(memoKey) || "";
+      return `<aside class="codex-drawer" aria-label="寫作側欄工具">
         <div class="codex-head">
           <div>
-            <strong style="font-size:13px">故事聖經速查 · Codex</strong>
-            <div class="muted" style="font-size:10.5px">寫作中免跳頁查閱設定與插入名詞</div>
+            <strong style="font-size:13px">${tab === "memo" ? "靈感便條" : "故事聖經速查"}</strong>
+            <div class="muted" style="font-size:10.5px">${tab === "memo" ? "隨手記下伏筆或靈感，自動保存在本機" : "寫作中免跳頁查閱設定與插入名詞"}</div>
           </div>
           <button type="button" class="button ghost xs" data-action="toggle-codex">✕</button>
         </div>
-        <div class="codex-search">
-          <input id="codex-search-input" class="text-input" placeholder="篩選角色、地點、規則…" value="${esc(state.codexQuery)}">
+        <div class="codex-tabs" role="tablist">
+          <button type="button" class="codex-tab ${tab === "codex" ? "active" : ""}" data-action="codex-tab-bible">聖經速查</button>
+          <button type="button" class="codex-tab ${tab === "memo" ? "active" : ""}" data-action="codex-tab-memo">靈感便條</button>
         </div>
-        <div class="codex-list" id="codex-list">
-          ${entries.length ? entries.map((e, idx) => `<div class="codex-entry">
-            <div class="codex-entry-head">
-              <strong>${esc(e.title)}</strong>
-              <button type="button" class="icon-tool-btn" data-codex-insert="${idx}">插入標題</button>
+        ${tab === "memo"
+          ? `<div class="codex-memo-wrap">
+              <textarea id="codex-memo-input" class="codex-memo-area" placeholder="記下臨時想到的對白、轉折、伏筆或待查資料……">${esc(memoVal)}</textarea>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <span class="hint" id="codex-memo-hint">自動儲存於目前作品</span>
+                <button type="button" class="button secondary small" data-action="insert-memo">插入游標</button>
+              </div>
+            </div>`
+          : `<div class="codex-search">
+              <input id="codex-search-input" class="text-input" placeholder="篩選角色、地點、規則…" value="${esc(state.codexQuery)}">
             </div>
-            <div class="codex-entry-body">${esc(e.body.slice(0, 420))}${e.body.length > 420 ? "…" : ""}</div>
-          </div>`).join("") : `<div class="empty" style="font-size:12px">故事聖經中找不到符合的條目。</div>`}
-        </div>
+            <div class="codex-list" id="codex-list">
+              ${entries.length ? entries.map((e, idx) => `<div class="codex-entry">
+                <div class="codex-entry-head">
+                  <strong>${esc(e.title)}</strong>
+                  <button type="button" class="icon-tool-btn" data-codex-insert="${idx}">插入標題</button>
+                </div>
+                <div class="codex-entry-body">${esc(e.body.slice(0, 420))}${e.body.length > 420 ? "…" : ""}</div>
+              </div>`).join("") : `<div class="empty" style="font-size:12px">故事聖經中找不到符合的條目。</div>`}
+            </div>`}
       </aside>`;
     }
 
@@ -3604,7 +3471,7 @@
       const stats = computePacingStats(body);
       const delta = stats.chars - state.focusStartWords;
       const deltaText = delta >= 0 ? `+${delta}` : String(delta);
-      return `<div class="focus-overlay" role="dialog" aria-modal="true" aria-label="專注寫作模式">
+      return `<div class="focus-overlay canvas-theme-${esc(state.editorTheme)}" role="dialog" aria-modal="true" aria-label="專注寫作模式">
         <div class="focus-topbar">
           <div class="focus-meta">
             <span class="save-dot ${state.drafts[ch.id] ? "dirty" : ""}" id="focus-save-dot" title="${state.drafts[ch.id] ? "有未儲存修改" : "已儲存"}"></span>
@@ -3613,12 +3480,13 @@
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             ${fontSizeControlHtml()}
+            <button type="button" class="button secondary xs" data-action="cycle-canvas-theme" title="切換稿紙色調">色調：${canvasThemeLabel(state.editorTheme)}</button>
             <div class="focus-pomo" title="25 分鐘專注番茄鐘">
               <span id="focus-pomo-clock">${formatPomoClock(state.pomoSeconds)}</span>
               <button type="button" id="focus-pomo-toggle" data-action="toggle-pomo">${state.pomoRunning ? "暫停" : "開始"}</button>
               <button type="button" data-action="reset-pomo">重設</button>
             </div>
-            <button type="button" class="button secondary xs" data-action="toggle-codex">聖經速查</button>
+            <button type="button" class="button secondary xs" data-action="toggle-codex">速查／便條</button>
             <button type="button" id="focus-save-btn" class="button small" data-action="save-focus">儲存</button>
             <button type="button" class="button ghost xs" data-action="close-focus">退出 Esc</button>
           </div>
@@ -3692,13 +3560,13 @@
           <div>
             <div class="eyebrow">工作室中央總控台</div>
             <h1>讓故事，長出自己的翅膀。</h1>
-            <p>串聯故事聖經、三級大綱、AI 引擎寫作、陪審團檢討與定稿出貨。切換一次章節，所有工具同步對焦，創作節奏不中斷。</p>
+            <p>串聯故事聖經、三級大綱、雙引擎寫作、陪審團檢討與定稿出貨。切換一次章節，所有工具同步對焦，創作節奏不中斷。</p>
             <div class="hub-meta-line">
               <span>${esc(state.activeBookTitle || "預設作品")}</span>
               <span>·</span>
               <span>${total} 章 / ${words.toLocaleString()} 字</span>
               <span>·</span>
-              <span>${esc(eng.title)}${eng.title.includes("就緒") ? "" : `（${eng.ready ? "就緒" : "待設定"}）`}</span>
+              <span>${esc(eng.title)}（${eng.ready ? "就緒" : "待設定"}）</span>
             </div>
           </div>
           <div class="hub-actions">
@@ -3736,21 +3604,21 @@
               <span class="hub-link-go">審稿 →</span>
             </button>
             <button type="button" class="hub-link-row" data-page="integrations">
-              <span class="hub-link-key">AI 引擎</span>
+              <span class="hub-link-key">AI 雙引擎</span>
               <span class="hub-link-val">${esc(eng.detail)}</span>
-              <span class="hub-link-go">管理 →</span>
+              <span class="hub-link-go">切換 →</span>
             </button>
-          </div>` : `<div class="hub-focus-empty">目前還沒有章節。建立第一章後，這裡會即時串聯本章的大綱、聖經、稿件、審稿分數與 AI 引擎狀態。<br><button class="button small" style="margin-top:12px" data-action="new-chapter">＋ 建立第一章</button></div>`}
+          </div>` : `<div class="hub-focus-empty">目前還沒有章節。建立第一章後，這裡會即時串聯本章的大綱、聖經、稿件、審稿分數與雙引擎狀態。<br><button class="button small" style="margin-top:12px" data-action="new-chapter">＋ 建立第一章</button></div>`}
         </section>
       </div>` +
       (alerts.length
         ? `<div class="alert-bar"><span><strong>產線提醒：</strong>${esc(alerts.join("　·　"))}</span><button class="button secondary xs" data-page="${alertPage}">立即處理 →</button></div>`
-        : `<div class="alert-bar ok"><span><strong>全線就緒：</strong>AI 引擎與故事聖經都已備妥，可以穩定進行分段創作與陪審團審稿。</span><button class="button secondary xs" data-page="sop">開啟看板 →</button></div>`) +
+        : `<div class="alert-bar ok"><span><strong>全線就緒：</strong>雙引擎與故事聖經都已備妥，可以穩定進行分段創作與陪審團審稿。</span><button class="button secondary xs" data-page="sop">開啟看板 →</button></div>`) +
       `<div class="grid stats">
         <div class="card stat"><div class="stat-top"><span>作品章節</span><span class="stat-symbol">${icon("book")}</span></div><div class="stat-number">${total}</div><div class="stat-note">定稿 ${finals} · 待檢討 ${reviews} · 草稿 ${drafts}</div></div>
         <div class="card stat"><div class="stat-top"><span>累計字數</span><span class="stat-symbol">${icon("pen")}</span></div><div class="stat-number">${words.toLocaleString()}</div><div class="stat-note">今日 ${signed(todayWords())} 字（目標 ${fmtGoal(state.tracker.daily_goal)}）· ${Math.round((words / Math.max(1, state.tracker.book_goal)) * 100)}%</div></div>
         <div class="card stat"><div class="stat-top"><span>故事聖經</span><span class="stat-symbol">${icon("target")}</span></div><div class="stat-number" style="font-size:21px">${bibleReady ? `${bibleWords.toLocaleString()} 字` : "未建立"}</div><div class="stat-note">${state.lorePending.length ? `${state.lorePending.length} 筆設定提案待審` : bibleReady ? "生成與審稿自動聚焦注入" : "先補世界觀與角色"}</div></div>
-        <div class="card stat"><div class="stat-top"><span>AI 引擎狀態</span><span class="stat-symbol">${icon("cpu")}</span></div><div class="stat-number" style="font-size:20px">${esc(eng.title)}</div><div class="stat-note">${esc(eng.detail)}</div></div>
+        <div class="card stat"><div class="stat-top"><span>雙引擎狀態</span><span class="stat-symbol">${icon("cpu")}</span></div><div class="stat-number" style="font-size:20px">${esc(eng.title)}</div><div class="stat-note">${esc(eng.detail)}</div></div>
       </div>` +
       `<div class="hub-pipeline">${pipelineNodes.map(node => `<button type="button" class="pipe-node ${node.done ? "ready" : ""}" ${node.ch && node.page === "write" ? `data-open="${esc(node.ch)}"` : node.ch && node.page === "outline" ? `data-outline-open="${esc(node.ch)}"` : node.ch && node.page === "review" ? `data-review-open="${esc(node.ch)}"` : `data-page="${node.page}"`}>
         <span class="pipe-index">${node.num} · ${node.done ? "已就緒" : "進行中"}</span>
@@ -3796,7 +3664,7 @@
               <span class="activity-time">${esc(item.time)}</span>
               <span class="activity-text">${esc(item.text)}</span>
               ${item.page ? `<button type="button" class="activity-jump" ${item.chapterId && item.page === "write" ? `data-open="${esc(item.chapterId)}"` : item.chapterId && item.page === "review" ? `data-review-open="${esc(item.chapterId)}"` : item.chapterId && item.page === "outline" ? `data-outline-open="${esc(item.chapterId)}"` : `data-page="${esc(item.page)}"`}>前往</button>` : `<span></span>`}
-            </div>`).join("")}</div>` : `<div style="padding:14px 2px;color:var(--muted);font-size:12px;line-height:1.65">工作室目前安靜待命中，左下角的小人物正在雪地放紙鳶。開始打字、儲存章節、切換模型或執行健檢後，這裡會即時留下連動紀錄。</div>`}
+            </div>`).join("")}</div>` : `<div style="padding:14px 2px;color:var(--muted);font-size:12px;line-height:1.65">工作室目前安靜待命中，左下角的像素辦公室正在日常運作中。開始打字、儲存章節、切換雙引擎或執行健檢後，這裡會即時留下連動紀錄。</div>`}
           </div>
         </article>
       </div>`;
@@ -3987,10 +3855,23 @@
           </section>`
         : `<section class="card outline-summary"><div class="row-between"><div><div class="card-title">本章還沒有大綱</div><div class="card-sub">先讓總編開章綱、推演 3 個走向，能大幅降低 8GB 模型寫偏的機率。</div></div><button class="button secondary small" data-page="outline">❖ 前往三級大綱</button></div></section>`;
 
+      const allSorted = sortedChapters();
+      const chFilterQ = (state.chapterFilter || "").trim().toLowerCase();
+      const chStatusF = state.chapterStatusFilter || "all";
+      const visibleChapters = allSorted.filter(ch => {
+        if (chStatusF !== "all" && ch.status !== chStatusF) return false;
+        if (chFilterQ && !(ch.title || "").toLowerCase().includes(chFilterQ)) return false;
+        return true;
+      });
+      const currentIdx = chapter ? allSorted.findIndex(c => c.id === chapter.id) : -1;
+      const prevCh = currentIdx > 0 ? allSorted[currentIdx - 1] : null;
+      const nextCh = currentIdx >= 0 && currentIdx < allSorted.length - 1 ? allSorted[currentIdx + 1] : null;
+      const engInfo = engineReadySummary();
+
       return heading(
         "寫作桌 · Manuscript",
         "把腦海裡的世界，寫下來。",
-        "支援 Ctrl+S 儲存、Ctrl+Enter 觸發生成；每次生成前自動保留還原點，寫壞了可以一鍵退回。",
+        "支援 Ctrl+S 儲存、Ctrl+Enter 生成、F8 專注寫作；可依個人習慣調整字型大小、行距與稿紙色調。",
         `<button class="button secondary" data-page="review">前往檢討 →</button><button class="button" data-action="new-chapter">＋ 新章節</button>`
       ) +
       `<div class="writer-layout">
@@ -3998,55 +3879,89 @@
           <div class="list-head">
             <span>作品章節（${state.chapters.length}）</span>
             <div class="chapter-list-tools">
-              <button type="button" class="icon-tool-btn" data-action="open-search" title="全書檢索與安全取代">檢索</button>
+              <button type="button" class="icon-tool-btn" data-action="open-search" title="全書檢索與安全取代">全書檢索</button>
               <select id="chapter-sort" class="select-input" style="height:28px;width:auto;padding:0 6px;font-size:11px" aria-label="章節排序方式">
-                <option value="order" ${state.sort === "order" ? "selected" : ""}>手動順序</option>
-                <option value="number" ${state.sort === "number" ? "selected" : ""}>章節編號</option>
+                <option value="order" ${state.sort === "order" ? "selected" : ""}>手動</option>
+                <option value="number" ${state.sort === "number" ? "selected" : ""}>編號</option>
                 <option value="title" ${state.sort === "title" ? "selected" : ""}>標題</option>
-                <option value="updated" ${state.sort === "updated" ? "selected" : ""}>最近修改</option>
+                <option value="updated" ${state.sort === "updated" ? "selected" : ""}>最新</option>
                 <option value="words" ${state.sort === "words" ? "selected" : ""}>字數</option>
               </select>
             </div>
           </div>
-          ${sortedChapters().length ? sortedChapters().map((ch, index) => {
+          <div class="chapter-filter-box">
+            <input id="chapter-filter-input" class="text-input chapter-filter-input" placeholder="篩選章節標題…" value="${esc(state.chapterFilter || "")}" aria-label="篩選章節標題">
+            <div class="chapter-status-tabs" role="tablist">
+              ${[["all", "全部"], ["draft", "草稿"], ["review", "待修"], ["final", "定稿"]].map(([key, label]) => `<button type="button" class="chapter-status-tab ${chStatusF === key ? "active" : ""}" data-ch-status-filter="${key}">${label}</button>`).join("")}
+            </div>
+          </div>
+          ${visibleChapters.length ? visibleChapters.map((ch, index) => {
             const co = chapterOutline(ch.id) || {};
             const hasOutline = Boolean((co.goal || "").trim() || (co.hook || "").trim() || (Array.isArray(co.beats) ? co.beats : []).length);
             const rev = state.reviewsLatest?.[ch.id];
             const openTk = rev ? (rev.tickets || []).filter(t => t.id === 0 || !(rev.resolved_ids || []).includes(t.id)).length : 0;
             const hintTags = [hasOutline ? "有綱" : "缺綱", openTk ? `待修${openTk}` : ""].filter(Boolean).join(" · ");
+            const canReorder = state.sort === "order" && !chFilterQ && chStatusF === "all";
             return `
-            <div class="chapter-choice ${state.selected === ch.id ? "active" : ""}" ${state.sort === "order" ? `draggable="true" data-drag-chapter="${esc(ch.id)}"` : ""}>
+            <div class="chapter-choice ${state.selected === ch.id ? "active" : ""}" ${canReorder ? `draggable="true" data-drag-chapter="${esc(ch.id)}"` : ""}>
               <span class="chapter-order">${String(index + 1).padStart(2, "0")}</span>
               <button class="chapter-open" data-open="${esc(ch.id)}">
                 <strong>${esc(ch.title)}${state.drafts[ch.id] ? " •" : ""}</strong>
                 <span>${ch.words.toLocaleString()} 字 · ${statusLabel(ch.status)}${hintTags ? ` · ${hintTags}` : ""}</span>
               </button>
-              ${state.sort === "order" ? `<div class="chapter-move"><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="-1" title="上移" aria-label="上移" ${index === 0 ? "disabled" : ""}>↑</button><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="1" title="下移" aria-label="下移" ${index === sortedChapters().length - 1 ? "disabled" : ""}>↓</button></div>` : ""}
+              ${canReorder ? `<div class="chapter-move"><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="-1" title="上移" aria-label="上移" ${index === 0 ? "disabled" : ""}>↑</button><button type="button" data-move-chapter="${esc(ch.id)}" data-dir="1" title="下移" aria-label="下移" ${index === visibleChapters.length - 1 ? "disabled" : ""}>↓</button></div>` : ""}
               <button class="chapter-delete" data-delete-chapter="${esc(ch.id)}" title="刪除章節" aria-label="刪除章節">✕</button>
             </div>`;
-          }).join("") : `<div class="empty">還沒有章節<br>點擊「＋ 新章節」開始寫作</div>`}
+          }).join("") : `<div class="empty">${state.chapters.length ? "找不到符合篩選條件的章節" : "還沒有章節<br>點擊「＋ 新章節」開始寫作"}</div>`}
         </aside>
         <div>
-          <section class="card editor-card">
+          <section class="card editor-card canvas-theme-${esc(state.editorTheme)}" data-canvas-theme="${esc(state.editorTheme)}">
             <div class="editor-toolbar">
               <div class="editor-state">
+                <div class="chapter-nav-pair">
+                  <button type="button" ${prevCh ? `data-open="${esc(prevCh.id)}"` : "disabled"} title="${prevCh ? `上一章：${esc(prevCh.title)}` : "已是第一章"}">‹</button>
+                  <button type="button" ${nextCh ? `data-open="${esc(nextCh.id)}"` : "disabled"} title="${nextCh ? `下一章：${esc(nextCh.title)}` : "已是最後一章"}">›</button>
+                </div>
                 <span class="save-dot ${hasUnsavedDraft ? "dirty" : ""}" id="save-dot"></span>
-                <span id="save-state">${hasUnsavedDraft ? "有未儲存的修改" : chapter ? "已儲存至本機" : "尚未選取章節"}</span>
+                <span id="save-state">${hasUnsavedDraft ? "有未儲存修改" : chapter ? (state.lastAutoSavedAt ? `已儲存 ${state.lastAutoSavedAt}` : "已儲存") : "未選取章節"}</span>
                 ${chapter ? `<select id="chapter-status" class="select-input" style="height:28px;width:auto;padding:0 8px;font-size:11px"><option value="draft" ${chapter.status === "draft" ? "selected" : ""}>草稿</option><option value="review" ${chapter.status === "review" ? "selected" : ""}>待檢討</option><option value="final" ${chapter.status === "final" ? "selected" : ""}>定稿</option></select>` : ""}
                 ${fontSizeControlHtml()}
               </div>
               <div class="toolbar-actions">
-                ${canUndo ? `<button class="button secondary small" data-action="undo-gen">↩ 還原生成前</button>` : ""}
-                ${hasCliNoise(bodyText) ? `<button class="button secondary small" data-action="clean-noise" title="移除 llama-cli 標題、英文 Thinking Process 與尾端速度統計">🧹 清理雜訊</button>` : ""}
-                <button class="button secondary small" data-action="open-snapshots" ${chapter ? "" : "disabled"} title="檢視、建立與比對歷史版本快照">版本快照</button>
-                <button class="button secondary small" data-action="toggle-codex" title="開啟故事聖經速查抽屜（免跳頁）">聖經速查</button>
-                <button class="button secondary small" data-action="open-focus" ${chapter ? "" : "disabled"} title="無干擾專注寫作模式 + 番茄鐘（F8）">專注寫作</button>
-                <button class="button secondary small" data-action="extract-lore" ${chapter ? "" : "disabled"} title="設定師：從本章提取新設定，產出故事聖經更新提案（不會直接改聖經）">⌖ 提取新設定</button>
-                <button class="button secondary small" data-action="copy-chapter" ${chapter ? "" : "disabled"}>複製正文</button>
-                <button class="button secondary small" data-action="export-vault" ${chapter ? "" : "disabled"}>↗ 匯出 Obsidian</button>
+                ${canUndo ? `<button class="button secondary small" data-action="undo-gen">↩ 還原</button>` : ""}
+                ${hasCliNoise(bodyText) ? `<button class="button secondary small" data-action="clean-noise" title="移除 llama-cli 標題、英文 Thinking Process 與尾端速度統計">清理雜訊</button>` : ""}
+                <button class="button secondary small" data-action="toggle-typo-bar" title="調整字型、行距與稿紙色調">排版</button>
+                <button class="button secondary small" data-action="toggle-codex" title="開啟故事聖經速查與靈感便條（免跳頁）">速查</button>
+                <button class="button secondary small" data-action="open-focus" ${chapter ? "" : "disabled"} title="無干擾專注寫作模式 + 番茄鐘（F8）">專注</button>
+                <div class="toolbar-menu-wrap">
+                  <button type="button" class="button secondary small" data-action="toggle-toolbar-menu" ${chapter ? "" : "disabled"}>更多 ▾</button>
+                  ${state.toolbarMenuOpen ? `<div class="toolbar-menu-drop" role="menu">
+                    <button type="button" data-action="open-snapshots">版本快照與比對</button>
+                    <button type="button" data-action="extract-lore">提取新設定提案</button>
+                    <div class="toolbar-menu-sep"></div>
+                    <button type="button" data-action="copy-chapter">複製純正文</button>
+                    <button type="button" data-action="export-vault">匯出至 Obsidian</button>
+                  </div>` : ""}
+                </div>
                 <button class="button small" data-action="save-chapter" ${chapter ? "" : "disabled"}>儲存稿件</button>
               </div>
             </div>
+            ${state.typoOpen ? `<div class="typo-bar">
+              <div class="typo-group">
+                <span class="typo-label">字體</span>
+                <button type="button" class="typo-seg ${state.editorFontFamily === "serif" ? "active" : ""}" data-font-family="serif">明體襯線</button>
+                <button type="button" class="typo-seg ${state.editorFontFamily === "sans" ? "active" : ""}" data-font-family="sans">黑體俐落</button>
+              </div>
+              <div class="typo-group">
+                <span class="typo-label">行距</span>
+                <button type="button" class="typo-seg ${state.editorLineHeight === "normal" ? "active" : ""}" data-line-height="normal">標準</button>
+                <button type="button" class="typo-seg ${state.editorLineHeight === "relaxed" ? "active" : ""}" data-line-height="relaxed">寬鬆</button>
+              </div>
+              <div class="typo-group">
+                <span class="typo-label">稿紙</span>
+                ${[["paper", "米紙", "#fefdfb"], ["white", "素白", "#ffffff"], ["celadon", "青釉", "#edf2ee"], ["night", "夜讀", "#1e2023"]].map(([id, label, color]) => `<button type="button" class="swatch-btn ${state.editorTheme === id ? "active" : ""}" data-canvas-theme-pick="${id}"><i class="swatch-dot" style="background:${color}"></i>${label}</button>`).join("")}
+              </div>
+            </div>` : ""}
             <div class="editor-inputs">
               <input id="chapter-title" class="title-input" placeholder="章節標題，例如：第一話・雨停之前" value="${esc(draft?.title || "")}" ${chapter ? "" : "disabled"}>
             </div>
@@ -4054,7 +3969,12 @@
             <div id="selection-rewrite-slot">${state.selectedTextSnippet ? `<div class="selection-rewrite-bar"><span class="selection-rewrite-preview">已選取：「${esc(state.selectedTextSnippet.slice(0, 46))}${state.selectedTextSnippet.length > 46 ? "…" : ""}」</span><div class="selection-rewrite-actions"><button type="button" class="icon-tool-btn" data-rewrite="polish">潤色文筆</button><button type="button" class="icon-tool-btn" data-rewrite="expand">擴寫感官</button><button type="button" class="icon-tool-btn" data-rewrite="tighten">精簡節奏</button></div></div>` : ""}</div>
             <div class="pacing-strip" id="pacing-strip">${renderPacingStripHtml(bodyText)}</div>
             <div class="editor-footer">
-              <span>UTF-8 Markdown · Ctrl+S 儲存 / Ctrl+Enter 生成 / F8 專注 / Ctrl+K 中央連動</span>
+              <div class="editor-footer-tools">
+                <button type="button" class="footer-mini-btn ${state.autoSaveEnabled ? "active" : ""}" data-action="toggle-autosave" title="閒置 6 秒自動儲存草稿">自動儲存：${state.autoSaveEnabled ? "開" : "關"}</button>
+                <button type="button" class="footer-mini-btn" data-action="scroll-editor-top" title="回到章首">↑ 頂端</button>
+                <button type="button" class="footer-mini-btn" data-action="scroll-editor-bottom" title="跳至章尾">↓ 文末</button>
+                <span>Ctrl+S 儲存 · Ctrl+Enter 生成 · F8 專注 · Ctrl+K 指令</span>
+              </div>
               <div class="target-meter">
                 <div class="progress-bar"><div class="progress-seg ${words >= targetMin ? "final" : "plum"}" id="word-bar" style="width:${pct}%"></div></div>
                 <span id="word-count">${words.toLocaleString()} / 1,500 字</span>
@@ -4063,11 +3983,14 @@
           </section>
           ${outlineSummary}
           <section class="card gen-panel">
-            <div class="card-head" style="padding:0 0 11px">
-              <div><div class="card-title">故事生成器</div><div class="card-sub">自動過濾舊章節的 CLI 雜訊與英文思考，精準銜接「上一章真實尾段 + 本章草稿」；故事聖經超過預算時會依本章關鍵字聚焦注入</div></div>
-              <span class="eyebrow">LOCAL INFERENCE</span>
+            <div class="card-head" style="padding:0 0 ${state.genPanelCollapsed ? "0" : "11px"}">
+              <div><div class="card-title">故事生成器</div><div class="card-sub">${state.genPanelCollapsed ? `目前執勤：${esc(engInfo.title)} · 點右側展開進行 AI 續寫或改寫` : "自動銜接上一章尾段與本章大綱，故事聖經超量時依關鍵字聚焦注入"}</div></div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="eyebrow">${esc(engInfo.title)}</span>
+                <button type="button" class="gen-panel-toggle" data-action="toggle-gen-panel">${state.genPanelCollapsed ? "展開生成面板" : "收合"}</button>
+              </div>
             </div>
-            <div class="role-hint" id="role-hint">${roleHintHtml(currentSkill)}</div>
+            ${state.genPanelCollapsed ? "" : `<div class="role-hint" id="role-hint">${roleHintHtml(currentSkill)}</div>
             ${loreHint}
             <div class="chip-row" style="margin-bottom:11px">
               <span class="hint">快速指令：</span>
@@ -4086,9 +4009,9 @@
               <label class="field full">故事構想（留空時自動套用大綱；Ctrl+Enter 直接生成）<textarea id="story-brief" class="text-area" placeholder="這一節要發生什麼？主角想要什麼、遇上什麼阻礙，又會付出什麼代價？">${esc(briefValue)}</textarea></label>
             </div>
             <div class="gen-actions">
-              <span class="hint">8GB 建議：一次 600–1,200 字分段續寫；後端會依職務權限檢查、注入故事聖經與三級大綱，故事構想留空時自動採用已拍板走向或章綱。</span>
-              <button class="button" data-action="generate">✧ 生成初稿</button>
-            </div>
+              <span class="hint">建議一次 600–1,200 字分段續寫；後端依職務權限檢查並注入故事聖經與三級大綱。</span>
+              <button class="button" data-action="generate">生成初稿</button>
+            </div>`}
           </section>
         </div>
       </div>`;
@@ -4103,9 +4026,7 @@
       const referenced = Array.isArray(record?.context_chapters) ? record.context_chapters : [];
       const previousCount = Math.max(1, Number(state.settings.context_previous_chapters) || 3);
       const targetIndex = saved ? state.chapters.findIndex(ch => ch.id === saved.id) : -1;
-      const previousTitles = targetIndex > 0
-        ? state.chapters.slice(0, targetIndex).filter(ch => !chapterIsBibleLike(ch)).slice(-previousCount).map(ch => ch.title)
-        : [];
+      const previousTitles = targetIndex > 0 ? state.chapters.slice(Math.max(0, targetIndex - previousCount), targetIndex).map(ch => ch.title) : [];
       const contextHint = targetIndex < 0
         ? "請先選取章節；審稿時會自動帶入前文章節尾段對照跨章節連貫性。"
         : targetIndex === 0
@@ -4137,7 +4058,6 @@
       }).join("");
       const renderTicket = ticket => {
         const done = resolved.includes(ticket.id);
-        const quoteUnverified = Boolean(ticket.quote) && ticket.quote_verified === false;
         return `<div class="ticket ${done ? "resolved" : ""}">
           <div class="ticket-head">
             <input type="checkbox" data-ticket-id="${ticket.id}" ${done ? "checked disabled" : "checked"} aria-label="選取退修點 ${ticket.id}">
@@ -4148,7 +4068,7 @@
             ${done ? `<span class="badge final">已局部重寫</span>` : ""}
             <span class="ticket-loc">${esc(ticket.location || "未標位置")}</span>
           </div>
-          ${ticket.quote ? `<div class="ticket-quote ${quoteUnverified ? "unverified" : ""}">「${esc(ticket.quote)}」${quoteUnverified ? `<span class="quote-warn">引用未見於正文，已改以段落位置定位</span>` : ""}</div>` : ""}
+          ${ticket.quote ? `<div class="ticket-quote">「${esc(ticket.quote)}」</div>` : ""}
           <div class="ticket-line"><b>問題：</b>${esc(ticket.issue || "—")}</div>
           <div class="ticket-line"><b>修改指令：</b>${esc(ticket.instruction || "—")}</div>
         </div>`;
@@ -4528,7 +4448,7 @@
               <b>模型選擇：</b>優先 4B（Q4_K_M / Q6_K），檔案小於 4.2GB 最穩；若跑 9B 量化版，務必將 ctx 降到 4096。<br><br>
               <b>建議參數：</b>ctx-size 4096~8192、ngl 999、temp 0.75~0.85、repeat 1.1、top-p 0.92。<br><br>
               <b>寫作策略：</b>每次 600–1,200 字分段續寫；不滿意就點「還原生成前」重抽，不要硬改爛稿。<br><br>
-              <b>當機排除：</b>逾時或 OOM 時，先到「模型與 API」點「省顯存 4K」預設，再把單次篇幅改為 600 字。
+              <b>當機排除：</b>逾時或 OOM 時，先到「模型與硬體」點「省顯存 4K」預設，再把單次篇幅改為 600 字。
             </div>
           </div>
         </article>
@@ -5059,7 +4979,7 @@
         <div class="team-edit-head">
           <div class="member-avatar">＋</div>
           <div style="flex:1;min-width:0">
-            <div class="member-name">招聘新進人員 <span class="badge open">NEW HIRE</span></div>
+            <div class="member-name">招聘新進人員 <span class="badge open">新成員</span></div>
             <div class="member-role">填寫成員資料與職務設定，送出後即正式加入工作室編制；人格欄位作為受控的內在工作風格參與生成與審稿，口頭禪會先遮蔽且禁止外洩到交付內容。</div>
           </div>
         </div>
@@ -5226,10 +5146,10 @@
       const llama = engine.llama || {};
       const stats = engine.stats || null;
       const tips = engine.tips || [];
-      const api = apiSettingsInfo();
-      const apiActive = api.enabled;
-      const mode = apiActive ? (api.ready ? "外部 API 就緒" : "外部 API 未就緒") : (est.mode || "—");
-      const modeClass = apiActive ? (api.ready ? "" : " off") : mode.includes("就緒") || mode.includes("全 GPU") ? "" : mode.includes("混合") ? " mix" : " off";
+      const mode = est.mode || "—";
+      const modeClass = mode.includes("就緒") || mode.includes("全 GPU") ? "" : mode.includes("混合") ? " mix" : " off";
+      const gemini = engine.gemini || {};
+      const llamaServer = engine.llama_server || {};
       const pct = (used, total) => total > 0 ? Math.min(100, Math.max(0, Math.round((used / total) * 100))) : 0;
       const vramTotal = Number(hw.vram_total_mb || 0);
       const vramFree = Number(hw.vram_free_mb || 0);
@@ -5251,8 +5171,8 @@
           <div class="engine-title">
             <div class="engine-mark">AI</div>
             <div>
-              <h2>${apiActive ? "AI 外部 API 引擎面板" : "AI 本機引擎遙測面板"}</h2>
-              <p>${apiActive ? `外部 OpenAI 相容 API；生成、檢討與修訂共用 ${esc(api.model || "外部模型")}（${esc(api.host || "外部 API")}）` : "本機 llama-cli 單次推論；生成、檢討與修訂共用同一個已選模型"}</p>
+              <h2>AI 雙引擎遙測面板</h2>
+              <p>Gemini 雲端 API ＋ 本機 llama-server 常駐模式（支援 KV Cache 重用）</p>
             </div>
           </div>
           <div class="engine-mode${modeClass}">${esc(mode)}</div>
@@ -5278,15 +5198,15 @@
           </div>
         </div>
         <div class="engine-fit">
-          ${apiActive ? `<span class="engine-chip"><em>外部 API</em><b>${api.ready ? `${esc(api.model || "未設定模型")} · ${esc(api.host || "外部 API")}` : "設定未完成"}</b></span>` : ""}
-          <span class="engine-chip"><em>模型</em><b>${model.exists ? esc(model.name || "未選擇") : (model.path ? `檔案不存在：${esc(model.name || model.path)}` : "未選擇")}</b></span>
-          ${model.exists && model.size_mb ? `<span class="engine-chip"><em>權重</em><b>${model.size_mb} MB${model.quant ? ` · ${esc(model.quant)}` : ""}</b></span>` : ""}
+          <span class="engine-chip"><em>Gemini</em><b>${gemini.configured ? `已就緒 · ${esc(gemini.model || "gemini-helium")}` : "待設定 GEMINI_API_KEY"}</b></span>
+          <span class="engine-chip"><em>llama-server</em><b>${llamaServer.online ? `在線 · ${Number(llamaServer.latency_ms || 0)} ms` : `離線（${esc(llamaServer.status || "offline")}）`}</b></span>
+          <span class="engine-chip"><em>模型</em><b>${esc(model.name || llamaServer.model || "未選擇")}</b></span>
+          ${model.size_mb ? `<span class="engine-chip"><em>權重</em><b>${model.size_mb} MB${model.quant ? ` · ${esc(model.quant)}` : ""}</b></span>` : ""}
           ${model.architecture ? `<span class="engine-chip"><em>結構</em><b>${esc(model.architecture)}${model.layers ? ` · ${model.layers} 層` : ""}${model.head_count && model.head_count_kv ? ` · GQA ${model.head_count_kv}/${model.head_count}` : ""}</b></span>` : ""}
-          ${model.exists && model.size_mb ? `<span class="engine-chip"><em>KV cache 8K</em><b>f16 ${est.kv_f16_8k_mb || 0} MB / q8_0 ${est.kv_q8_8k_mb || 0} MB</b></span>` : ""}
+          ${model.size_mb ? `<span class="engine-chip"><em>KV cache 8K</em><b>f16 ${est.kv_f16_8k_mb || 0} MB / q8_0 ${est.kv_q8_8k_mb || 0} MB</b></span>` : ""}
           ${est.total_at_recommended_mb ? `<span class="engine-chip"><em>建議總需求</em><b>${est.total_at_recommended_mb} MB</b></span>` : ""}
           <span class="engine-chip"><em>llama-cli</em><b>${esc((llama.found || llama.available) ? (llama.version || "已安裝") : "未安裝")}</b></span>
         </div>
-        ${apiActive && !api.ready ? `<div class="engine-reason" style="color:#b4534b;margin-top:10px">外部 API 設定未完成：${esc(api.error || "請在上方 API 卡片補齊設定")}</div>` : ""}
         ${showRec ? `<div class="engine-reason"><b>${esc(mode)}</b> · 建議 ctx ${rec.ctx_size}、${rec.gpu_layers >= 900 ? "全部層" : `${rec.gpu_layers} 層`} 卸載到 GPU、KV cache ${esc(rec.cache_type_k || "f16")}、${rec.threads} 執行緒、Flash Attention ${esc(rec.flash_attn || "auto")}</div>
         <div class="engine-fit" style="margin-top:10px">
           <span class="engine-chip"><em>-ngl</em><b>${rec.gpu_layers}</b></span>
@@ -5313,8 +5233,21 @@
     }
 
     function integrationsPage() {
+      const activeEngine = state.settings.ai_engine === "local" ? "local" : "gemini";
+      const geminiModel = state.settings.gemini_model || "gemini-helium";
+      const localBackend = state.settings.local_backend === "cli" ? "cli" : "server";
+      const llamaServerUrl = state.settings.llama_server_url || "http://127.0.0.1:8080";
+      const llamaServerPath = state.settings.llama_server_path || "";
+      const llamaServerAutostart = Boolean(state.settings.llama_server_autostart);
+      const geminiInfo = state.engine?.gemini || {};
+      const geminiReady = Boolean(geminiInfo.configured ?? state.aiStatus?.gemini_configured);
+      const routingRows = Array.isArray(geminiInfo.routing) ? geminiInfo.routing : [];
+      const serverInfo = state.engine?.llama_server || {};
+      const serverOnline = Boolean(serverInfo.online ?? state.aiStatus?.llama_server_online);
+      const managedPid = serverInfo.managed_pid || null;
+      const testResult = state.aiTestResult;
+
       const model = state.settings.model_path || "";
-      const modelInfo = state.engine?.model || {};
       const vault = state.settings.vault_path || "";
       const llamaCli = state.settings.llama_cli_path || "";
       const gpuLayers = Number.isInteger(state.settings.gpu_layers) ? state.settings.gpu_layers : 999;
@@ -5331,64 +5264,75 @@
       const cacheK = state.settings.cache_type_k || "auto";
       const cacheV = state.settings.cache_type_v || "auto";
       const engineSelect = (id, value, options) => `<select id="${id}" class="select-input">${options.map(([val, label]) => `<option value="${val}" ${String(value) === String(val) ? "selected" : ""}>${label}</option>`).join("")}</select>`;
-      const api = apiSettingsInfo();
 
-      const engineNotice = !api.enabled && model && modelInfo.exists === false
-        ? `<div class="integration-note warn" style="margin-bottom:14px">目前設定的模型檔案不存在（<code>${esc(model.split(/[\\/]/).pop() || model)}</code>），生成與檢討會失敗；請從下方「GGUF 本機模型」清單選用現有模型。</div>`
-        : "";
-      const apiPresets = [
-        ["openai", "OpenAI"],
-        ["openrouter", "OpenRouter"],
-        ["deepseek", "DeepSeek"],
-        ["gemini", "Gemini（OpenAI 相容）"],
-        ["groq", "Groq"],
-        ["ollama", "Ollama 本機"],
-        ["lmstudio", "LM Studio"],
-      ];
-      const apiBadgeClass = api.enabled ? (api.ready ? "final" : "review") : "";
-      const apiBadgeLabel = api.enabled ? (api.ready ? "外部 API 就緒" : "外部 API 設定未完成") : "目前使用本機引擎";
-      const apiKeyPlaceholder = api.keySet
-        ? `已儲存 ${api.hint}（留空沿用同端點 Key）`
-        : "sk-...（本機 Ollama／LM Studio 可留空）";
-      const apiCard = `<section class="card integration-card" id="api-card" style="margin-bottom:16px">
-        <div class="integration-heading"><div class="integration-mark">✦</div><div><h2>外部 API 與 API Key</h2><p>OpenAI 相容 Chat Completions：OpenAI、OpenRouter、DeepSeek、Gemini、Groq、Ollama、LM Studio</p></div></div>
-        <div class="chip-row" style="margin-bottom:10px;align-items:center">
-          <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;cursor:pointer"><input id="api-enabled" type="checkbox" ${api.enabled ? "checked" : ""}> 啟用外部 API</label>
-          <span class="badge ${apiBadgeClass}">${apiBadgeLabel}</span>
-          <span class="hint">停用時使用本機 llama-cli；啟用後生成、檢討與修訂共用此端點。</span>
+      const dualEngineCard = `<section class="card dual-engine-card">
+        <div class="dual-engine-head">
+          <div>
+            <div class="eyebrow">DUAL ENGINE ROUTER</div>
+            <h2>雙引擎調度中心</h2>
+            <p>自由切換雲端 Gemini 雙層路由或本機 llama-server 常駐模式；創作資料始終保留在工作室。</p>
+          </div>
+          <div class="engine-dot ${activeEngine === "gemini" ? (geminiReady ? "ok" : "warn") : (serverOnline || (localBackend === "cli" && model) ? "ok" : "warn")}">
+            <i></i>${activeEngine === "gemini" ? (geminiReady ? "目前使用：Gemini 雲端" : "目前使用：Gemini（待設金鑰）") : localBackend === "server" ? (serverOnline ? "目前使用：llama-server 常駐" : "目前使用：llama-server（離線）") : "目前使用：llama-cli 單次啟動"}
+          </div>
         </div>
-        <div class="chip-row" style="margin-bottom:10px">
-          <span class="hint">快速帶入：</span>
-          ${apiPresets.map(([id, label]) => `<button type="button" class="chip" data-action="fill-api-preset" data-api-preset="${id}">${label}</button>`).join("")}
+        <div class="dual-engine-switch">
+          <button type="button" class="engine-choice ${activeEngine === "gemini" ? "active" : ""}" data-action="switch-engine-gemini" ${state.busy ? "disabled" : ""}>
+            <strong>Gemini 雲端 API <span class="engine-dot ${geminiReady ? "ok" : "warn"}"><i></i>${geminiReady ? "已就緒" : "待設金鑰"}</span></strong>
+            <span>伺服器端部門級路由＋結構化 JSON 審稿，適合長章生成與多陪審員複核。</span>
+          </button>
+          <button type="button" class="engine-choice ${activeEngine === "local" ? "active" : ""}" data-action="switch-engine-local" ${state.busy ? "disabled" : ""}>
+            <strong>本機 llama-server / llama-cli <span class="engine-dot ${serverOnline ? "ok" : "warn"}"><i></i>${serverOnline ? `在線 ${Number(serverInfo.latency_ms || 0)}ms` : (localBackend === "cli" && model ? "CLI 就緒" : "離線")}</span></strong>
+            <span>連接常駐 llama-server 可重用 KV Cache 大幅加速續寫；亦可選用 llama-cli 單次啟動。</span>
+          </button>
         </div>
-        <div class="gen-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-          <label class="field">API Base URL<input id="api-base-url" class="text-input" placeholder="https://api.openai.com/v1" value="${esc(api.base)}" autocomplete="off" spellcheck="false"></label>
-          <label class="field">模型名稱<input id="api-model" class="text-input" placeholder="gpt-4o-mini / deepseek-chat / gemini-2.5-flash" value="${esc(api.model)}" autocomplete="off" spellcheck="false"></label>
+        <div class="dual-engine-panes">
+          <div class="engine-subbox ${activeEngine === "gemini" ? "active" : ""}">
+            <div class="engine-subbox-head">
+              <span>Gemini 雲端雙層路由</span>
+              <span class="badge ${geminiReady ? "final" : "review"}">${geminiReady ? "金鑰已設定" : "未偵測金鑰"}</span>
+            </div>
+            <label class="field">主力模型${engineSelect("gemini-model", geminiModel, [["gemini-helium", "gemini-helium（高品質主力・推薦）"], ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite（高速輕量）"]])}</label>
+            <div class="route-grid">
+              ${(routingRows.length ? routingRows : [
+                { department: "企劃部・總編", model: geminiModel, thinking_level: "high" },
+                { department: "創作部・主筆", model: geminiModel, thinking_level: "medium" },
+                { department: "資料部・設定師", model: "gemini-3.5-flash-lite", thinking_level: "low" },
+                { department: "品管部・責編", model: geminiModel, thinking_level: "high" },
+              ]).map(r => `<div class="route-item"><b>${esc(r.department || "部門")}${r.title ? `・${esc(r.title)}` : ""}</b><span>${esc(r.model || geminiModel)}${r.thinking_level ? ` · ${esc(r.thinking_level)}` : ""}</span></div>`).join("")}
+            </div>
+            <div class="integration-note" style="margin-top:10px">金鑰由伺服器端 <code>GEMINI_API_KEY</code> 安全提供。若尚未設定，請到 AI Studio 的 <strong>Settings &gt; Secrets</strong> 新增，本介面不存放金鑰。</div>
+          </div>
+          <div class="engine-subbox ${activeEngine === "local" ? "active" : ""}">
+            <div class="engine-subbox-head">
+              <span>本機 llama-server 常駐模式</span>
+              <span class="badge ${serverOnline ? "final" : "review"}">${serverOnline ? `已連線${serverInfo.model ? ` · ${esc(String(serverInfo.model).slice(0, 18))}` : ""}` : "未連線"}</span>
+            </div>
+            <label class="field">本機推論模式${engineSelect("local-backend", localBackend, [["server", "llama-server 常駐 HTTP（KV Cache 重用・推薦）"], ["cli", "llama-cli 單次啟動（相容模式）"]])}</label>
+            <label class="field" style="margin-top:8px">llama-server 位址<input id="llama-server-url" class="text-input" placeholder="http://127.0.0.1:8080" value="${esc(llamaServerUrl)}"></label>
+            <label class="field" style="margin-top:8px">llama-server 執行檔路徑（可選，供自動／手動啟動）<input id="llama-server-path" class="text-input" placeholder="留空則使用系統 PATH 中的 llama-server" value="${esc(llamaServerPath)}"></label>
+            <label class="engine-check"><input id="llama-server-autostart" type="checkbox" ${llamaServerAutostart ? "checked" : ""}> 生成時若偵測離線，自動以已選 GGUF 啟動本機 llama-server</label>
+            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+              <button type="button" class="button secondary small" data-action="start-llama-server" ${state.busy ? "disabled" : ""}>${managedPid ? `llama-server 執行中 (PID ${managedPid})` : "啟動 llama-server"}</button>
+              ${managedPid ? `<button type="button" class="button ghost small" data-action="stop-llama-server" ${state.busy ? "disabled" : ""}>停止服務</button>` : ""}
+            </div>
+            ${serverInfo.last_error ? `<div class="integration-note warn" style="margin-top:8px">${esc(serverInfo.last_error)}</div>` : `<div class="integration-note" style="margin-top:8px">本機啟動範例：<code>llama-server -m model.gguf -c 8192 -ngl 99 --port 8080</code></div>`}
+          </div>
         </div>
-        <div class="chip-row" style="margin-top:8px;align-items:center">
-          <button type="button" class="button secondary small" data-action="fetch-api-models" ${state.busy ? "disabled" : ""}>取得模型清單</button>
-          <select id="api-model-select" class="text-input" style="display:none;max-width:320px;padding:6px 8px" aria-label="選擇外部 API 模型"></select>
-          <span class="hint" id="api-models-hint">可向端點查詢 /models 並從清單帶入模型名稱。</span>
+        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="button primary small" data-action="save-ai-engine" ${state.busy ? "disabled" : ""}>儲存雙引擎設定</button>
+          <button type="button" class="button secondary small" data-action="test-ai-engine" ${state.busy ? "disabled" : ""}>測試目前引擎連線</button>
+          <button type="button" class="button ghost small" data-action="refresh-engine" ${state.busy ? "disabled" : ""}>重新偵測狀態</button>
         </div>
-        <label class="field" style="margin-top:10px">API Key<input id="api-key" class="text-input" type="password" placeholder="${esc(apiKeyPlaceholder)}" autocomplete="new-password" spellcheck="false"></label>
-        ${api.enabled && !api.ready ? `<div class="integration-note warn" style="margin-top:10px">外部 API 尚未就緒：${esc(api.error || "請補齊 Base URL、模型名稱與 API Key")}</div>` : ""}
-        <div class="integration-note" style="margin-top:10px">API Key 只儲存在本機 <code>studio-data/settings.json</code>（已被 git 忽略），不會回傳到瀏覽器或寫進日誌；留空會沿用以同端點儲存的 Key，更換端點主機時舊 Key 不會沿用，需重新填入。若外部 API 設定不完整，生成、檢討與修訂會直接報錯，不會默默切回本機模型。</div>
-        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-          <button class="button small" data-action="save-api" ${state.busy ? "disabled" : ""}>儲存 API 設定</button>
-          <button class="button secondary small" data-action="test-api" ${state.busy ? "disabled" : ""}>測試連線</button>
-          ${api.keySet ? `<button class="button ghost small" data-action="clear-api-key" ${state.busy ? "disabled" : ""}>清除 API Key</button>` : ""}
-          ${api.enabled ? `<button class="button ghost small" data-action="disable-api" ${state.busy ? "disabled" : ""}>停用並切回本機</button>` : ""}
-        </div>
-        <div id="api-test-result" class="integration-note" style="display:none;margin-top:10px"></div>
+        ${testResult ? `<div class="engine-test-box ${testResult.ok ? "ok" : "err"}">${testResult.ok ? `<b>連線成功</b> · 引擎：${esc(testResult.engine)} · 模型：${esc(testResult.model || "—")} · 延遲：${Number(testResult.latency_ms || 0)} ms${testResult.eval_tokens_per_sec ? ` · ${Number(testResult.eval_tokens_per_sec).toFixed(1)} tok/s` : ""}${testResult.reply ? `<br>回覆：「${esc(testResult.reply)}」` : ""}` : `<b>連線失敗</b>：${esc(testResult.error || "未知錯誤")}`}</div>` : ""}
       </section>`;
 
       return heading(
-        "AI Engine · 模型、API Key 與硬體",
-        api.enabled ? "外部 API 已啟用：生成、檢討與修訂共用同一個外部模型。" : "本機 llama-cli 推論，或啟用外部 OpenAI 相容 API。",
-        "管理外部 API Key、本機 GGUF 模型、llama-cli 路徑與 GPU／VRAM 調校；API Key 只留在本機，不返回瀏覽器。"
+        "Dual Engine · 雙引擎與硬體",
+        "雲端 Gemini 與本機 llama-server 自由切換。",
+        "支援伺服器端 Gemini 部門級雙層路由與本機 llama-server 常駐 HTTP（KV Cache 重用）雙引擎，並保留 llama-cli 與 GGUF 硬體調校。"
       ) +
-      apiCard +
-      engineNotice +
+      dualEngineCard +
       enginePanel() +
       `<div class="grid integration-grid">
         <section class="card integration-card">
@@ -5396,7 +5340,7 @@
           <div class="model-drop">
             <div>
               <strong>${model ? esc(model.split(/[\\/]/).pop()) : "尚未選擇本機模型"}</strong>
-              <span>${model ? (modelInfo.exists === false ? "目前設定的檔案不存在 · 請從清單重新選用" : (api.enabled ? "外部 API 啟用中；此本機模型保留供切回使用" : "目前啟用中 · 引擎已偵測 GPU／VRAM／KV cache 需求")) : "引擎會依 GPU VRAM 自動估算可完整載入的模型與 ctx"}</span>
+              <span>${model ? "目前啟用中 · 引擎已偵測 GPU／VRAM／KV cache 需求" : "引擎會依 GPU VRAM 自動估算可完整載入的模型與 ctx"}</span>
             </div>
           </div>
           ${state.models.length ? `
@@ -5521,264 +5465,6 @@
       </div>`;
     }
 
-    // ---------------------------------------------------------------------
-    // 職員聊天室：角色扮演對話（依作品分別儲存，不寫入稿件）
-    // ---------------------------------------------------------------------
-    function chatRoomsSorted() {
-      return [...(state.chatRooms || [])].sort((a, b) => (b.updated || 0) - (a.updated || 0));
-    }
-
-    function ensureChatRoom() {
-      const rooms = state.chatRooms || [];
-      let room = rooms.find(item => item.id === state.chatRoomId) || null;
-      if (!room && rooms.length) {
-        room = chatRoomsSorted()[0];
-        state.chatRoomId = room.id;
-      }
-      if (!room) state.chatRoomId = null;
-      return room;
-    }
-
-    function chatMessageHtml(message) {
-      const isUser = message.role === "user";
-      const name = message.member_name || (isUser ? "老闆" : "職員");
-      const title = message.member_title || "";
-      const time = esc(formatSnapTime(message.at));
-      if (isUser) {
-        return `<div class="chat-msg user"><div class="chat-avatar-user">我</div><div class="chat-msg-body"><div class="chat-msg-meta"><strong>老闆</strong><span>${time}</span></div><div class="chat-bubble">${esc(message.content)}</div></div></div>`;
-      }
-      return `<div class="chat-msg"><div class="member-avatar">${esc((name || "?").slice(0, 1))}</div><div class="chat-msg-body"><div class="chat-msg-meta"><strong>${esc(name)}</strong>${title ? `<span class="chat-msg-title">${esc(title)}</span>` : ""}<span>${time}</span></div><div class="chat-bubble">${esc(message.content)}</div></div></div>`;
-    }
-
-    function chatPendingHtml(room) {
-      const pending = state.chatPending;
-      if (!pending || pending.roomId !== room.id) return "";
-      const names = (pending.participants || []).map(id => teamMember(id)?.name).filter(Boolean);
-      const nameText = names.join("、") || "職員";
-      return chatMessageHtml({ role: "user", member_name: "老闆", content: pending.content, at: pending.at }) +
-        `<div class="chat-msg"><div class="member-avatar">${esc(nameText.slice(0, 1) || "？")}</div><div class="chat-msg-body"><div class="chat-msg-meta"><strong>${esc(nameText)}</strong></div><div class="chat-typing"><span class="chat-dots"><i></i><i></i><i></i></span>正在思考怎麼回覆…</div></div></div>`;
-    }
-
-    function chatPage() {
-      const rooms = chatRoomsSorted();
-      const room = ensureChatRoom();
-      const team = state.team || [];
-      const newButton = `<button class="button" data-action="chat-new-room" ${state.chatSending ? "disabled" : ""}>＋ 開新聊天室</button>`;
-      const roomsHtml = rooms.length ? rooms.map(item => {
-        const participants = (item.participants || []).map(id => team.find(member => member.id === id)).filter(Boolean);
-        const names = participants.map(member => member.name).join("、") || "尚無與會職員";
-        const last = (item.messages || [])[(item.messages || []).length - 1];
-        const preview = last ? `${last.role === "user" ? "老闆" : (last.member_name || "職員")}：${last.content}` : "還沒有訊息，先向職員打個招呼吧。";
-        return `<button type="button" class="chat-room-item${room && item.id === room.id ? " active" : ""}" data-action="chat-select" data-id="${esc(item.id)}">
-          <div class="chat-room-title">${esc(item.title || "未命名聊天室")}</div>
-          <div class="chat-room-meta"><span>${esc(names)}</span><span>${esc(formatSnapTime(item.updated || item.created))}</span></div>
-          <div class="chat-room-preview">${esc(preview)}</div>
-        </button>`;
-      }).join("") : `<div class="chat-rooms-empty">還沒有聊天室。<br>按「開新聊天室」，把 1–4 位職員拉進來聊。</div>`;
-
-      let shellHtml = "";
-      if (!room) {
-        shellHtml = `<section class="chat-shell"><div class="chat-empty"><strong>開一間職員聊天室</strong>把總編、主筆、設定師或讀者拉進聊天室，用他們各自的角色語氣陪你聊劇情、試對白、推走向或單純吐槽卡關。<br>聊天室依作品分開儲存，回覆不會寫入章節或改動稿件。<br><button class="button small" style="margin-top:12px" data-action="chat-new-room" ${state.chatSending ? "disabled" : ""}>＋ 開新聊天室</button></div></section>`;
-      } else {
-        const rawParticipants = room.participants || [];
-        const participants = rawParticipants.map(id => team.find(member => member.id === id)).filter(Boolean);
-        const missingCount = rawParticipants.length - participants.length;
-        const chips = participants.map(member => `<span class="chat-participant-chip"><span class="member-avatar">${esc((member.name || "?").slice(0, 1))}</span>${esc(member.name)} <small>${esc(member.title || "")}</small></span>`).join("") +
-          (missingCount > 0 ? `<span class="chat-participant-chip" style="border-color:#e6c4c0;color:var(--danger)">${missingCount} 位成員已不在編制</span>` : "") ||
-          `<span class="chat-participant-chip" style="border-color:#e6c4c0;color:var(--danger)">尚無可回覆的職員，請編輯成員</span>`;
-        const messages = room.messages || [];
-        const pendingHtml = chatPendingHtml(room);
-        const messagesHtml = messages.length || pendingHtml
-          ? `${messages.map(chatMessageHtml).join("")}${pendingHtml}`
-          : `<div class="chat-empty"><strong>${esc(room.title || "聊天室")}</strong>${participants.length ? `${esc(participants.map(member => member.name).join("、"))} 已經在聊天室裡等你開話題。<br>可以聊：「這段轉折怎麼寫比較不突兀？」或「用你的語氣唸一遍這句台詞。」` : "聊天室裡的職員都已不在編制中，請按「名稱／成員」重新選擇與會職員。"}</div>`;
-        const locked = state.chatSending || !participants.length;
-        const canSend = !locked && Boolean(state.chatDraft.trim());
-        const hint = state.chatSending
-          ? "職員回覆中，請稍候…"
-          : participants.length
-            ? "Enter 送出・Shift+Enter 換行；回覆由目前 AI 引擎依職員角色扮演生成，不會寫入稿件。"
-            : "沒有可回覆的職員，請先按「名稱／成員」調整名單。";
-        shellHtml = `<section class="chat-shell">
-          <div class="chat-head">
-            <div style="min-width:0">
-              <h2 class="chat-title">${esc(room.title || "未命名聊天室")}</h2>
-              <div class="chat-participants">${chips}</div>
-            </div>
-            <div class="chat-head-actions">
-              <button type="button" class="button secondary small" data-action="chat-edit-room" data-id="${esc(room.id)}" ${state.chatSending ? "disabled" : ""}>名稱／成員</button>
-              <button type="button" class="button ghost small" data-action="chat-delete-room" data-id="${esc(room.id)}" ${state.chatSending ? "disabled" : ""}>刪除</button>
-            </div>
-          </div>
-          <div class="chat-messages" id="chat-messages">${messagesHtml}</div>
-          <div class="chat-compose">
-            <textarea id="chat-input" maxlength="4000" placeholder="對 ${esc(participants.map(member => member.name).join("、") || "職員")} 說點什麼…" ${locked ? "disabled" : ""}>${esc(state.chatDraft)}</textarea>
-            <div class="chat-compose-foot">
-              <span class="hint">${hint}</span>
-              <button type="button" class="button" data-action="chat-send" ${canSend ? "" : "disabled"}>${state.chatSending ? "回覆中…" : "送出訊息"}</button>
-            </div>
-          </div>
-        </section>`;
-      }
-
-      return heading(
-        "Room · 職員聊天室",
-        "把職員拉進聊天室，角色扮演聊出下一章。",
-        "選 1–4 位工作室職員組成聊天室，讓總編、主筆、設定師與讀者用各自的人格語氣和你對話：聊走向、試對白、討論角色動機，或請他們用角色口吻演一段。回覆由目前 AI 引擎依職員設定生成，會參考作品標題、故事聖經關鍵字節錄與近期對話；聊天室依作品分開儲存，內容不會寫入章節或改動稿件。",
-        newButton
-      ) + `<div class="chat-layout">
-        <aside class="chat-rooms">
-          <div class="chat-rooms-head"><strong>聊天室</strong><span>${rooms.length} 間</span></div>
-          <div class="chat-rooms-list">${roomsHtml}</div>
-        </aside>
-        ${shellHtml}
-      </div>`;
-    }
-
-    function openChatRoomModal(editId = "") {
-      if (state.chatSending) return toast("職員正在回覆中，請稍候。", true);
-      const team = state.team || [];
-      if (!team.length) return toast("工作室目前沒有職員，請先到「工作室編制」確認名單。", true);
-      const editing = editId ? (state.chatRooms || []).find(room => room.id === editId) : null;
-      if (editId && !editing) return toast("找不到這個聊天室（可能已被刪除）。", true);
-      const checked = new Set(editing ? (editing.participants || []) : [team[0].id]);
-      const modal = document.createElement("div");
-      modal.className = "modal-bg";
-      modal.innerHTML = `<form class="modal" id="chat-room-form" style="width:min(540px,100%)">
-        <h2>${editing ? "編輯聊天室" : "開新聊天室"}</h2>
-        <p>${editing ? "可調整聊天室名稱與與會職員；已建立的對話紀錄會保留。" : "選 1–4 位職員成立新的角色扮演聊天室。名稱留空時，會用第一則訊息自動命名。"}</p>
-        <label class="field">聊天室名稱${editing ? "" : "（選填）"}<input class="text-input" name="title" maxlength="80" value="${esc(editing ? editing.title || "" : "")}" placeholder="${editing ? "輸入聊天室名稱" : "留空自動命名"}"></label>
-        <div class="field">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>與會職員（1–4 位）</span><span class="chat-modal-count" id="chat-member-count">${checked.size}/4</span></div>
-          <div class="chat-modal-members">
-            ${team.map(member => `<label class="chat-modal-member"><input type="checkbox" value="${esc(member.id)}" ${checked.has(member.id) ? "checked" : ""}><span class="member-avatar">${esc((member.name || "?").slice(0, 1))}</span><span class="chat-modal-info"><b>${esc(member.name)}</b><small>${esc(member.title || "")}${member.department ? `・${esc(member.department)}` : ""}</small></span></label>`).join("")}
-          </div>
-        </div>
-        <div class="modal-actions"><button type="button" class="button secondary" data-close>取消</button><button class="button" type="submit">${editing ? "儲存變更" : "建立聊天室"}</button></div>
-      </form>`;
-      document.body.append(modal);
-      const boxes = [...modal.querySelectorAll('input[type="checkbox"]')];
-      boxes.forEach(box => box.addEventListener("change", () => {
-        let count = boxes.filter(item => item.checked).length;
-        if (count > 4) {
-          box.checked = false;
-          count = boxes.filter(item => item.checked).length;
-          toast("一間聊天室最多 4 位職員，讓對話保持清晰。", true);
-        }
-        const countEl = modal.querySelector("#chat-member-count");
-        if (countEl) countEl.textContent = `${count}/4`;
-      }));
-      modal.querySelector("[data-close]").onclick = () => modal.remove();
-      modal.onclick = event => { if (event.target === modal) modal.remove(); };
-      modal.querySelector('input[name="title"]')?.focus();
-      modal.querySelector("form").onsubmit = async event => {
-        event.preventDefault();
-        const title = String(new FormData(event.currentTarget).get("title") || "").trim();
-        const participants = boxes.filter(item => item.checked).map(item => item.value);
-        if (!participants.length) return toast("請至少選擇一位與會職員。", true);
-        if (participants.length > 4) return toast("一間聊天室最多 4 位職員。", true);
-        if (editing && !title) return toast("聊天室名稱不可空白。", true);
-        const submit = modal.querySelector('.modal-actions button[type="submit"]');
-        if (submit) submit.disabled = true;
-        try {
-          const result = editing
-            ? await api(`/api/chat/rooms/${encodeURIComponent(editing.id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, participants }) })
-            : await api("/api/chat/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, participants }) });
-          state.chatRooms = result.rooms || state.chatRooms;
-          if (result.room) state.chatRoomId = result.room.id;
-          if (!editing) state.chatDraft = "";
-          modal.remove();
-          render();
-          focusChatInput();
-          toast(editing ? "聊天室已更新。" : `已建立聊天室「${result.room?.title || ""}」。`);
-        } catch (error) {
-          if (submit) submit.disabled = false;
-          toast(error.message || "聊天室儲存失敗", true);
-        }
-      };
-    }
-
-    async function deleteChatRoom(button, id) {
-      if (state.chatSending) return toast("職員正在回覆中，請稍候。", true);
-      const room = (state.chatRooms || []).find(item => item.id === id);
-      if (!room) return;
-      const count = (room.messages || []).length;
-      if (!window.confirm(`要刪除聊天室「${room.title || "未命名聊天室"}」嗎？${count ? `裡面的 ${count} 則訊息會一併移除，` : ""}無法復原。`)) return;
-      if (button) button.disabled = true;
-      try {
-        const result = await api(`/api/chat/rooms/${encodeURIComponent(id)}`, { method: "DELETE" });
-        state.chatRooms = result.rooms || [];
-        if (state.chatRoomId === id) {
-          state.chatRoomId = chatRoomsSorted()[0]?.id || null;
-          state.chatDraft = "";
-        }
-        render();
-        toast("聊天室已刪除。");
-      } catch (error) {
-        if (button?.isConnected) button.disabled = false;
-        toast(error.message || "刪除失敗", true);
-      }
-    }
-
-    function scrollChatToBottom() {
-      setTimeout(() => {
-        const box = document.getElementById("chat-messages");
-        if (box) box.scrollTop = box.scrollHeight;
-      }, 0);
-    }
-
-    function focusChatInput() {
-      setTimeout(() => {
-        const input = document.getElementById("chat-input");
-        if (!input) return;
-        input.focus();
-        try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
-      }, 0);
-    }
-
-    async function sendChatMessage(button) {
-      if (state.chatSending) return;
-      const room = ensureChatRoom();
-      if (!room) return toast("請先建立聊天室。", true);
-      const input = document.getElementById("chat-input");
-      const content = String(input ? input.value : state.chatDraft).trim();
-      if (!content) return;
-      if (content.length > 4000) return toast("訊息最多 4000 字，請精簡後再送出。", true);
-      const participantIds = (room.participants || []).filter(id => teamMember(id));
-      if (!participantIds.length) return toast("聊天室裡的職員都已不在編制中，請先編輯成員。", true);
-      const bookEpoch = state.bookEpoch;
-      state.chatDraft = "";
-      state.chatSending = true;
-      state.chatPending = { roomId: room.id, content, participants: participantIds, at: Math.floor(Date.now() / 1000) };
-      render();
-      scrollChatToBottom();
-      try {
-        const result = await api(`/api/chat/rooms/${encodeURIComponent(room.id)}/messages`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content, language: state.language || "zh-TW" }),
-        });
-        state.chatSending = false;
-        state.chatPending = null;
-        if (bookEpoch === state.bookEpoch) {
-          state.chatRooms = result.rooms || state.chatRooms;
-          state.chatRoomId = result.room?.id || room.id;
-          render();
-          scrollChatToBottom();
-          focusChatInput();
-        }
-      } catch (error) {
-        state.chatSending = false;
-        state.chatPending = null;
-        if (bookEpoch === state.bookEpoch) {
-          state.chatDraft = content;
-          render();
-          scrollChatToBottom();
-          focusChatInput();
-          toast(`職員回覆失敗，訊息已保留在輸入框：${error.message || "未知錯誤"}`, true);
-        }
-      }
-    }
-
     function render() {
       const pages = {
         home: ["工作室總覽", homePage],
@@ -5789,8 +5475,7 @@
         sop: ["製作看板/SOP", sopPage],
         audit: ["工作室健檢", auditPage],
         team: ["工作室編制", teamPage],
-        chat: ["職員聊天室", chatPage],
-        integrations: ["模型與 API", integrationsPage],
+        integrations: ["模型與硬體", integrationsPage],
         skills: ["Skills 工具箱", skillsPage],
       };
       const [title, page] = pages[state.page] || pages.home;
@@ -5856,7 +5541,7 @@
       document.getElementById("review-chapter-select")?.addEventListener("change", (event) => { state.reviewChapterId = event.target.value; state.selected = event.target.value; state.outlineChapterId = event.target.value; state.review = ""; render(); });
       document.getElementById("outline-chapter-select")?.addEventListener("change", (event) => { syncChapterFocus(event.target.value); render(); });
       document.getElementById("home-focus-chapter")?.addEventListener("change", (event) => { syncChapterFocus(event.target.value); render(); });
-      document.getElementById("mini-studio-stage")?.addEventListener("click", () => { triggerDioramaGust(); toast("風吹過來了！紙鳶飛得更高～"); });
+      document.getElementById("mini-studio-stage")?.addEventListener("click", () => { triggerDioramaGust(); toast("已派發新工作，大家動起來了！"); });
       document.getElementById("mini-studio-mode")?.addEventListener("click", (event) => { event.stopPropagation(); cycleStudioMode(); });
       document.getElementById("cmd-backdrop")?.addEventListener("click", (event) => { if (event.target.id === "cmd-backdrop") closeCommandHub(); });
       document.getElementById("cmd-input")?.addEventListener("input", (event) => {
@@ -6046,23 +5731,6 @@
       }
       document.querySelectorAll("[data-select-model]").forEach(el => el.addEventListener("click", () => quickSelectModel(el.dataset.selectModel, el)));
       document.querySelectorAll("[data-preset]").forEach(el => el.addEventListener("click", () => applyPreset(el.dataset.preset)));
-      if (state.page === "chat") {
-        const chatInput = document.getElementById("chat-input");
-        if (chatInput) {
-          chatInput.addEventListener("input", (event) => {
-            state.chatDraft = event.target.value;
-            const sendBtn = document.querySelector('[data-action="chat-send"]');
-            if (sendBtn && !state.chatSending) sendBtn.disabled = !state.chatDraft.trim();
-          });
-          chatInput.addEventListener("keydown", (event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
-              event.preventDefault();
-              sendChatMessage();
-            }
-          });
-        }
-        scrollChatToBottom();
-      }
       document.querySelectorAll("[data-action]").forEach(el => el.addEventListener("click", () => runAction(el.dataset.action, el)));
       document.querySelectorAll("[data-import-note]").forEach(el => el.addEventListener("click", () => importNote(el.dataset.importNote).catch(error => toast(error.message, true))));
       document.getElementById("chapter-content")?.addEventListener("input", updateWordCount);
@@ -6126,6 +5794,37 @@
         const entry = window.__codexEntries?.[Number(btn.dataset.codexInsert)];
         if (entry) insertCodexText(entry.title);
       }));
+      document.getElementById("codex-memo-input")?.addEventListener("input", (e) => {
+        const memoKey = `studio-memo-${state.activeBookId || "default"}`;
+        localStorage.setItem(memoKey, e.target.value);
+        const hintEl = document.getElementById("codex-memo-hint");
+        if (hintEl) hintEl.textContent = `已存 ${new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" })}`;
+      });
+      document.getElementById("chapter-filter-input")?.addEventListener("input", (e) => {
+        captureEditor();
+        state.chapterFilter = e.target.value;
+        const caret = e.target.selectionStart;
+        render();
+        const next = document.getElementById("chapter-filter-input");
+        if (next) { next.focus(); try { next.setSelectionRange(caret, caret); } catch {} }
+      });
+      document.querySelectorAll("[data-ch-status-filter]").forEach(btn => btn.addEventListener("click", () => {
+        captureEditor();
+        state.chapterStatusFilter = btn.dataset.chStatusFilter;
+        render();
+      }));
+      document.querySelectorAll("[data-font-family]").forEach(btn => btn.addEventListener("click", () => {
+        applyEditorFontFamily(btn.dataset.fontFamily, true);
+        render();
+      }));
+      document.querySelectorAll("[data-line-height]").forEach(btn => btn.addEventListener("click", () => {
+        applyEditorLineHeight(btn.dataset.lineHeight, true);
+        render();
+      }));
+      document.querySelectorAll("[data-canvas-theme-pick]").forEach(btn => btn.addEventListener("click", () => {
+        applyCanvasTheme(btn.dataset.canvasThemePick, true);
+        render();
+      }));
       document.querySelectorAll("[data-char-tpl]").forEach(btn => btn.addEventListener("click", () => {
         const tpl = CHARACTER_TEMPLATES[Number(btn.dataset.charTpl)];
         if (!tpl) return;
@@ -6164,6 +5863,7 @@
         if (statEl) statEl.textContent = `${stats.chars.toLocaleString()} 字 · 本次 ${delta >= 0 ? `+${delta}` : delta} 字 · 對話 ${stats.dialoguePct}%`;
         const dotEl = document.getElementById("focus-save-dot");
         if (dotEl) { dotEl.classList.add("dirty"); dotEl.title = "有未儲存修改"; }
+        scheduleAutoSave();
       };
       focusArea?.addEventListener("input", syncFocusDraft);
       focusTitle?.addEventListener("input", syncFocusDraft);
@@ -6195,6 +5895,7 @@
       }
       if (pacing) pacing.innerHTML = renderPacingStripHtml(content);
       markDirty();
+      scheduleAutoSave();
     }
 
     function captureEditor() {
@@ -6223,24 +5924,6 @@
 
     function stripChapterHeading(content) {
       return (content || "").replace(/^#.*(?:\r?\n)?/, "").trim();
-    }
-
-    function looksLikeBibleText(content) {
-      const text = String(content || "");
-      const sections = ["## 一句話賣點", "## 世界觀", "## 故事基調", "## 主角卡", "## 角色卡", "## 推進模式", "## 商業章節規格", "## 文風與禁忌", "## 章節規格", "## 故事大綱"];
-      const hits = sections.filter(section => text.includes(section)).length;
-      if (hits >= 2) return true;
-      if (hits === 0) return false;
-      const trimmed = text.trimStart();
-      return trimmed.startsWith("# 設定")
-        || trimmed.startsWith("# 故事聖經")
-        || trimmed.split(/\r?\n/).slice(0, 6).some(line => line.trim() === "故事聖經");
-    }
-
-    function chapterIsBibleLike(chapter) {
-      if (!chapter) return false;
-      const draft = state.drafts && state.drafts[chapter.id];
-      return looksLikeBibleText((draft && draft.content) ?? chapter.content ?? "");
     }
 
     function languageOptions(current) {
@@ -6325,31 +6008,25 @@
       if (state.prevChapterId === "none") return null;
       if (state.prevChapterId && state.prevChapterId !== "auto" && state.prevChapterId !== current.id) {
         const picked = state.chapters.find(ch => ch.id === state.prevChapterId);
-        if (picked && !chapterIsBibleLike(picked)) return state.drafts[picked.id] || picked;
+        if (picked) return state.drafts[picked.id] || picked;
       }
       // Prefer exact chapter number match first (solves manual order having 02 before 01!).
       const currentNumber = chapterNumber(current);
       if (currentNumber !== null) {
         const byPrevNum = state.chapters
-          .filter(ch => ch.id !== current.id && !chapterIsBibleLike(ch))
+          .filter(ch => ch.id !== current.id)
           .map(ch => state.drafts[ch.id] || ch)
           .find(ch => chapterNumber(ch) === currentNumber - 1);
         if (byPrevNum) return byPrevNum;
       }
       // Otherwise fall back to the neighbor in current list order.
-      const ordered = sortedChapters()
-        .filter(ch => ch.id === current.id || !chapterIsBibleLike(ch))
-        .map(ch => ({ chapter: ch, draft: state.drafts[ch.id] || ch }));
+      const ordered = sortedChapters().map(ch => ({ chapter: ch, draft: state.drafts[ch.id] || ch }));
       const position = ordered.findIndex(item => item.chapter.id === current.id);
       if (position > 0) return ordered[position - 1].draft;
       return null;
     }
 
     function prevChapterOptions(current) {
-      if (state.prevChapterId && state.prevChapterId !== "auto" && state.prevChapterId !== "none") {
-        const pinned = state.chapters.find(ch => ch.id === state.prevChapterId);
-        if (!pinned || chapterIsBibleLike(pinned)) state.prevChapterId = "auto";
-      }
       const autoPrev = current ? (() => {
         const savedMode = state.prevChapterId;
         state.prevChapterId = "auto";
@@ -6365,10 +6042,6 @@
       state.chapters
         .filter(ch => !current || ch.id !== current.id)
         .forEach(ch => {
-          if (chapterIsBibleLike(ch)) {
-            opts.push(`<option value="" disabled>（不列入前文：${esc(ch.title)} 是故事聖經內容）</option>`);
-            return;
-          }
           opts.push(`<option value="${esc(ch.id)}" ${state.prevChapterId === ch.id ? "selected" : ""}>指定：${esc(ch.title)}</option>`);
         });
       return opts.join("");
@@ -6392,15 +6065,12 @@
           draft: state.drafts[ch.id] || ch,
         }));
         const position = ordered.findIndex((item) => item.chapter.id === current.id);
-        const priorUsable = ordered
-          .slice(0, Math.max(0, position))
-          .filter((item) => !chapterIsBibleLike(item.chapter));
         let previous = [];
-        if (pinned && !chapterIsBibleLike(pinned)) {
+        if (pinned) {
           previous = [{ chapter: pinned, draft: state.drafts[pinned.id] || pinned }];
         } else if (position > 0) {
           const n = Math.max(1, Number(state.settings.context_previous_chapters) || 3);
-          previous = priorUsable.slice(-n);
+          previous = ordered.slice(Math.max(0, position - n), position);
         }
         let used = 0;
         const budgetPrev = Math.floor(ctxLimit * 0.4);
@@ -6435,6 +6105,10 @@
 
     async function runAction(action, button) {
       try {
+        if (action !== "toggle-toolbar-menu" && state.toolbarMenuOpen) {
+          state.toolbarMenuOpen = false;
+          document.querySelector(".toolbar-menu-drop")?.remove();
+        }
         const id = button?.dataset?.id || "";
         const optionId = button?.dataset?.optionId || "";
         if (action === "new-chapter") return createChapter();
@@ -6564,21 +6238,6 @@
         if (action === "cancel-team") { state.teamHiring = false; return render(); }
         if (action === "create-team") return await createTeamMember(button);
         if (action === "delete-team") return await deleteTeamMember(button, id);
-        // 職員聊天室
-        if (action === "chat-new-room") return openChatRoomModal();
-        if (action === "chat-edit-room") return openChatRoomModal(id);
-        if (action === "chat-select") {
-          if (state.chatSending) return toast("職員正在回覆中，請稍候。", true);
-          if (state.chatRoomId !== id) {
-            state.chatRoomId = id;
-            state.chatDraft = "";
-          }
-          render();
-          focusChatInput();
-          return;
-        }
-        if (action === "chat-delete-room") return await deleteChatRoom(button, id);
-        if (action === "chat-send") return await sendChatMessage(button);
         if (action === "install-skills") return await installSkills(button);
         if (action === "run-audit") return await refreshAudit(button);
         if (action === "open-cmd-hub") return openCommandHub();
@@ -6597,6 +6256,44 @@
         if (action === "toggle-pomo") return togglePomodoro();
         if (action === "reset-pomo") return resetPomodoro();
         if (action === "toggle-codex") return toggleCodexDrawer();
+        if (action === "codex-tab-bible") { state.codexTab = "codex"; return render(); }
+        if (action === "codex-tab-memo") { state.codexTab = "memo"; return render(); }
+        if (action === "insert-memo") {
+          const memoText = (document.getElementById("codex-memo-input")?.value || "").trim();
+          if (!memoText) return toast("便條目前是空白的。", true);
+          insertCodexText(memoText);
+          return toast("已將便條內容插入游標處。");
+        }
+        if (action === "toggle-typo-bar") { state.typoOpen = !state.typoOpen; return render(); }
+        if (action === "toggle-toolbar-menu") { state.toolbarMenuOpen = !state.toolbarMenuOpen; return render(); }
+        if (action === "toggle-gen-panel") {
+          state.genPanelCollapsed = !state.genPanelCollapsed;
+          localStorage.setItem("gen-panel-collapsed", state.genPanelCollapsed ? "1" : "0");
+          return render();
+        }
+        if (action === "toggle-autosave") {
+          state.autoSaveEnabled = !state.autoSaveEnabled;
+          localStorage.setItem("editor-autosave", state.autoSaveEnabled ? "1" : "0");
+          toast(state.autoSaveEnabled ? "已開啟閒置 6 秒自動儲存。" : "已關閉自動儲存。");
+          return render();
+        }
+        if (action === "scroll-editor-top") {
+          const area = document.getElementById("chapter-content");
+          if (area) { area.scrollTop = 0; area.focus(); }
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        if (action === "scroll-editor-bottom") {
+          const area = document.getElementById("chapter-content");
+          if (area) { area.scrollTop = area.scrollHeight; area.focus(); area.setSelectionRange(area.value.length, area.value.length); }
+          return;
+        }
+        if (action === "cycle-canvas-theme") {
+          const order = ["paper", "white", "celadon", "night"];
+          const next = order[(order.indexOf(state.editorTheme) + 1) % order.length];
+          applyCanvasTheme(next, true);
+          return render();
+        }
         if (action === "font-dec") return applyEditorFontSize(state.editorFontSize - 1, true);
         if (action === "font-inc") return applyEditorFontSize(state.editorFontSize + 1, true);
         if (action === "font-reset") return applyEditorFontSize(16, true);
@@ -6604,14 +6301,14 @@
         if (action === "close-compile") return closeCompileModal();
         if (action === "confirm-compile") return executeCompileDownload();
 
+        if (action === "switch-engine-gemini") return await switchAiEngine(button, "gemini");
+        if (action === "switch-engine-local") return await switchAiEngine(button, "local");
+        if (action === "save-ai-engine") return await saveAiEngineSettings(button);
+        if (action === "test-ai-engine") return await testAiEngine(button);
+        if (action === "start-llama-server") return await startLlamaServer(button);
+        if (action === "stop-llama-server") return await stopLlamaServer(button);
         if (action === "load-model") return await loadModel(button);
         if (action === "save-runtime") return await saveRuntimeSettings(button);
-        if (action === "fill-api-preset") return fillApiPreset(button.dataset.apiPreset || "");
-        if (action === "save-api") return await saveApiSettings(button);
-        if (action === "test-api") return await testApiConnection(button);
-        if (action === "fetch-api-models") return await fetchApiModels(button);
-        if (action === "disable-api") return await disableApiSettings(button);
-        if (action === "clear-api-key") return await clearApiKey(button);
         if (action === "refresh-engine") return await refreshEngine(button);
         if (action === "optimize-engine") return await optimizeEngine(button);
         if (action === "benchmark-engine") return await benchmarkEngine(button);
@@ -7548,20 +7245,10 @@
       state.characterEditing = null;
       state.teamHiring = false;
       state.teamEditing = null;
-      state.chatRooms = [];
-      state.chatRoomId = null;
-      state.chatDraft = "";
-      state.chatSending = false;
-      state.chatPending = null;
     }
 
     async function switchBook(id) {
       if (!id || id === state.activeBook) return render();
-      if (state.chatSending) {
-        toast("職員正在回覆中，請稍候再切換作品。", true);
-        render();
-        return;
-      }
       if (state.busy || state.generating) {
         toast("本機模型正在忙碌中，請稍候再切換作品。", true);
         render();
@@ -7590,7 +7277,7 @@
       if (state.busy || state.generating) return toast("本機模型正在忙碌中，請稍候再開新書。", true);
       const modal = document.createElement("div");
       modal.className = "modal-bg";
-      modal.innerHTML = `<form class="modal" id="new-book-form"><h2>開一本新書</h2><p>新作品會有獨立的章節、故事聖經、三級大綱、檢討紀錄與追蹤看板；虛擬成員、Skills、模型與 API 設定由同一間工作室共用。</p><label class="field">作品名稱<input class="text-input" name="title" required maxlength="80" placeholder="例如：霜鐵夜誓"></label><div class="modal-actions"><button type="button" class="button secondary" data-close>取消</button><button class="button">建立並切換</button></div></form>`;
+      modal.innerHTML = `<form class="modal" id="new-book-form"><h2>開一本新書</h2><p>新作品會有獨立的章節、故事聖經、三級大綱、檢討紀錄與追蹤看板；虛擬成員、Skills、模型與硬體設定由同一間工作室共用。</p><label class="field">作品名稱<input class="text-input" name="title" required maxlength="80" placeholder="例如：霜鐵夜誓"></label><div class="modal-actions"><button type="button" class="button secondary" data-close>取消</button><button class="button">建立並切換</button></div></form>`;
       document.body.append(modal);
       modal.querySelector("[data-close]").onclick = () => modal.remove();
       modal.onclick = event => { if (event.target === modal) modal.remove(); };
@@ -7856,7 +7543,6 @@
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }),
         });
         state.settings.model_path = result.path;
-        state.engine = await api("/api/engine").catch(() => state.engine);
         render();
         toast("已切換本機模型。");
       } catch (error) {
@@ -7918,12 +7604,120 @@
       }
     }
 
+    function readDualEngineForm() {
+      return {
+        gemini_model: document.getElementById("gemini-model")?.value || state.settings.gemini_model || "gemini-helium",
+        local_backend: document.getElementById("local-backend")?.value === "cli" ? "cli" : "server",
+        llama_server_url: document.getElementById("llama-server-url")?.value.trim() || "http://127.0.0.1:8080",
+        llama_server_path: document.getElementById("llama-server-path")?.value.trim() || "",
+        llama_server_autostart: Boolean(document.getElementById("llama-server-autostart")?.checked),
+      };
+    }
+
+    async function switchAiEngine(button, targetEngine) {
+      if (state.busy || state.generating) return toast("AI 引擎忙碌中，請稍候。", true);
+      const payload = { ...readDualEngineForm(), ai_engine: targetEngine };
+      if (button) button.disabled = true;
+      try {
+        const result = await api("/api/settings/runtime", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        });
+        state.settings = { ...state.settings, ...(result.settings || {}) };
+        state.engine = result.engine || await api("/api/engine").catch(() => state.engine);
+        state.aiTestResult = null;
+        recordActivity(targetEngine === "gemini" ? "切換引擎至 Gemini 雲端 API" : `切換引擎至本機（${payload.local_backend === "server" ? "llama-server" : "llama-cli"}）`, "integrations");
+        render();
+        toast(targetEngine === "gemini" ? "已切換至 Gemini 雲端 API 雙層路由。" : `已切換至本機引擎（${payload.local_backend === "server" ? "llama-server 常駐" : "llama-cli 單次啟動"}）。`);
+      } catch (error) {
+        toast(error.message || "切換引擎失敗", true);
+        if (button) button.disabled = false;
+      }
+    }
+
+    async function saveAiEngineSettings(button) {
+      const payload = {
+        ...readDualEngineForm(),
+        ai_engine: state.settings.ai_engine === "local" ? "local" : "gemini",
+      };
+      if (button) button.disabled = true;
+      try {
+        const result = await api("/api/settings/runtime", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        });
+        state.settings = { ...state.settings, ...(result.settings || {}) };
+        state.engine = result.engine || await api("/api/engine").catch(() => state.engine);
+        render();
+        toast("雙引擎設定已儲存。");
+      } catch (error) {
+        toast(error.message || "儲存雙引擎設定失敗", true);
+        if (button) button.disabled = false;
+      }
+    }
+
+    async function testAiEngine(button) {
+      if (state.busy || state.generating) return toast("AI 引擎忙碌中，請稍候。", true);
+      const form = readDualEngineForm();
+      const engine = state.settings.ai_engine === "local" ? "local" : "gemini";
+      state.busy = true;
+      if (button) { button.disabled = true; button.textContent = "測試連線中…"; }
+      try {
+        const res = await api("/api/ai/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ engine, ...form }),
+        });
+        state.aiTestResult = { ok: true, ...res };
+        state.engine = await api("/api/engine").catch(() => state.engine);
+        toast(`連線成功：${res.engine}（${res.latency_ms} ms）`);
+      } catch (error) {
+        state.aiTestResult = { ok: false, error: error.message || "連線失敗" };
+        toast(error.message || "連線測試失敗", true);
+      } finally {
+        state.busy = false;
+        render();
+      }
+    }
+
+    async function startLlamaServer(button) {
+      if (state.busy || state.generating) return toast("AI 引擎忙碌中，請稍候。", true);
+      state.busy = true;
+      if (button) { button.disabled = true; button.textContent = "啟動 llama-server 中…"; }
+      try {
+        const form = readDualEngineForm();
+        await api("/api/settings/runtime", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
+        });
+        const res = await api("/api/engine/llama-server/start", { method: "POST" });
+        state.engine = res.engine || await api("/api/engine").catch(() => state.engine);
+        toast(res.ok ? `llama-server 已就緒（${res.status?.url || ""}）` : "llama-server 尚未完成載入，請稍後重試。", !res.ok);
+      } catch (error) {
+        toast(error.message || "啟動 llama-server 失敗", true);
+      } finally {
+        state.busy = false;
+        render();
+      }
+    }
+
+    async function stopLlamaServer(button) {
+      if (button) button.disabled = true;
+      try {
+        const res = await api("/api/engine/llama-server/stop", { method: "POST" });
+        state.engine = res.engine || await api("/api/engine").catch(() => state.engine);
+        toast("已停止託管的 llama-server 服務。");
+      } catch (error) {
+        toast(error.message || "停止 llama-server 失敗", true);
+      } finally {
+        render();
+      }
+    }
+
     async function saveRuntimeSettings(button) {
       const numOrZero = (id) => {
         const raw = document.getElementById(id)?.value;
         return raw === undefined || raw === "" ? 0 : (Number(raw) || 0);
       };
       const payload = {
+        ...readDualEngineForm(),
         llama_cli_path: document.getElementById("llama-cli-path")?.value.trim() || "",
         gpu_layers: Number(document.getElementById("gpu-layers")?.value ?? 999),
         ctx_size: Number(document.getElementById("ctx-size")?.value ?? 8192),
@@ -7954,180 +7748,6 @@
       }
     }
 
-    const API_PRESETS = {
-      openai: { label: "OpenAI", base: "https://api.openai.com/v1", model: "gpt-4o-mini" },
-      openrouter: { label: "OpenRouter", base: "https://openrouter.ai/api/v1", model: "openai/gpt-4o-mini" },
-      deepseek: { label: "DeepSeek", base: "https://api.deepseek.com/v1", model: "deepseek-chat" },
-      gemini: { label: "Gemini（OpenAI 相容）", base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
-      groq: { label: "Groq", base: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
-      ollama: { label: "Ollama 本機", base: "http://localhost:11434/v1", model: "llama3.1:8b" },
-      lmstudio: { label: "LM Studio", base: "http://localhost:1234/v1", model: "local-model" },
-    };
-
-    function fillApiPreset(preset) {
-      const item = API_PRESETS[preset];
-      if (!item) return;
-      const baseEl = document.getElementById("api-base-url");
-      const modelEl = document.getElementById("api-model");
-      if (baseEl) baseEl.value = item.base;
-      if (modelEl) modelEl.value = item.model;
-      resetApiModelPicker();
-      const resultEl = document.getElementById("api-test-result");
-      if (resultEl) resultEl.style.display = "none";
-      toast(`已帶入 ${item.label} 預設端點與模型；填入 API Key 後可測試連線或儲存。`);
-    }
-
-    function resetApiModelPicker() {
-      const select = document.getElementById("api-model-select");
-      if (select) {
-        select.innerHTML = "";
-        select.style.display = "none";
-      }
-      const hint = document.getElementById("api-models-hint");
-      if (hint) hint.textContent = "可向端點查詢 /models 並從清單帶入模型名稱。";
-    }
-
-    async function fetchApiModels(button) {
-      const payload = apiFormPayload();
-      if (!payload.base_url) {
-        toast("請先輸入 API Base URL。", true);
-        return;
-      }
-      button.disabled = true;
-      button.textContent = "查詢模型中…";
-      setApiTestResult("info", "正在向外部 API 查詢可用模型…");
-      try {
-        const result = await api("/api/settings/api/models", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base_url: payload.base_url, api_key: payload.api_key }),
-        });
-        const models = Array.isArray(result.models) ? result.models : [];
-        const select = document.getElementById("api-model-select");
-        const hint = document.getElementById("api-models-hint");
-        if (select) {
-          select.innerHTML = "";
-          const placeholder = document.createElement("option");
-          placeholder.value = "";
-          placeholder.textContent = `選擇模型（共 ${models.length} 個）…`;
-          select.appendChild(placeholder);
-          models.forEach(name => {
-            const option = document.createElement("option");
-            option.value = name;
-            option.textContent = name;
-            select.appendChild(option);
-          });
-          select.style.display = models.length ? "" : "none";
-          select.onchange = () => {
-            if (!select.value) return;
-            const input = document.getElementById("api-model");
-            if (input) {
-              input.value = select.value;
-              input.dispatchEvent(new Event("input", { bubbles: true }));
-            }
-          };
-        }
-        if (hint) hint.textContent = `已取得 ${models.length} 個模型，可從下拉選單帶入`;
-        setApiTestResult("ok", `已取得 ${models.length} 個模型（${result.host || "外部 API"} · ${result.latency_ms || 0} ms）；可從上方下拉選單選擇模型。`);
-      } catch (error) {
-        setApiTestResult("error", `查詢模型失敗：${error.message || "未知錯誤"}`);
-        toast(error.message || "查詢外部 API 模型失敗", true);
-      } finally {
-        if (button.isConnected) {
-          button.disabled = false;
-          button.textContent = "取得模型清單";
-        }
-      }
-    }
-
-    function apiFormPayload() {
-      return {
-        enabled: !!document.getElementById("api-enabled")?.checked,
-        base_url: document.getElementById("api-base-url")?.value.trim() || "",
-        model: document.getElementById("api-model")?.value.trim() || "",
-        api_key: document.getElementById("api-key")?.value || "",
-      };
-    }
-
-    function setApiTestResult(kind, message) {
-      const el = document.getElementById("api-test-result");
-      if (!el) return;
-      el.style.display = "block";
-      el.className = `integration-note${kind === "error" ? " warn" : ""}`;
-      el.textContent = message;
-    }
-
-    async function saveApiSettings(button) {
-      const payload = apiFormPayload();
-      button.disabled = true;
-      try {
-        const result = await api("/api/settings/api", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
-        });
-        state.settings = { ...state.settings, ...(result.settings || {}) };
-        state.engine = await api("/api/engine").catch(() => state.engine);
-        render();
-        toast(payload.enabled ? "外部 API 設定已儲存並啟用。" : "外部 API 已停用；目前使用本機引擎。");
-      } catch (error) {
-        toast(error.message || "儲存 API 設定失敗", true);
-        button.disabled = false;
-      }
-    }
-
-    async function disableApiSettings(button) {
-      button.disabled = true;
-      try {
-        const result = await api("/api/settings/api", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: false }),
-        });
-        state.settings = { ...state.settings, ...(result.settings || {}) };
-        state.engine = await api("/api/engine").catch(() => state.engine);
-        render();
-        toast("外部 API 已停用；目前使用本機引擎。");
-      } catch (error) {
-        toast(error.message || "停用外部 API 失敗", true);
-        button.disabled = false;
-      }
-    }
-
-    async function clearApiKey(button) {
-      if (!confirm("確定清除已儲存的 API Key？清除後會停用外部 API 並切回本機引擎。")) return;
-      button.disabled = true;
-      try {
-        const result = await api("/api/settings/api", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear_key: true, enabled: false }),
-        });
-        state.settings = { ...state.settings, ...(result.settings || {}) };
-        state.engine = await api("/api/engine").catch(() => state.engine);
-        render();
-        toast("已清除 API Key 並停用外部 API，切回本機引擎。");
-      } catch (error) {
-        toast(error.message || "清除 API Key 失敗", true);
-        button.disabled = false;
-      }
-    }
-
-    async function testApiConnection(button) {
-      const payload = apiFormPayload();
-      button.disabled = true;
-      button.textContent = "測試中…";
-      setApiTestResult("info", "正在連線外部 API…");
-      try {
-        const result = await api("/api/settings/api/test", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base_url: payload.base_url, model: payload.model, api_key: payload.api_key }),
-        });
-        const reply = String(result.reply || "").replace(/\s+/g, " ").trim();
-        setApiTestResult("ok", `連線成功：${result.model || payload.model} · ${result.latency_ms} ms${reply ? ` · 回覆：「${reply}」` : ""}`);
-        toast("外部 API 連線測試成功。");
-      } catch (error) {
-        setApiTestResult("error", `連線失敗：${error.message || "未知錯誤"}`);
-        toast(error.message || "外部 API 連線測試失敗", true);
-      } finally {
-        if (button.isConnected) {
-          button.disabled = false;
-          button.textContent = "測試連線";
-        }
-      }
-    }
-
     async function loadModel(button) {
       const path = document.getElementById("model-path").value.trim();
       if (!path) return toast("請輸入本機 GGUF 模型路徑，或從上方清單選用。", true);
@@ -8137,7 +7757,6 @@
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }),
         });
         state.settings.model_path = result.path;
-        state.engine = await api("/api/engine").catch(() => state.engine);
         render();
         toast("GGUF 路徑已設定。");
       } finally {
@@ -8241,7 +7860,69 @@
       document.querySelectorAll("[data-font-inc]").forEach(el => { el.disabled = size >= 28; });
     }
 
+    function canvasThemeLabel(theme) {
+      return { paper: "米紙", white: "素白", celadon: "青釉", night: "夜讀" }[theme] || "米紙";
+    }
+    function applyEditorFontFamily(family, persist = true) {
+      const next = family === "sans" ? "sans" : "serif";
+      state.editorFontFamily = next;
+      const css = next === "sans"
+        ? '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif'
+        : '"Noto Serif TC", "Songti TC", Georgia, serif';
+      document.documentElement.style.setProperty("--editor-font-family", css);
+      if (persist) localStorage.setItem("editor-font-family", next);
+    }
+    function applyEditorLineHeight(mode, persist = true) {
+      const next = mode === "relaxed" ? "relaxed" : "normal";
+      state.editorLineHeight = next;
+      document.documentElement.style.setProperty("--editor-line-height", next === "relaxed" ? "2.2" : "1.88");
+      if (persist) localStorage.setItem("editor-line-height", next);
+    }
+    function applyCanvasTheme(theme, persist = true) {
+      const next = ["paper", "white", "celadon", "night"].includes(theme) ? theme : "paper";
+      state.editorTheme = next;
+      if (persist) localStorage.setItem("editor-canvas-theme", next);
+    }
+    function scheduleAutoSave() {
+      if (state.autoSaveTimer) clearTimeout(state.autoSaveTimer);
+      if (!state.autoSaveEnabled || !state.selected || (state.page !== "write" && !state.focusMode)) return;
+      state.autoSaveTimer = setTimeout(async () => {
+        if (!state.autoSaveEnabled || !state.selected || !state.drafts[state.selected]) return;
+        const titleEl = state.focusMode ? document.getElementById("focus-title-input") : document.getElementById("chapter-title");
+        const contentEl = state.focusMode ? document.getElementById("focus-textarea") : document.getElementById("chapter-content");
+        if (!titleEl || !contentEl) return;
+        const title = titleEl.value.trim();
+        const content = contentEl.value;
+        if (!title) return;
+        try {
+          await api(`/api/chapter/${encodeURIComponent(state.selected)}`, {
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, content }),
+          });
+          delete state.drafts[state.selected];
+          const ch = state.chapters.find(c => c.id === state.selected);
+          if (ch) { ch.title = title; ch.content = `# ${title}\n\n${content}`; ch.words = countWords(content); }
+          state.lastAutoSavedAt = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
+          const saveEl = document.getElementById("save-state");
+          const dotEl = document.getElementById("save-dot");
+          const focusDot = document.getElementById("focus-save-dot");
+          if (saveEl) saveEl.textContent = `已自動儲存 ${state.lastAutoSavedAt}`;
+          if (dotEl) dotEl.classList.remove("dirty");
+          if (focusDot) { focusDot.classList.remove("dirty"); focusDot.title = `已自動儲存 ${state.lastAutoSavedAt}`; }
+        } catch {}
+      }, 6000);
+    }
+    document.addEventListener("click", (e) => {
+      if (state.toolbarMenuOpen && !e.target.closest(".toolbar-menu-wrap")) {
+        state.toolbarMenuOpen = false;
+        const drop = document.querySelector(".toolbar-menu-drop");
+        if (drop) drop.remove();
+      }
+    });
+
     applyEditorFontSize(state.editorFontSize, false);
+    applyEditorFontFamily(state.editorFontFamily, false);
+    applyEditorLineHeight(state.editorLineHeight, false);
+    applyCanvasTheme(state.editorTheme, false);
     refresh().catch(error => {
       document.getElementById("app").innerHTML = `<main class="page"><div class="card" style="margin:60px auto;padding:24px;max-width:500px"><div class="eyebrow">連線錯誤</div><h1>工作室還沒準備好</h1><p class="subtitle">${esc(error.message)}<br>請確認工作室伺服器正在執行，再重新整理頁面。</p></div></main>`;
     });
