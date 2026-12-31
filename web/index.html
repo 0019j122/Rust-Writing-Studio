@@ -1058,8 +1058,57 @@
     .para-jump-btn { width: 100%; text-align: left; cursor: pointer; font-family: inherit; transition: border-color .15s, background .15s; }
     .para-jump-btn:hover { border-color: var(--plum); background: #fff; }
 
+    /* RAG 與 AI 記憶庫 */
+    .rag-layout { display: grid; grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); gap: 16px; align-items: start; }
+    .rag-status-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .rag-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .rag-stat { min-width: 0; padding: 10px 11px; border: 1px solid var(--line); border-radius: 9px; background: #fcfaf6; }
+    .rag-stat span { display: block; color: var(--muted); font-size: 10px; letter-spacing: .04em; }
+    .rag-stat strong { display: block; margin-top: 4px; font-family: Georgia, "Noto Serif TC", serif; font-size: 17px; font-variant-numeric: tabular-nums; }
+    .rag-stat small { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+    .rag-meta-line { margin-top: 10px; color: var(--muted); font-size: 11px; line-height: 1.65; overflow-wrap: anywhere; }
+    .rag-search-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .rag-search-row .text-input { flex: 1; min-width: 190px; }
+    .rag-search-opts { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 10px; color: var(--ink-soft); font-size: 11.5px; }
+    .rag-search-opts label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .rag-search-opts input { accent-color: var(--plum); }
+    .rag-notice { margin-bottom: 14px; padding: 11px 14px; border: 1px solid #cde0d5; border-radius: 10px; background: var(--sage-soft); color: #365244; font-size: 11.5px; line-height: 1.65; }
+    .rag-notice.warn { border-color: #ead8b1; background: var(--gold-soft); color: #6e4f1b; }
+    .rag-hit-list { display: grid; gap: 9px; margin-top: 12px; }
+    .rag-hit { padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; }
+    .rag-hit.obsidian { border-left: 4px solid #b9c9b7; }
+    .rag-hit.memory { border-left: 4px solid #c2a0b9; }
+    .rag-hit-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; line-height: 1.45; }
+    .rag-hit-sub { margin-top: 4px; color: var(--muted); font-size: 10.5px; line-height: 1.55; overflow-wrap: anywhere; }
+    .rag-hit-snippet { margin: 7px 0 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .rag-hit-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .rag-score { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+    .rag-chip { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 99px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+    .rag-chip.memory { background: var(--plum-soft); color: var(--plum-dark); }
+    .rag-chip.obsidian { background: var(--sage-soft); color: #3f6150; }
+    .rag-chip.kind { background: #f0ece4; color: #6e6a61; }
+    .rag-chip.imp { background: var(--gold-soft); color: #8c6523; }
+    .rag-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .rag-toggle { display: flex; align-items: flex-start; gap: 8px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 9px; background: #fcfaf6; font-size: 11.5px; line-height: 1.55; cursor: pointer; }
+    .rag-toggle input { margin-top: 2px; accent-color: var(--plum); }
+    .rag-toggle b { display: block; font-weight: 650; }
+    .rag-toggle span { display: block; margin-top: 2px; color: var(--muted); font-size: 10.5px; }
+    .rag-memory-layout { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(300px, .96fr); gap: 16px; align-items: start; }
+    .rag-memory-list { display: grid; gap: 8px; max-height: 580px; overflow: auto; padding-right: 2px; }
+    .rag-memory-item { padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fcfaf6; }
+    .rag-memory-item.active { border-color: var(--plum); background: var(--plum-soft); }
+    .rag-memory-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .rag-memory-title { font-size: 12.5px; font-weight: 700; line-height: 1.45; }
+    .rag-memory-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 5px; color: var(--muted); font-size: 10.5px; }
+    .rag-memory-snippet { display: -webkit-box; margin: 6px 0 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.65; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .rag-memory-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .rag-memory-form { display: grid; gap: 10px; }
+    .rag-memory-form .text-area { min-height: 180px; }
+    .rag-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .rag-empty-steps { margin: 8px 0 0; padding-left: 18px; color: var(--ink-soft); font-size: 11.5px; line-height: 1.85; }
+
     @media (max-width: 1080px) { .hub-hero { grid-template-columns: 1fr; } .hub-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } .analytics-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .analytics-kpis.pace-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid, .chat-shell, .scene-meta-bar, .analytics-split, .style-diag-grid { grid-template-columns: 1fr; } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } }
+    @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid, .chat-shell, .scene-meta-bar, .analytics-split, .style-diag-grid, .rag-layout, .rag-memory-layout, .rag-settings-grid, .rag-form-row { grid-template-columns: 1fr; } .rag-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
@@ -1076,7 +1125,7 @@
       }
     });
 
-    const validPages = ["home", "write", "outline", "bible", "review", "sop", "audit", "team", "integrations", "skills"];
+    const validPages = ["home", "write", "outline", "bible", "review", "sop", "audit", "team", "integrations", "skills", "rag"];
     const requestedPage = new URLSearchParams(location.search).get("page");
     const state = {
       page: validPages.includes(requestedPage) ? requestedPage : "home",
@@ -1107,6 +1156,24 @@
       lastRevision: null,
       lastGenMeta: null,
       notes: [],
+      memories: [],
+      ragStatus: null,
+      ragQuery: "",
+      ragResults: null,
+      ragSearched: false,
+      ragSearching: false,
+      ragBusy: "",
+      ragAutoBook: "",
+      ragNotice: "",
+      ragNoticeWarn: false,
+      ragObsidianError: "",
+      ragIncludeMemory: true,
+      ragIncludeObsidian: true,
+      ragMemoryFilter: "",
+      memoryEditing: null,
+      memoryDraft: null,
+      memorySaving: false,
+      memoryNotice: "",
       bible: "",
       sort: localStorage.getItem("chapter-sort") || "order",
       genMode: localStorage.getItem("gen-mode") || "append",
@@ -1208,6 +1275,7 @@
       { id: "audit", icon: "check", label: "工作室健檢", group: "編輯" },
       { id: "team", icon: "users", label: "工作室編制", group: "編輯" },
       { id: "integrations", icon: "cpu", label: "模型與硬體", group: "資源" },
+      { id: "rag", icon: "database", label: "RAG 與記憶庫", group: "資源" },
       { id: "skills", icon: "sparkles", label: "Skills 工具箱", group: "資源" },
     ];
     const ICON_PATHS = {
@@ -1220,6 +1288,7 @@
       kanban: '<rect x="3" y="4" width="5" height="16" rx="1.4"/><rect x="9.5" y="4" width="5" height="11" rx="1.4"/><rect x="16" y="4" width="5" height="7" rx="1.4"/>',
       users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.6 6-5.6s6 2.3 6 5.6"/><circle cx="17.2" cy="9" r="2.5"/><path d="M16.5 14.6c2.7.3 4.5 2.1 4.5 5.4"/>',
       cpu: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><rect x="10" y="10" width="4" height="4" rx=".6"/><path d="M9 3v3.5M15 3v3.5M9 17.5V21M15 17.5V21M3 9h3.5M3 15h3.5M17.5 9H21M17.5 15H21"/>',
+      database: '<ellipse cx="12" cy="5.2" rx="7.5" ry="3"/><path d="M4.5 5.2v6.3c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5.2"/><path d="M4.5 11.5v6.3c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6.3"/>',
       sparkles: '<path d="M11 3l1.7 5L18 9.7l-5.3 1.7L11 16.5 9.3 11.4 4 9.7l5.3-1.7L11 3z"/><path d="M18.5 14.5l.8 2.1 2.2.8-2.2.8-.8 2.1-.8-2.1-2.2-.8 2.2-.8.8-2.1z"/>',
       target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1"/>',
       chart: '<path d="M4 20V11M10 20V4M16 20v-6.5M22 20H2"/>',
@@ -2037,9 +2106,24 @@
         const bookChanged = state.activeBook !== workspaceActive;
         state.activeBook = workspaceActive;
         state.activeBookTitle = workspace.book_title || "";
-        if (bookChanged) loadActivityLog();
+        if (bookChanged) {
+          loadActivityLog();
+          state.ragResults = null;
+          state.ragSearched = false;
+          state.ragQuery = "";
+          state.ragAutoBook = "";
+          state.ragMemoryFilter = "";
+          state.memoryEditing = null;
+          state.memoryDraft = null;
+          state.memoryNotice = "";
+        }
       }
       state.settings = workspace.settings || {};
+      state.memories = Array.isArray(workspace.memories) ? workspace.memories : [];
+      state.ragStatus = workspace.rag || null;
+      if (state.memoryEditing && !state.memories.some(m => m.id === state.memoryEditing)) {
+        state.memoryEditing = null;
+      }
       state.bible = workspace.bible || "";
       state.outline = { volumes: [], chapters: {}, options: {}, ...(workspace.outline || {}) };
       state.outline.chapters = state.outline.chapters || {};
@@ -2070,6 +2154,10 @@
       if (state.volumeEditing && !(state.outline.volumes || []).some(volume => volume.id === state.volumeEditing)) state.volumeEditing = null;
       if (state.foreshadowEditing && !(state.tracker.foreshadowing || []).some(item => item.id === state.foreshadowEditing)) state.foreshadowEditing = null;
       if (state.characterEditing && !(state.tracker.characters || []).some(item => item.id === state.characterEditing)) state.characterEditing = null;
+      if (state.page === "rag" && state.ragAutoBook !== `${state.activeBook}:${state.bookEpoch}`) {
+        state.ragAutoBook = `${state.activeBook}:${state.bookEpoch}`;
+        setTimeout(() => { refreshRagStatus().catch(() => {}); }, 0);
+      }
       render();
     }
 
@@ -4198,8 +4286,20 @@
       const outlineHasContent = Boolean(outline && (chosen || volume || outline.volume_id || outline.goal || outline.obstacle || outline.turn || outline.cost || outline.hook || beats.length));
       const briefValue = chapter ? (state.briefs[chapter.id] || autoBrief) : "";
       const lastMeta = state.lastGenMeta && chapter && state.lastGenMeta.chapterId === chapter.id ? state.lastGenMeta : null;
+      const ragSources = Array.isArray(lastMeta?.rag_sources) ? lastMeta.rag_sources : [];
+      const memorySources = Array.isArray(lastMeta?.memory_sources) ? lastMeta.memory_sources : [];
+      const retrievalParts = [];
+      if (lastMeta && (lastMeta.rag_used || ragSources.length)) {
+        const names = ragSources.slice(0, 3).map(src => `${src.title || src.source || "筆記"}${src.heading ? `／${src.heading}` : ""}`).join("、");
+        retrievalParts.push(`Obsidian RAG 已注入 ${ragSources.length || 1} 段${names ? `（${esc(names)}）` : ""}`);
+      }
+      if (lastMeta && (lastMeta.memory_used || memorySources.length)) {
+        const names = memorySources.slice(0, 3).map(src => src.title || "記憶").join("、");
+        retrievalParts.push(`AI 記憶庫已注入 ${memorySources.length || 1} 筆${names ? `（${esc(names)}）` : ""}`);
+      }
+      const retrievalText = retrievalParts.length ? ` ${retrievalParts.join("；")}。` : "";
       const loreHint = lastMeta
-        ? `<div class="hint" id="lore-hint" style="margin-bottom:10px">${lastMeta.lore_keyword_mode ? `故事聖經已依關鍵字聚焦注入${Array.isArray(lastMeta.lore_focus) && lastMeta.lore_focus.length ? `：${esc(lastMeta.lore_focus.join("、"))}` : ""}${lastMeta.lore_omitted ? `（另省略 ${Number(lastMeta.lore_omitted) || 0} 條較不相關條目）` : ""}。` : "故事聖經已完整注入。"}</div>`
+        ? `<div class="hint" id="lore-hint" style="margin-bottom:10px">${lastMeta.lore_keyword_mode ? `故事聖經已依關鍵字聚焦注入${Array.isArray(lastMeta.lore_focus) && lastMeta.lore_focus.length ? `：${esc(lastMeta.lore_focus.join("、"))}` : ""}${lastMeta.lore_omitted ? `（另省略 ${Number(lastMeta.lore_omitted) || 0} 條較不相關條目）` : ""}。` : "故事聖經已完整注入。"}${retrievalText}</div>`
         : "";
       const outlineSummary = outlineHasContent
         ? `<section class="card outline-summary">
@@ -5869,6 +5969,264 @@
       return state.notes.map(note => `<div class="note-row"><span title="${esc(note)}">▤ ${esc(note)}</span><button class="button secondary xs" data-import-note="${esc(note)}">匯入</button></div>`).join("");
     }
 
+    const MEMORY_KINDS = ["世界觀", "角色", "情節", "伏筆", "文風", "設定", "其他"];
+
+    function blankMemoryDraft() {
+      return { id: "", title: "", content: "", tags: "", kind: "設定", importance: 3, source: "" };
+    }
+
+    function memoryToDraft(entry) {
+      return {
+        id: entry.id || "",
+        title: entry.title || "",
+        content: entry.content || "",
+        tags: Array.isArray(entry.tags) ? entry.tags.join("、") : "",
+        kind: MEMORY_KINDS.includes(entry.kind) ? entry.kind : "設定",
+        importance: Math.min(5, Math.max(1, Number(entry.importance) || 3)),
+        source: entry.source || "",
+      };
+    }
+
+    function formatRagTime(seconds) {
+      const n = Number(seconds);
+      if (!Number.isFinite(n) || n <= 0) return "—";
+      return new Date(n * 1000).toLocaleString("zh-TW", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function formatRagBytes(bytes) {
+      const n = Number(bytes) || 0;
+      if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+      if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+      return `${n} B`;
+    }
+
+    function parseMemoryTags(raw) {
+      const seen = [];
+      for (const part of String(raw || "").split(/[,，、\n\r\t]+/)) {
+        const tag = part.trim().slice(0, 24);
+        if (tag && !seen.includes(tag)) seen.push(tag);
+        if (seen.length >= 8) break;
+      }
+      return seen;
+    }
+
+    function ragHitHtml(hit, index) {
+      const isMemory = hit.kind === "memory";
+      const badge = isMemory
+        ? `<span class="rag-chip memory">AI 記憶庫</span>`
+        : `<span class="rag-chip obsidian">Obsidian</span>`;
+      const relevance = Math.round((Number(hit.relevance) || 0) * 100);
+      const subParts = [];
+      if (isMemory) {
+        if (hit.memory_kind) subParts.push(`<span class="rag-chip kind">${esc(hit.memory_kind)}</span>`);
+        if (hit.importance) subParts.push(`<span class="rag-chip imp">重要度 ${Number(hit.importance)}</span>`);
+        if (hit.source) subParts.push(`<span>來源：${esc(hit.source)}</span>`);
+      } else {
+        if (hit.heading) subParts.push(`<span>段落：${esc(hit.heading)}</span>`);
+        if (hit.source) subParts.push(`<span>筆記：${esc(hit.source)}</span>`);
+      }
+      const actions = isMemory
+        ? `<button type="button" class="button secondary xs" data-action="edit-memory" data-id="${esc(hit.id)}">✎ 編輯記憶</button>`
+        : `<button type="button" class="button secondary xs" data-action="rag-promote-hit" data-hit-index="${index}">＋ 存為記憶</button><button type="button" class="button ghost xs" data-action="rag-import-hit" data-hit-index="${index}">匯入章節</button>`;
+      return `<article class="rag-hit ${isMemory ? "memory" : "obsidian"}">
+        <div class="rag-hit-title">${badge}<span>${esc(hit.title)}</span></div>
+        ${subParts.length ? `<div class="rag-hit-sub">${subParts.join(" · ")}</div>` : ""}
+        <p class="rag-hit-snippet">${esc(hit.snippet || "")}</p>
+        <div class="rag-hit-foot">
+          <span class="rag-score">相關度 ${relevance}% · 分數 ${Number(hit.score || 0).toFixed(2)}</span>
+          <div class="rag-memory-actions" style="margin-top:0">${actions}</div>
+        </div>
+      </article>`;
+    }
+
+    function ragPage() {
+      const status = state.ragStatus || {};
+      const settings = state.settings || {};
+      const memories = state.memories || [];
+      const vaultPath = status.vault_path || settings.vault_path || "";
+      const connected = Boolean(status.connected || vaultPath);
+      const ragEnabled = status.rag_enabled !== false && settings.rag_enabled !== false;
+      const memoryEnabled = status.memory_enabled !== false && settings.memory_enabled !== false;
+      const topK = Math.min(8, Math.max(1, Number(status.rag_top_k ?? settings.rag_top_k) || 4));
+      const reindexing = state.ragBusy === "reindex";
+      const statusBusy = state.ragBusy === "status";
+      const hits = Array.isArray(state.ragResults) ? state.ragResults : [];
+      window.__ragHits = hits;
+      const memoriesSorted = [...memories].sort((a, b) => (Number(b.updated) || 0) - (Number(a.updated) || 0));
+      const filterText = (state.ragMemoryFilter || "").trim().toLowerCase();
+      const visibleMemories = memoriesSorted.filter(m => {
+        if (!filterText) return true;
+        const hay = `${m.title || ""} ${m.content || ""} ${m.kind || ""} ${(m.tags || []).join(" ")} ${m.source || ""}`.toLowerCase();
+        return hay.includes(filterText);
+      });
+      const editingEntry = state.memoryEditing ? memories.find(m => m.id === state.memoryEditing) : null;
+      const draft = state.memoryDraft || (editingEntry ? memoryToDraft(editingEntry) : blankMemoryDraft());
+      const kindOptions = MEMORY_KINDS.map(k => `<option value="${esc(k)}" ${draft.kind === k ? "selected" : ""}>${esc(k)}</option>`).join("");
+      const importanceOptions = [1, 2, 3, 4, 5].map(n => `<option value="${n}" ${Number(draft.importance) === n ? "selected" : ""}>${n} · ${["最低", "偏低", "一般", "重要", "核心"][n - 1]}</option>`).join("");
+
+      const statusBadges = [
+        `<span class="badge ${connected ? "final" : "draft"}">${connected ? "Vault 已連接" : "尚未連接 Vault"}</span>`,
+        status.indexed
+          ? `<span class="badge ${status.stale ? "review" : "final"}">${status.stale ? "索引待更新" : "索引就緒"}</span>`
+          : `<span class="badge draft">尚未建立索引</span>`,
+        `<span class="badge ${ragEnabled ? "plum" : "draft"}">Obsidian 自動注入：${ragEnabled ? "開" : "關"}</span>`,
+        `<span class="badge ${memoryEnabled ? "plum" : "draft"}">記憶庫自動注入：${memoryEnabled ? "開" : "關"}</span>`,
+      ].join("");
+
+      const builtLine = status.indexed && status.built_at
+        ? `索引建立時間：${esc(formatRagTime(status.built_at))}${status.stale ? "（超過 3 分鐘，下次生成或檢索會自動重建）" : ""}`
+        : "索引尚未建立；第一次檢索或按「重建索引」時會掃描 Vault。";
+
+      const noticeHtml = state.ragNotice
+        ? `<div class="rag-notice ${state.ragNoticeWarn ? "warn" : ""}">${esc(state.ragNotice)}</div>`
+        : "";
+
+      const resultsHtml = state.ragSearching
+        ? `<div class="empty">檢索中，正在比對 AI 記憶庫與 Obsidian 索引…</div>`
+        : state.ragSearched
+          ? `${state.ragObsidianError ? `<div class="integration-note warn" style="margin-top:12px">Obsidian 檢索提示：${esc(state.ragObsidianError)}</div>` : ""}
+            ${hits.length
+              ? `<div class="rag-hit-list">${hits.map((hit, idx) => ragHitHtml(hit, idx)).join("")}</div>`
+              : `<div class="empty">找不到與「${esc(state.ragQuery || "")}」夠相關的片段。<br>可換個關鍵字（角色名、地名、道具、伏筆名），或先把重點存進 AI 記憶庫。</div>`}`
+          : `<ol class="rag-empty-steps">
+              <li>在左側設定 Obsidian Vault 並按「重建索引」。</li>
+              <li>輸入本章的角色、地點、道具或伏筆關鍵字，按「檢索」。</li>
+              <li>看到滿意的 Obsidian 片段，可一鍵「存為記憶」；記憶庫內容也會一起被檢索。</li>
+            </ol>`;
+
+      const searchCard = `<article class="card">
+        <div class="card-head">
+          <div><div class="card-title">檢索測試台</div><div class="card-sub">同時搜尋目前作品的 AI 記憶庫與 Obsidian Vault（BM25＋中文雙字切詞）</div></div>
+          <span class="eyebrow">${hits.length ? `${hits.length} HITS` : "SEARCH"}</span>
+        </div>
+        <div class="card-body">
+          <div class="rag-search-row">
+            <input id="rag-query" class="text-input" placeholder="輸入角色名、設定、伏筆、地名或關鍵字…" value="${esc(state.ragQuery || "")}" autocomplete="off">
+            <button type="button" class="button small" data-action="rag-search" ${state.ragSearching ? "disabled" : ""}>${state.ragSearching ? "檢索中…" : "⌕ 檢索"}</button>
+          </div>
+          <div class="rag-search-opts">
+            <label><input id="rag-include-memory" type="checkbox" ${state.ragIncludeMemory !== false ? "checked" : ""}> 包含 AI 記憶庫</label>
+            <label><input id="rag-include-obsidian" type="checkbox" ${state.ragIncludeObsidian !== false ? "checked" : ""}> 包含 Obsidian Vault</label>
+            <span class="hint">手動檢索不受自動注入開關影響；每次各取最多 ${topK} 筆。</span>
+          </div>
+          ${resultsHtml}
+        </div>
+      </article>`;
+
+      const statusCard = `<article class="card">
+        <div class="card-head">
+          <div><div class="card-title">Obsidian RAG 引擎</div><div class="card-sub">純 Rust 在本機掃描 Markdown、切段並建立倒排索引；不連外網、不需向量資料庫</div></div>
+        </div>
+        <div class="card-body">
+          <div class="rag-status-badges">${statusBadges}</div>
+          <div class="rag-stats">
+            <div class="rag-stat"><span>VAULT 筆記</span><strong>${Number(status.notes) || 0}</strong><small>${connected ? "已納入索引" : "尚未連接"}</small></div>
+            <div class="rag-stat"><span>知識片段</span><strong>${Number(status.chunks) || 0}</strong><small>約 1200 字／段</small></div>
+            <div class="rag-stat"><span>索引字元</span><strong>${(Number(status.chars) || 0).toLocaleString()}</strong><small>${esc(formatRagBytes(status.bytes))}</small></div>
+            <div class="rag-stat"><span>AI 記憶</span><strong>${memories.length}</strong><small>上限 500 筆</small></div>
+          </div>
+          <div class="rag-meta-line">${builtLine}<br>Vault 路徑：<code>${connected ? esc(vaultPath) : "尚未設定"}</code></div>
+          ${status.truncated ? `<div class="integration-note warn">⚠ Vault 超過索引上限（最多 800 篇筆記／12 MB），目前只索引部分內容；可把不相關的大型資料夾移出 Vault 後重建索引。</div>` : ""}
+          <label class="field">Obsidian Vault 資料夾路徑<input id="rag-vault-path" class="text-input" placeholder="C:\\Users\\you\\Documents\\MyVault" value="${esc(vaultPath)}"></label>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button type="button" class="button small" data-action="connect-vault">${connected ? "更新 Vault 路徑" : "連接 Vault"}</button>
+            <button type="button" class="button secondary small" data-action="rag-reindex" ${!connected || reindexing ? "disabled" : ""}>${reindexing ? "索引中…" : "↻ 重建索引"}</button>
+            <button type="button" class="button secondary small" data-action="rag-status" ${statusBusy ? "disabled" : ""}>${statusBusy ? "讀取中…" : "重新整理狀態"}</button>
+          </div>
+          <div class="integration-note">Obsidian 端只要是一般資料夾的 Markdown（<code>.md</code>）即可；系統會略過隱藏檔、<code>node_modules</code>、<code>target</code>、<code>dist</code> 等雜項資料夾，並解析 YAML frontmatter 的 <code>title</code>、H1 標題與 Markdown 標題切段。Vault 路徑更新後舊索引會自動失效。</div>
+        </div>
+      </article>`;
+
+      const settingsCard = `<article class="card">
+        <div class="card-head"><div><div class="card-title">提示詞注入與檢索設定</div><div class="card-sub">套用於生成初稿、閱讀檢討、局部重寫與職員聊天室</div></div></div>
+        <div class="card-body">
+          <div class="rag-settings-grid">
+            <label class="rag-toggle"><input id="rag-enabled" type="checkbox" ${ragEnabled ? "checked" : ""}><div><b>自動注入 Obsidian 片段</b><span>依本章標題、大綱與前文尾段，取最相關的 Vault 段落。</span></div></label>
+            <label class="rag-toggle"><input id="memory-enabled" type="checkbox" ${memoryEnabled ? "checked" : ""}><div><b>自動注入 AI 記憶庫</b><span>重要度越高的記憶，排序權重越高。</span></div></label>
+          </div>
+          <label class="field" style="margin-top:11px">每次檢索最多帶入筆數（每類 1–8 筆）
+            <select id="rag-top-k" class="select-input">${[1,2,3,4,5,6,7,8].map(n => `<option value="${n}" ${n === topK ? "selected" : ""}>${n} 筆</option>`).join("")}</select>
+          </label>
+          <div class="rag-meta-line">提示詞會標明「僅供參考」：與故事聖經或本章大綱衝突時，一律以故事聖經與本章大綱為準。生成結果的 meta 會回傳 <code>rag_used</code>、<code>memory_used</code> 與來源清單。</div>
+          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+            <button type="button" class="button small" data-action="rag-save-settings" ${state.ragBusy === "settings" ? "disabled" : ""}>${state.ragBusy === "settings" ? "儲存中…" : "儲存檢索設定"}</button>
+          </div>
+        </div>
+      </article>`;
+
+      const memoryItemsHtml = visibleMemories.length
+        ? visibleMemories.map(m => {
+            const tags = (m.tags || []).map(tag => `<span class="rag-chip kind">#${esc(tag)}</span>`).join("");
+            return `<article class="rag-memory-item ${state.memoryEditing === m.id ? "active" : ""}">
+              <div class="rag-memory-head">
+                <div class="rag-memory-title">${esc(m.title || "未命名記憶")}</div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap"><span class="rag-chip memory">${esc(m.kind || "設定")}</span><span class="rag-chip imp">★ ${Number(m.importance) || 3}</span></div>
+              </div>
+              <div class="rag-memory-meta">${tags}${m.source ? `<span>來源：${esc(m.source)}</span>` : ""}<span>更新 ${esc(formatRagTime(m.updated))}</span></div>
+              <p class="rag-memory-snippet">${esc(m.content || "")}</p>
+              <div class="rag-memory-actions">
+                <button type="button" class="button secondary xs" data-action="edit-memory" data-id="${esc(m.id)}">✎ 編輯</button>
+                <button type="button" class="button ghost xs" data-action="delete-memory" data-id="${esc(m.id)}" ${state.memorySaving ? "disabled" : ""}>刪除</button>
+              </div>
+            </article>`;
+          }).join("")
+        : memories.length
+          ? `<div class="empty">找不到符合「${esc(state.ragMemoryFilter)}」的記憶。</div>`
+          : `<div class="empty">這本書還沒有 AI 記憶。<br>可以把角色口頭禪、伏筆承諾、世界觀硬規則或寫作偏好存進來；生成時會自動檢索並提醒模型。</div>`;
+
+      const memoryNotice = state.memoryNotice
+        ? `<div class="rag-notice" style="margin-bottom:12px">${esc(state.memoryNotice)}</div>`
+        : "";
+
+      const memoryCard = `<article class="card section-gap">
+        <div class="card-head">
+          <div><div class="card-title">AI 記憶庫（${memories.length}／500）</div><div class="card-sub">每本書獨立保存於 <code>memory.json</code>；標題、標籤與來源會加權，重要度越高檢索排序越前</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="rag-memory-filter" class="text-input" style="width:190px;height:30px;font-size:11px" placeholder="篩選記憶…" value="${esc(state.ragMemoryFilter || "")}">
+            <button type="button" class="button small" data-action="new-memory">＋ 新增記憶</button>
+          </div>
+        </div>
+        <div class="card-body">
+          ${memoryNotice}
+          <div class="rag-memory-layout">
+            <div>
+              <div class="rag-memory-list">${memoryItemsHtml}</div>
+            </div>
+            <div>
+              <div class="card-sub" style="margin:0 0 9px">${state.memoryEditing ? `正在編輯：${esc(draft.title || editingEntry?.title || "記憶")}` : "新增記憶（儲存後立即參與檢索與自動注入）"}</div>
+              <div class="rag-memory-form">
+                <label class="field">標題（留空時取內容第一行，最多 80 字）<input id="mem-title" class="text-input" maxlength="80" placeholder="例：霜鐵的來歷與限制" value="${esc(draft.title || "")}"></label>
+                <div class="rag-form-row">
+                  <label class="field">類型<select id="mem-kind" class="select-input">${kindOptions}</select></label>
+                  <label class="field">重要度<select id="mem-importance" class="select-input">${importanceOptions}</select></label>
+                </div>
+                <label class="field">標籤（以逗號、頓號或換行分隔，最多 8 個）<input id="mem-tags" class="text-input" placeholder="例：霜鐵、武器、禁忌" value="${esc(draft.tags || "")}"></label>
+                <label class="field">來源（可選，例如 Obsidian 筆記路徑）<input id="mem-source" class="text-input" maxlength="240" placeholder="例：設定/霜鐵.md 或 第 12 章檢討" value="${esc(draft.source || "")}"></label>
+                <label class="field">記憶內容（必填，最多 4000 字）<textarea id="mem-content" class="text-area" placeholder="寫下模型一定要記住的事實、限制、承諾或偏好…">${esc(draft.content || "")}</textarea></label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <button type="button" class="button small" data-action="save-memory" ${state.memorySaving ? "disabled" : ""}>${state.memorySaving ? "儲存中…" : (state.memoryEditing ? "儲存修改" : "儲存記憶")}</button>
+                  ${state.memoryEditing ? `<button type="button" class="button secondary small" data-action="cancel-memory" ${state.memorySaving ? "disabled" : ""}>取消編輯</button>` : `<button type="button" class="button secondary small" data-action="new-memory" ${state.memorySaving ? "disabled" : ""}>清空表單</button>`}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>`;
+
+      return heading(
+        "RAG 與記憶庫 · Knowledge",
+        "讓 Obsidian 筆記與 AI 記憶庫，成為模型的長期記憶。",
+        "生成、檢討、局部重寫與職員聊天時，後端會自動檢索目前作品的 AI 記憶庫與 Obsidian Vault，把最相關的片段注入提示詞；資料全部留在本機，檢索結果也會標在生成資訊中。",
+        `<button type="button" class="button secondary" data-action="rag-status" ${statusBusy ? "disabled" : ""}>${statusBusy ? "讀取中…" : "↻ 重新整理狀態"}</button><button type="button" class="button" data-action="rag-reindex" ${!connected || reindexing ? "disabled" : ""}>${reindexing ? "索引中…" : "↻ 重建 Obsidian 索引"}</button>`
+      ) +
+      noticeHtml +
+      `<div class="rag-layout">
+        <div class="stack">${statusCard}${settingsCard}</div>
+        <div class="stack">${searchCard}</div>
+      </div>` +
+      memoryCard;
+    }
+
     function skillsPage() {
       const builtins = state.skills.filter(skill => !skill.custom);
       const customs = state.skills.filter(skill => skill.custom);
@@ -6043,6 +6401,7 @@
         audit: ["工作室健檢", auditPage],
         team: ["工作室編制", teamPage],
         integrations: ["模型與硬體", integrationsPage],
+        rag: ["RAG 與記憶庫", ragPage],
         skills: ["Skills 工具箱", skillsPage],
       };
       const [title, page] = pages[state.page] || pages.home;
@@ -6347,6 +6706,45 @@
       document.querySelectorAll("[data-preset]").forEach(el => el.addEventListener("click", () => applyPreset(el.dataset.preset)));
       document.querySelectorAll("[data-action]").forEach(el => el.addEventListener("click", () => runAction(el.dataset.action, el)));
       document.querySelectorAll("[data-import-note]").forEach(el => el.addEventListener("click", () => importNote(el.dataset.importNote).catch(error => toast(error.message, true))));
+      const ragQueryEl = document.getElementById("rag-query");
+      ragQueryEl?.addEventListener("input", (e) => { state.ragQuery = e.target.value; });
+      ragQueryEl?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          runAction("rag-search");
+        }
+      });
+      document.getElementById("rag-include-memory")?.addEventListener("change", (e) => { state.ragIncludeMemory = Boolean(e.target.checked); });
+      document.getElementById("rag-include-obsidian")?.addEventListener("change", (e) => { state.ragIncludeObsidian = Boolean(e.target.checked); });
+      document.getElementById("rag-memory-filter")?.addEventListener("input", (e) => {
+        state.ragMemoryFilter = e.target.value;
+        const caret = e.target.selectionStart;
+        render();
+        const next = document.getElementById("rag-memory-filter");
+        if (next) { next.focus(); try { next.setSelectionRange(caret, caret); } catch {} }
+      });
+      const syncMemoryDraft = () => {
+        const draft = state.memoryDraft ? { ...state.memoryDraft } : blankMemoryDraft();
+        const titleEl = document.getElementById("mem-title");
+        const kindEl = document.getElementById("mem-kind");
+        const importanceEl = document.getElementById("mem-importance");
+        const tagsEl = document.getElementById("mem-tags");
+        const sourceEl = document.getElementById("mem-source");
+        const contentEl = document.getElementById("mem-content");
+        if (titleEl) draft.title = titleEl.value;
+        if (kindEl) draft.kind = kindEl.value;
+        if (importanceEl) draft.importance = Number(importanceEl.value) || 3;
+        if (tagsEl) draft.tags = tagsEl.value;
+        if (sourceEl) draft.source = sourceEl.value;
+        if (contentEl) draft.content = contentEl.value;
+        state.memoryDraft = draft;
+      };
+      ["mem-title", "mem-kind", "mem-importance", "mem-tags", "mem-source", "mem-content"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("input", syncMemoryDraft);
+        el.addEventListener("change", syncMemoryDraft);
+      });
       document.getElementById("chapter-content")?.addEventListener("input", updateWordCount);
       const editorEl = document.getElementById("chapter-content");
       if (editorEl) {
@@ -6959,6 +7357,22 @@
         if (action === "connect-vault") return await connectVault(button);
         if (action === "list-notes") return await listNotes();
         if (action === "export-vault") return await exportVault();
+        if (action === "rag-status") return await refreshRagStatus({ manual: true });
+        if (action === "rag-reindex") return await reindexRag(button);
+        if (action === "rag-search") return await searchRag();
+        if (action === "rag-save-settings") return await saveRagSettings(button);
+        if (action === "new-memory") return newMemoryDraft();
+        if (action === "cancel-memory") {
+          state.memoryEditing = null;
+          state.memoryDraft = null;
+          state.memoryNotice = "";
+          return render();
+        }
+        if (action === "save-memory") return await saveMemory(button);
+        if (action === "edit-memory") return editMemory(id);
+        if (action === "delete-memory") return await deleteMemory(button, id);
+        if (action === "rag-promote-hit") return promoteHitToMemory(Number(button?.dataset?.hitIndex));
+        if (action === "rag-import-hit") return await importRagHit(Number(button?.dataset?.hitIndex));
         if (action === "export-all") return exportFullManuscript();
       } catch (error) {
         toast(error.message || "發生未知錯誤", true);
@@ -8071,6 +8485,18 @@
       state.lastRevision = null;
       state.lastGenMeta = null;
       state.notes = [];
+      state.memories = [];
+      state.ragResults = null;
+      state.ragSearched = false;
+      state.ragQuery = "";
+      state.ragMemoryFilter = "";
+      state.ragNotice = "";
+      state.ragNoticeWarn = false;
+      state.ragObsidianError = "";
+      state.ragAutoBook = "";
+      state.memoryEditing = null;
+      state.memoryDraft = null;
+      state.memoryNotice = "";
       state.prevChapterId = "auto";
       state.outlineChapterId = null;
       state.volumeEditing = null;
@@ -8491,7 +8917,8 @@
           render();
           window.scrollTo(0, scrollY);
         }
-        toast("初稿已生成（若不滿意可點「還原生成前」）。");
+        const usedRetrieval = (Array.isArray(result.meta?.rag_sources) ? result.meta.rag_sources.length : 0) + (Array.isArray(result.meta?.memory_sources) ? result.meta.memory_sources.length : 0);
+        toast(usedRetrieval ? `初稿已生成（已參考 ${usedRetrieval} 筆 RAG／記憶資料；若不滿意可點「還原生成前」）。` : "初稿已生成（若不滿意可點「還原生成前」）。");
       } finally {
         state.busy = false;
         stopGenTimer();
@@ -8689,17 +9116,34 @@
     }
 
     async function connectVault(button) {
-      const path = document.getElementById("vault-path").value.trim();
+      const input = document.getElementById("vault-path") || document.getElementById("rag-vault-path");
+      const path = (input?.value || "").trim();
       if (!path) return toast("請輸入 Obsidian Vault 資料夾路徑。", true);
       button.disabled = true;
       try {
         const result = await api("/api/vault", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
+        const vaultChanged = (state.settings.vault_path || "") !== result.path;
         state.settings.vault_path = result.path;
         state.notes = [];
+        if (vaultChanged) {
+          state.ragStatus = null;
+          state.ragResults = null;
+          state.ragSearched = false;
+          state.ragObsidianError = "";
+          state.ragNotice = "";
+        }
         render();
         toast("Obsidian Vault 已連接。");
+        if (state.page === "rag") {
+          await refreshRagStatus().catch(() => {});
+          if (vaultChanged) {
+            state.ragNotice = "Vault 已連接；按「重建索引」讓新筆記進入 RAG 檢索。";
+            state.ragNoticeWarn = false;
+            render();
+          }
+        }
       } finally {
-        button.disabled = false;
+        if (button.isConnected) button.disabled = false;
       }
     }
 
@@ -8730,6 +9174,248 @@
         }),
       });
       toast("Markdown 已匯出至 Obsidian Vault。");
+    }
+
+    async function refreshRagStatus(options = {}) {
+      const manual = Boolean(options.manual);
+      if (manual) {
+        if (state.ragBusy === "status") return null;
+        state.ragBusy = "status";
+        render();
+      }
+      try {
+        const res = await api("/api/rag/status");
+        const changed = JSON.stringify(res) !== JSON.stringify(state.ragStatus);
+        state.ragStatus = res;
+        if (!manual && changed && state.page === "rag" && !state.ragBusy) render();
+        return res;
+      } catch (error) {
+        if (manual) toast(error.message || "無法取得 RAG 狀態。", true);
+        throw error;
+      } finally {
+        if (manual) {
+          state.ragBusy = "";
+          render();
+        }
+      }
+    }
+
+    async function reindexRag() {
+      if (state.ragBusy) return;
+      state.ragBusy = "reindex";
+      state.ragNotice = "";
+      state.ragNoticeWarn = false;
+      render();
+      try {
+        const res = await api("/api/rag/reindex", { method: "POST" });
+        if (res.status) state.ragStatus = res.status;
+        state.ragResults = null;
+        state.ragSearched = false;
+        state.ragObsidianError = "";
+        const st = state.ragStatus || {};
+        state.ragNotice = `Obsidian 索引已重建：${Number(st.notes) || 0} 篇筆記、${Number(st.chunks) || 0} 個片段${st.truncated ? "（已達索引上限，部分內容未納入）" : ""}。`;
+        state.ragNoticeWarn = Boolean(st.truncated);
+        state.ragBusy = "";
+        render();
+        toast(`索引已重建：${Number(st.notes) || 0} 篇筆記 / ${Number(st.chunks) || 0} 個片段。`);
+      } catch (error) {
+        state.ragBusy = "";
+        state.ragNotice = error.message || "重建索引失敗。";
+        state.ragNoticeWarn = true;
+        render();
+        toast(error.message || "重建索引失敗。", true);
+      }
+    }
+
+    async function searchRag() {
+      if (state.ragSearching) return;
+      const query = (document.getElementById("rag-query")?.value ?? state.ragQuery ?? "").trim();
+      if (!query) return toast("請輸入要檢索的關鍵字。", true);
+      state.ragQuery = query;
+      state.ragSearching = true;
+      state.ragObsidianError = "";
+      render();
+      try {
+        const res = await api("/api/rag/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query,
+            top_k: state.ragStatus?.rag_top_k,
+            include_memory: state.ragIncludeMemory !== false,
+            include_obsidian: state.ragIncludeObsidian !== false,
+          }),
+        });
+        state.ragResults = Array.isArray(res.hits) ? res.hits : [];
+        state.ragSearched = true;
+        state.ragObsidianError = res.obsidian_error || "";
+        if (res.status) state.ragStatus = res.status;
+        state.ragSearching = false;
+        render();
+        if (!state.ragResults.length) toast("找不到夠相關的片段，換個關鍵字試試。");
+      } catch (error) {
+        state.ragSearching = false;
+        render();
+        toast(error.message || "檢索失敗。", true);
+      }
+    }
+
+    async function saveRagSettings() {
+      if (state.ragBusy) return;
+      const ragEl = document.getElementById("rag-enabled");
+      const memoryEl = document.getElementById("memory-enabled");
+      const topEl = document.getElementById("rag-top-k");
+      const ragEnabled = ragEl ? Boolean(ragEl.checked) : state.settings.rag_enabled !== false;
+      const memoryEnabled = memoryEl ? Boolean(memoryEl.checked) : state.settings.memory_enabled !== false;
+      const topK = Math.min(8, Math.max(1, Number(topEl ? topEl.value : (state.settings.rag_top_k ?? 4)) || 4));
+      state.ragBusy = "settings";
+      render();
+      try {
+        const res = await api("/api/rag/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rag_enabled: ragEnabled, memory_enabled: memoryEnabled, rag_top_k: topK }),
+        });
+        state.settings = { ...state.settings, ...(res.settings || {}) };
+        if (res.status) state.ragStatus = res.status;
+        state.ragBusy = "";
+        state.ragNotice = `已儲存檢索設定：Obsidian 自動注入${ragEnabled ? "開啟" : "關閉"}、記憶庫自動注入${memoryEnabled ? "開啟" : "關閉"}、每類最多 ${topK} 筆。`;
+        state.ragNoticeWarn = false;
+        render();
+        toast("檢索注入設定已儲存。");
+      } catch (error) {
+        state.ragBusy = "";
+        render();
+        toast(error.message || "儲存檢索設定失敗。", true);
+      }
+    }
+
+    function newMemoryDraft() {
+      state.memoryEditing = null;
+      state.memoryDraft = blankMemoryDraft();
+      state.memoryNotice = "";
+      render();
+      const titleEl = document.getElementById("mem-title");
+      titleEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+      titleEl?.focus({ preventScroll: true });
+    }
+
+    function editMemory(id) {
+      const entry = (state.memories || []).find(item => item.id === id);
+      if (!entry) return toast("找不到這筆記憶（可能已被刪除）。", true);
+      state.memoryEditing = entry.id;
+      state.memoryDraft = memoryToDraft(entry);
+      state.memoryNotice = "";
+      render();
+      const titleEl = document.getElementById("mem-title");
+      titleEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+      titleEl?.focus({ preventScroll: true });
+    }
+
+    function readMemoryForm() {
+      const draft = state.memoryDraft ? { ...state.memoryDraft } : blankMemoryDraft();
+      const valueOf = (id, fallback) => {
+        const el = document.getElementById(id);
+        return el ? el.value : fallback;
+      };
+      return {
+        id: state.memoryEditing || "",
+        title: valueOf("mem-title", draft.title || "").trim(),
+        kind: valueOf("mem-kind", draft.kind || "設定"),
+        importance: Number(valueOf("mem-importance", draft.importance ?? 3)) || 3,
+        tags: parseMemoryTags(valueOf("mem-tags", draft.tags || "")),
+        source: valueOf("mem-source", draft.source || "").trim(),
+        content: valueOf("mem-content", draft.content || "").trim(),
+      };
+    }
+
+    async function saveMemory(button) {
+      if (state.memorySaving) return;
+      const payload = readMemoryForm();
+      if (!payload.content) return toast("請輸入記憶內容。", true);
+      state.memoryDraft = { id: payload.id, title: payload.title, content: payload.content, tags: payload.tags.join("、"), kind: payload.kind, importance: payload.importance, source: payload.source };
+      state.memorySaving = true;
+      render();
+      try {
+        const res = await api("/api/memory", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        state.memories = Array.isArray(res.memories) ? res.memories : state.memories;
+        state.memorySaving = false;
+        state.memoryEditing = null;
+        state.memoryDraft = null;
+        state.memoryNotice = `已儲存記憶「${res.entry?.title || payload.title || "未命名"}」；下次生成、檢討或聊天時會自動參與檢索。`;
+        state.ragStatus = { ...(state.ragStatus || {}), memory_count: state.memories.length };
+        render();
+        toast("AI 記憶已儲存。");
+      } catch (error) {
+        state.memorySaving = false;
+        render();
+        toast(error.message || "儲存記憶失敗。", true);
+      }
+    }
+
+    async function deleteMemory(button, id) {
+      if (state.memorySaving) return;
+      const entry = (state.memories || []).find(item => item.id === id);
+      if (!entry) return;
+      if (!confirm(`確定要刪除記憶「${entry.title || "未命名"}」嗎？刪除後就不會再被檢索或注入提示詞。`)) return;
+      try {
+        const res = await api(`/api/memory/${encodeURIComponent(id)}`, { method: "DELETE" });
+        state.memories = Array.isArray(res.memories) ? res.memories : state.memories.filter(item => item.id !== id);
+        if (state.memoryEditing === id) {
+          state.memoryEditing = null;
+          state.memoryDraft = null;
+        }
+        state.ragStatus = { ...(state.ragStatus || {}), memory_count: state.memories.length };
+        if (Array.isArray(state.ragResults)) {
+          state.ragResults = state.ragResults.filter(hit => !(hit.kind === "memory" && hit.id === id));
+        }
+        state.memoryNotice = `已刪除記憶「${entry.title || "未命名"}」。`;
+        render();
+        toast("記憶已刪除。");
+      } catch (error) {
+        toast(error.message || "刪除記憶失敗。", true);
+      }
+    }
+
+    function promoteHitToMemory(index) {
+      const hit = (window.__ragHits || [])[index];
+      if (!hit) return;
+      const headingTitle = hit.heading ? `${hit.title || ""}｜${hit.heading}` : (hit.title || "");
+      state.memoryEditing = null;
+      state.memoryDraft = {
+        id: "",
+        title: headingTitle.slice(0, 80),
+        content: String(hit.text || hit.snippet || "").slice(0, 4000),
+        tags: "",
+        kind: hit.kind === "memory" ? (hit.memory_kind || "設定") : "世界觀",
+        importance: hit.kind === "memory" ? (Number(hit.importance) || 3) : 3,
+        source: hit.kind === "obsidian" ? `Obsidian：${hit.source || hit.title || ""}`.slice(0, 240) : (hit.source || ""),
+      };
+      state.memoryNotice = "已把檢索片段帶入右側記憶表單；確認標題、類型與內容後按「儲存記憶」。";
+      render();
+      const titleEl = document.getElementById("mem-title");
+      titleEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+      titleEl?.focus({ preventScroll: true });
+      toast("已帶入記憶表單，可修改後儲存。");
+    }
+
+    async function importRagHit(index) {
+      const hit = (window.__ragHits || [])[index];
+      if (!hit || hit.kind !== "obsidian") return;
+      const chapter = await api("/api/vault/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: hit.source }),
+      });
+      state.selected = chapter.id;
+      state.reviewChapterId = chapter.id;
+      state.page = "write";
+      await refresh();
+      toast("Obsidian 筆記已匯入章節。");
     }
 
     async function saveSkill(event) {

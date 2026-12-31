@@ -85,6 +85,8 @@ cargo test               # 執行全部測試
 - **營運追蹤看板**：全書目標、每日產出、退修率、伏筆回收、角色狀態與 Kanban；支援截止日與寫作節奏計算（連續達標、近 7 日平均、每日所需字數、預估完成天數）。
 - **出版級編譯匯出**：整本書一鍵匯出精裝 HTML、Markdown、TXT，以及出版級 **EPUB 3 電子書**與 **Word DOCX 投稿稿**（可選首行縮排與故事聖經附錄，由後端純 Rust 產出）。
 - **AI 引擎**：本機 `llama-cli`／GGUF 與外部 OpenAI 相容 API 可隨時切換；外部 API 支援模型清單查詢、測試連線與 429／5xx 自動重試；API Key 遮罩、不寫日誌、不跨端點主機沿用。
+- **Obsidian RAG 檢索**：可將 Obsidian Vault 的 Markdown 筆記在本機建立索引（支援 frontmatter 標題、H1、Markdown 標題切段、中文雙字切詞與 BM25），在「RAG 與記憶庫」檢索、把片段一鍵存成記憶或匯入章節；生成、檢討、局部重寫與職員聊天時會自動注入最相關片段（可開關、每類 1–8 筆），生成資訊也會回報實際引用的來源。Vault Markdown 仍可匯入章節或匯出備份。
+- **AI 記憶庫**：每本書獨立保存一份 `memory.json`（上限 500 筆），可記錄世界觀、角色、情節、伏筆、文風與設定；支援類型、重要度 1–5、標籤、來源與新增／編輯／刪除，重要度越高檢索排序越前，並與 Obsidian RAG 一起注入提示詞。
 - **Obsidian 與 Skills**：Vault Markdown 匯入／匯出；可自訂 Markdown Skills 並一鍵安裝 `skills/**/SKILL.md` 技能包。
 
 更完整的規則、資料結構與全部 API 端點請見 [docs/FEATURES.zh-TW.md](docs/FEATURES.zh-TW.md)。
@@ -95,6 +97,7 @@ cargo test               # 執行全部測試
 src/
   main.rs        Axum 路由、章節／多作品／設定、生成入口（run_llama）
   studio.rs      大綱、劇情推演、退修單、陪審團、局部重寫、設定提案、職員聊天室、追蹤
+  rag.rs         Obsidian RAG 索引、AI 記憶庫與提示詞檢索（純 Rust）
   audit.rs       工作室健檢規則與健康分
   export.rs      EPUB 3／DOCX 出版編譯與純 Rust ZIP 寫入器
   engine.rs      本機引擎狀態、效能測試與 benchmark
@@ -107,7 +110,7 @@ studio-data/     預設本機資料目錄（已 gitignore，不會上傳）
 
 ## 品質與安全
 
-- `cargo test` 覆蓋多作品、故事聖經聚焦、退修流程、設定、外部 API 金鑰遮罩／跨主機防護／重試／模型清單、職員聊天室、截止日驗證與 EPUB／DOCX 匯出等 79 項測試；GitHub Actions 每次推送都會跑測試與建置。
+- `cargo test` 覆蓋多作品、故事聖經聚焦、退修流程、設定、外部 API 金鑰遮罩／跨主機防護／重試／模型清單、職員聊天室、截止日驗證、EPUB／DOCX 匯出，以及 Obsidian RAG 索引／中文檢索、AI 記憶庫 CRUD 與提示詞注入等 87 項測試；GitHub Actions 每次推送都會跑測試與建置。
 - 預設只監聽 `127.0.0.1`，沒有內建帳號系統；**請勿在未加上驗證與 TLS 的情況下公開到不受信任網路**。
 - `.env`、`studio-data/`、`settings.json`、模型檔與執行日誌都已列入 `.gitignore`；提交前請勿把 API Key 或私人創作資料帶進版本庫。
 - 內容政策：任何浪漫或親密情節的角色必須明確成年、清醒、合意且可隨時停止；不支援未成年人性化、強迫或剝削內容，也不仿寫特定在世作家的獨特文風。

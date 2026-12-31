@@ -1054,6 +1054,7 @@ fn build_review_prompt(
     lang_label: &str,
     lang_rule: &str,
     ctx_size: u32,
+    retrieval_block: &str,
 ) -> String {
     let (body_limit, bible_limit, _) = review_budget(ctx_size);
     let body_block = if body.chars().count() > body_limit {
@@ -1123,6 +1124,10 @@ fn build_review_prompt(
             truncate_chars(outline_text.trim(), 600)
         ));
     }
+    if !retrieval_block.trim().is_empty() {
+        prompt.push_str(retrieval_block.trim_end());
+        prompt.push('\n');
+    }
     if !previous_context.trim().is_empty() {
         prompt.push_str(&format!(
             "[前文章節尾段（只讀，用於跨章節連貫性核對；不要退修前文）]\n{}\n",
@@ -1167,6 +1172,17 @@ pub(crate) async fn review_tickets(
     let outline_text = outline_block(&outline, &request.chapter_id);
     let bible = read_bible(&state.book_root()).await;
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
+    let retrieval_scan = format!(
+        "{chapter_title}\n{outline_text}\n{}",
+        char_slice_tail(body.trim(), 1000)
+    );
+    let retrieval = rag::retrieve_for(
+        &state,
+        &settings,
+        &retrieval_scan,
+        rag::compact_retrieval_budget(ctx_size),
+    )
+    .await;
     let prompt = build_review_prompt(
         &editor,
         &chapter_title,
@@ -1179,6 +1195,7 @@ pub(crate) async fn review_tickets(
         &lang_label,
         &lang_rule,
         ctx_size,
+        &retrieval.block,
     );
     let (mut record, _) = run_structured_json(
         &state,
@@ -1391,6 +1408,7 @@ fn build_persona_review_prompt(
     lang_label: &str,
     lang_rule: &str,
     ctx_size: u32,
+    retrieval_block: &str,
 ) -> String {
     let (body_limit, bible_limit, _) = review_budget(ctx_size);
     let body_block = if body.chars().count() > body_limit {
@@ -1476,6 +1494,10 @@ fn build_persona_review_prompt(
             "[本章章綱]\n{}\n",
             truncate_chars(outline_text.trim(), 500)
         ));
+    }
+    if !retrieval_block.trim().is_empty() {
+        prompt.push_str(retrieval_block.trim_end());
+        prompt.push('\n');
     }
     if !previous_context.trim().is_empty() {
         prompt.push_str(&format!(
@@ -1639,6 +1661,17 @@ pub(crate) async fn review_panel(
     let (previous_context, context_chapters) =
         format_previous_context(&chapters, &request.chapter_id, previous_count, previous_limit);
     let (lang_label, lang_rule) = language_spec(request.language.as_deref());
+    let retrieval_scan = format!(
+        "{chapter_title}\n{outline_text}\n{}",
+        char_slice_tail(body.trim(), 1000)
+    );
+    let retrieval = rag::retrieve_for(
+        &state,
+        &settings,
+        &retrieval_scan,
+        rag::compact_retrieval_budget(ctx_size),
+    )
+    .await;
 
     let mut reports: Vec<PanelReport> = Vec::new();
     let mut tickets: Vec<Ticket> = Vec::new();
@@ -1659,6 +1692,7 @@ pub(crate) async fn review_panel(
             &lang_label,
             &lang_rule,
             ctx_size,
+            &retrieval.block,
         );
         let temperature = member.temperature.clamp(0.2, 0.9);
         let (raw, parsed) = match run_structured_json(
@@ -2191,6 +2225,13 @@ pub(crate) async fn review_revise(
         char_slice_tail(body.trim(), 1200)
     );
     let lore = inject_bible_lore(bible.trim(), &lore_scan, bible_limit.min(1000));
+    let retrieval = rag::retrieve_for(
+        &state,
+        &settings,
+        &lore_scan,
+        rag::compact_retrieval_budget(ctx_size),
+    )
+    .await;
 
     let leak_phrases = persona_leak_phrases(Some(&writer));
     let mut changes: Vec<Value> = Vec::new();
@@ -2246,6 +2287,10 @@ pub(crate) async fn review_revise(
                 "[本章章綱]\n{}\n",
                 truncate_chars(outline_text.trim(), 500)
             ));
+        }
+        if !retrieval.block.trim().is_empty() {
+            prompt.push_str(retrieval.block.trim_end());
+            prompt.push('\n');
         }
         if !previous_context.trim().is_empty() {
             prompt.push_str(&format!(
@@ -3140,6 +3185,7 @@ fn build_chat_prompt(
     lang_label: &str,
     lang_rule: &str,
     history_limit: usize,
+    retrieval_block: &str,
 ) -> String {
     let mut prompt = String::new();
     prompt.push_str(
@@ -3173,6 +3219,10 @@ fn build_chat_prompt(
             "[故事聖經節錄（只讀，供聊天參考）]\n{}\n",
             bible_block.trim()
         ));
+    }
+    if !retrieval_block.trim().is_empty() {
+        prompt.push_str(retrieval_block.trim_end());
+        prompt.push('\n');
     }
     let history = format_chat_history(messages, history_limit);
     if !history.trim().is_empty() {
@@ -3402,6 +3452,13 @@ pub(crate) async fn send_chat_message(
         format_chat_history(&data.rooms[room_index].messages, 900)
     );
     let lore = inject_bible_lore(bible.trim(), &scan_text, bible_limit);
+    let retrieval = rag::retrieve_for(
+        &state,
+        &settings,
+        &scan_text,
+        rag::compact_retrieval_budget(ctx_size),
+    )
+    .await;
 
     let base_millis = now_millis();
     let user_message = ChatMessage {
@@ -3426,6 +3483,7 @@ pub(crate) async fn send_chat_message(
             lang_label,
             lang_rule,
             history_limit,
+            &retrieval.block,
         );
         let reply_raw = run_llama(
             &state,
@@ -3610,6 +3668,7 @@ mod tests {
             "繁體中文",
             "語言規則",
             8192,
+            "",
         );
         assert!(legacy.contains("[前文章節尾段（只讀"));
         assert!(legacy.contains("艾莉絲左肩受傷"));
@@ -3629,6 +3688,7 @@ mod tests {
             "繁體中文",
             "語言規則",
             8192,
+            "",
         );
         assert!(panel.contains("[前文章節尾段（只讀"));
         assert!(panel.contains("艾莉絲左肩受傷"));
@@ -3648,6 +3708,7 @@ mod tests {
             "繁體中文",
             "語言規則",
             8192,
+            "",
         );
         assert!(!no_previous.contains("[前文章節尾段"));
     }
@@ -3856,6 +3917,7 @@ mod tests {
             "繁體中文（台灣用語）",
             "【語言強制規定】只使用繁體中文。",
             2000,
+            "",
         );
         assert!(prompt.contains("霧島蒼（總編）"));
         assert!(prompt.contains("先講結論：先決定視角"));

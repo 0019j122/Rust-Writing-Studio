@@ -23,6 +23,7 @@ mod audit;
 mod engine;
 mod export;
 mod provider;
+mod rag;
 mod studio;
 
 /// 引擎最近一次推論的實測效能，供「模型與 API」頁的 AI 生成引擎面板顯示。
@@ -985,6 +986,10 @@ struct AppState {
     inference: Arc<tokio::sync::Mutex<()>>,
     /// 職員聊天室的讀寫與回覆序列化，避免連續送出覆寫同一份對話。
     chat_lock: Arc<tokio::sync::Mutex<()>>,
+    /// AI 記憶庫（memory.json）的寫入序列化。
+    memory_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Obsidian Vault 的 RAG 索引快取；Vault 路徑變更或逾時時重建。
+    rag_index: Arc<tokio::sync::Mutex<Option<rag::RagIndex>>>,
     engine_stats: Arc<Mutex<Option<EngineStats>>>,
 }
 
@@ -1036,6 +1041,15 @@ struct Settings {
     /// 只儲存在本機 settings.json；任何 API 回應都不得包含此欄位。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     api_key: Option<String>,
+    /// RAG（Obsidian Vault 檢索）是否自動注入生成／檢討／聊天提示詞。
+    #[serde(default)]
+    rag_enabled: Option<bool>,
+    /// AI 記憶庫是否自動注入提示詞。
+    #[serde(default)]
+    memory_enabled: Option<bool>,
+    /// 每次檢索最多帶入幾筆記憶與 Vault 片段（1–8）。
+    #[serde(default)]
+    rag_top_k: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -1901,6 +1915,8 @@ async fn main() {
         cli_flags: Arc::new(Mutex::new(std::collections::HashMap::new())),
         inference: Arc::new(tokio::sync::Mutex::new(())),
         chat_lock: Arc::new(tokio::sync::Mutex::new(())),
+        memory_lock: Arc::new(tokio::sync::Mutex::new(())),
+        rag_index: Arc::new(tokio::sync::Mutex::new(None)),
         engine_stats: Arc::new(Mutex::new(None)),
     };
     let app = Router::new()
@@ -1993,6 +2009,12 @@ async fn main() {
         .route("/api/vault/notes", get(vault_notes))
         .route("/api/vault/import", post(import_vault_note))
         .route("/api/vault/export", post(export_chapter))
+        .route("/api/rag/status", get(rag::status))
+        .route("/api/rag/reindex", post(rag::reindex))
+        .route("/api/rag/search", post(rag::search))
+        .route("/api/rag/settings", post(rag::update_settings))
+        .route("/api/memory", get(rag::list_memories).post(rag::save_memory))
+        .route("/api/memory/{id}", delete(rag::delete_memory))
         .route("/api/skills", get(skills).post(create_skill))
         .route("/api/skills/install", post(install_skills))
         .with_state(state);
@@ -2117,6 +2139,15 @@ fn public_settings(settings: &Settings) -> Value {
         );
         map.insert("api_ready_error".to_owned(), json!(api_ready_error));
         map.insert("api_host".to_owned(), json!(api_host));
+        map.insert(
+            "rag_enabled".to_owned(),
+            json!(settings.rag_enabled.unwrap_or(true)),
+        );
+        map.insert(
+            "memory_enabled".to_owned(),
+            json!(settings.memory_enabled.unwrap_or(true)),
+        );
+        map.insert("rag_top_k".to_owned(), json!(rag::rag_top_k(settings)));
     }
     value
 }
@@ -3518,6 +3549,8 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
     let lore = read_lore(&book_root).await;
     let reviews = read_reviews(&book_root).await;
     let chat = read_chat(&book_root).await;
+    let memory_store = rag::read_memories(&book_root).await;
+    let rag_summary = rag::cached_status(&state, &settings, memory_store.entries.len()).await;
     let registry = read_books_registry(&state.root).await;
     let active_title = registry
         .books
@@ -3572,6 +3605,8 @@ async fn workspace(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
         "audit": audit_report,
         "analytics": analytics,
         "chat_rooms": chat.rooms,
+        "memories": memory_store.entries,
+        "rag": rag_summary,
     })))
 }
 
@@ -5865,6 +5900,20 @@ async fn generate(
         inject_bible_lore(bible.trim(), &lore_scan, bible_limit)
     };
     let bible_block = lore.text.clone();
+    let retrieval_scan = format!(
+        "{}\n{}\n{}\n{}",
+        request.title.trim(),
+        brief_text.as_str(),
+        outline_trimmed.as_str(),
+        char_slice_tail(cleaned_context.trim(), 1200)
+    );
+    let retrieval = rag::retrieve_for(
+        &state,
+        &settings,
+        &retrieval_scan,
+        rag::prompt_retrieval_budget(ctx_size),
+    )
+    .await;
 
     let mut prompt = String::new();
     prompt.push_str(
@@ -5891,6 +5940,10 @@ async fn generate(
             );
         }
     }
+    if !retrieval.block.trim().is_empty() {
+        prompt.push_str(retrieval.block.trim_end());
+        prompt.push('\n');
+    }
     prompt.push_str(&format!(
         "[本次指示]\n{}\n[前文／草稿（僅供銜接，嚴禁重複輸出）]\n{}\n",
         brief_text,
@@ -5912,24 +5965,28 @@ async fn generate(
             ));
         }
     }
+    let mut meta = json!({
+        "n_predict": n_predict,
+        "ctx_size": ctx_size,
+        "temperature": temperature,
+        "repeat_penalty": repeat_penalty,
+        "top_p": top_p,
+        "language": lang_label,
+        "role": role_member.as_ref().map(|member| member.id.clone()),
+        "role_name": role_member.as_ref().map(|member| format!("{}・{}", member.title, member.name)),
+        "task": task,
+        "outline_injected": !outline_trimmed.is_empty(),
+        "auto_brief": auto_brief,
+        "lore_keyword_mode": lore.keyword_mode,
+        "lore_focus": lore.matched,
+        "lore_omitted": lore.omitted,
+    });
+    if let (Some(target), Value::Object(extra)) = (meta.as_object_mut(), retrieval.meta()) {
+        target.extend(extra);
+    }
     Ok(Json(json!({
         "draft": draft,
-        "meta": {
-            "n_predict": n_predict,
-            "ctx_size": ctx_size,
-            "temperature": temperature,
-            "repeat_penalty": repeat_penalty,
-            "top_p": top_p,
-            "language": lang_label,
-            "role": role_member.as_ref().map(|member| member.id.clone()),
-            "role_name": role_member.as_ref().map(|member| format!("{}・{}", member.title, member.name)),
-            "task": task,
-            "outline_injected": !outline_trimmed.is_empty(),
-            "auto_brief": auto_brief,
-            "lore_keyword_mode": lore.keyword_mode,
-            "lore_focus": lore.matched,
-            "lore_omitted": lore.omitted,
-        }
+        "meta": meta,
     })))
 }
 
@@ -5966,6 +6023,7 @@ async fn set_vault(
     settings.vault_path = Some(display_path.clone());
     persist_settings(&state, &settings).await?;
     *state.settings.lock().map_err(ApiError::internal)? = settings;
+    *state.rag_index.lock().await = None;
     Ok(Json(json!({"ok": true, "path": display_path})))
 }
 
@@ -6030,11 +6088,11 @@ async fn import_vault_note(
     let content = fs::read_to_string(&canonical)
         .await
         .map_err(ApiError::internal)?;
-    let title = canonical
+    let stem = canonical
         .file_stem()
         .and_then(|stem| stem.to_str())
-        .unwrap_or("Obsidian 筆記")
-        .to_owned();
+        .unwrap_or("Obsidian 筆記");
+    let (title, content) = rag::note_to_chapter(&content, stem);
     create_chapter(
         State(state),
         Json(NewChapter {
@@ -6987,6 +7045,8 @@ mod tests {
             cli_flags: Arc::new(Mutex::new(std::collections::HashMap::new())),
             inference: Arc::new(tokio::sync::Mutex::new(())),
             chat_lock: Arc::new(tokio::sync::Mutex::new(())),
+            memory_lock: Arc::new(tokio::sync::Mutex::new(())),
+            rag_index: Arc::new(tokio::sync::Mutex::new(None)),
             engine_stats: Arc::new(Mutex::new(None)),
         }
     }

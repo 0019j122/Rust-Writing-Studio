@@ -25,7 +25,9 @@
 - **營運追蹤看板**：全書目標、每日產出（對照 1500–2500 字）、初審退修率、伏筆回收、角色狀態與好感度、章節 Kanban（`tracker.json`）。另有**寫作節奏與截止倒數**：可設定選填截止日（`YYYY-MM-DD`，後端驗證並存於 `tracker.json`），自動計算連續達標天數、近 7 日平均字數、距截止日剩餘天數、每日所需字數，以及依近 7 日平均推估的完成天數；目標設定提供 30／60／90 天截止日快選，首頁累計字數卡同步顯示連續達標與截止倒數。
 - **製作看板/SOP**：網頁內建 8GB 單機生產流程與硬體守則。
 - **AI 引擎（本機 GGUF／外部 API Key）**：預設使用本機 `llama-cli`（CUDA/Metal/Vulkan），可設定模型路徑、llama-cli 路徑、GPU 層數、ctx、溫度、repeat penalty、top_p。也可在「模型與 API」啟用外部 OpenAI 相容 Chat Completions（OpenAI、OpenRouter、DeepSeek、Gemini OpenAI 相容端點、Groq、Ollama、LM Studio），設定 API Base URL、模型名稱與 API Key 後，生成、檢討、陪審團、局部修訂、設定提取與劇情推演會共用同一個外部端點；可一鍵「測試連線」查看延遲與回覆，也可「取得模型清單」向端點查詢 `/models` 並從下拉選單帶入模型；遇到 429／5xx 暫時性錯誤會自動重試最多 2 次。外部 API 與本機引擎可隨時切換，外部設定不完整時會明確報錯而不會默默切回本機模型。API Key 只寫入本機且被 git 忽略的 `studio-data/settings.json`，所有 API 回應只提供遮罩提示（如 `sk-…abcd`）與是否已設定，不會回傳原始金鑰或寫入日誌；金鑰留空時僅沿用以同端點（scheme＋主機＋port）儲存的 Key，更換端點主機不會把舊金鑰送給新主機，需重新填入；`localhost`／區網自架端點（Ollama、LM Studio）可免金鑰。金鑰儲存後立即生效，不需重啟伺服器。
-- **Obsidian**：匯入 Vault Markdown，或匯出到 Vault 的 `Rust Writing Studio/`。
+- **Obsidian RAG 檢索**：全新「RAG 與記憶庫」頁面（側欄「資源」）可連接 Obsidian Vault 並建立本機索引，全程純 Rust、不連外網、不需向量資料庫。索引會遞迴掃描 Vault 的 `.md` 筆記，略過隱藏檔與 `node_modules`／`target`／`dist`／`build`／`vendor` 等雜項資料夾（上限 800 篇、12 MB、單篇 256 KB，超過會標記 `truncated`）；解析 YAML frontmatter 的 `title`、首個 H1 或檔名作為標題，依 Markdown 標題切段，每段約 1200 字並保留 120 字重疊。檢索使用自製中文切詞（拉丁字詞＋CJK 單字與相鄰雙字詞、常見停用詞過濾）與 BM25 排序（每篇最多 2 段，低於門檻的弱相關結果會濾除），索引快取 3 分鐘、Vault 路徑變更即失效，下次檢索自動重建。可手動測試檢索（可選是否包含記憶庫／Vault），將 Obsidian 片段一鍵「存為記憶」或「匯入章節」（匯入時會自動移除 YAML frontmatter，以 frontmatter 的 `title`／首個 H1／檔名作為章節標題並補上 `# 標題`，不會把 `---` 誤存成章節標題），也能切換自動注入開關與每次每類帶入 1–8 筆。
+- **AI 記憶庫**：每本書各自保存一份 `memory.json`（最多 500 筆），可記錄世界觀、角色、情節、伏筆、文風、設定或其他類型；每筆含標題（最多 80 字，留空時取內容第一行）、內容（最多 4000 字）、標籤（最多 8 個、每個 24 字）、重要度 1–5 與來源，支援新增／編輯／刪除與關鍵字篩選，切換作品時完全隔離。檢索時標題、標籤與類型會加權，重要度越高排序越前（權重 0.85＋0.07×重要度）；記憶庫與 Obsidian 結果會交錯排序注入，不會讓單一來源壟斷提示詞。
+- **提示詞自動注入**：生成初稿、退修單、陪審團、局部重寫與職員聊天室共用同一套檢索（依章節標題、大綱、故事構想與前文尾段／聊天訊息查詢），依上下文大小分配 520–1500 字元預算，注入時明確標示「僅供參考；與故事聖經或本章大綱衝突時一律以故事聖經與本章大綱為準」，並標號 `[M1｜AI 記憶庫｜類型｜標題｜重要度]`／`[O1｜Obsidian｜標題｜段落｜路徑]`。生成回應的 `meta` 會多回傳 `rag_used`、`memory_used`、`rag_sources`、`memory_sources`，寫作台生成後會顯示實際引用的片段標題。Obsidian Vault 仍可匯入章節或匯出備份到 `Rust Writing Studio/`。
 - **Skills**：內建章節／大綱／對話／審稿／修訂／校對，可新增 Markdown Skill；「一鍵安裝技能包」（`POST /api/skills/install`）會遞迴掃描 `studio-data/skills/**/SKILL.md`（深度上限 5、跳過點開頭與 `_` 開頭目錄及建置目錄），安裝成頂層 `<slug>.md` 並加上 `installed_from` 來源標記；重複執行為冪等，不覆寫任何既有檔案，自訂技能 ID 可含中文。
 - **品質與價值海報**：`docs/studio-quality-poster.html`（1200×1600 原始碼）與 `docs/studio-quality-poster.png`（渲染成品）。
 
@@ -35,7 +37,7 @@
 
 - 設定存於 `studio-data/settings.json`（內含外部 API Key，已被 git 忽略；請勿分享或提交此檔）；章節狀態存於目前作品的 `chapter_meta.json`；故事聖經存於目前作品的 `bible.md`。
 - 多作品資料：既有 `studio-data/` 仍為預設作品；新作品存於 `studio-data/books/{id}/`，內含各自的章節、故事聖經、大綱、檢討、設定提案與追蹤資料；作品清單與目前選取存於 `studio-data/books.json`。`settings.json`、`team.json`、`skills/`、`models/`、`tools/` 由所有作品共用。
-- 工作室制度資料：`team.json`（成員與權限）、`chat_rooms.json`（各作品的職員聊天室與訊息）、`outlines.json`（三級大綱與劇情走向）、`reviews.json`（退修單與複核歷史）、`lore_suggestions.json`（設定提案）、`tracker.json`（KPI、伏筆與角色追蹤）；日期 key 以 UTC+8 計算。
+- 工作室制度資料：`team.json`（成員與權限）、`chat_rooms.json`（各作品的職員聊天室與訊息）、`outlines.json`（三級大綱與劇情走向）、`reviews.json`（退修單與複核歷史）、`lore_suggestions.json`（設定提案）、`tracker.json`（KPI、伏筆與角色追蹤）、`memory.json`（該作品的 AI 記憶庫，每本書獨立）；日期 key 以 UTC+8 計算。RAG 索引只快取在記憶體中，重新啟動或 Vault 變更後會自動重建，不會另存向量資料庫。
 - 模型上傳上限 20 GB；建議直接填本機路徑避免複製大檔。
 - 預設只監聽 `127.0.0.1`。不要在未加入身分驗證與傳輸保護時公開到不受信任網路。
 
@@ -44,7 +46,7 @@
 - `GET /api/health`：服務狀態
 - `GET /api/books`、`POST /api/books`（`{title}` 建立新書並切換）、`POST /api/books/select`（`{id}` 切換作品）：多作品清單、建立與切換
 - `PUT /api/books/{id}`（`{title}` 作品改名）、`DELETE /api/books/{id}`（刪除新作品及其獨立資料夾；既有作品不可刪除，刪除目前作品會自動切回「既有作品」）
-- `GET /api/workspace`：目前作品的章節、成員、設定、故事聖經與聊天室（`chat_rooms`），另回傳 `books`、`active_book`、`book_title`
+- `GET /api/workspace`：目前作品的章節、成員、設定、故事聖經、聊天室（`chat_rooms`）、AI 記憶庫（`memories`）與 RAG 狀態摘要（`rag`），另回傳 `books`、`active_book`、`book_title`
 - `POST /api/chapter`、`PUT /api/chapter/{id}`、`DELETE /api/chapter/{id}`：章節 CRUD
 - `POST /api/chapter/{id}/status`：更新章節狀態（draft/review/final）；`POST /api/chapter/order`：調整章節順序
 - `GET/PUT /api/bible`：讀寫故事聖經
@@ -63,7 +65,14 @@
 - `POST /api/settings/api/test`：以目前表單或已儲存設定送出最小 Chat Completions 測試，回傳延遲、模型與回覆預覽（不寫入設定；只會沿用同端點已儲存的金鑰）
 - `POST /api/settings/api/models`：以目前表單或已儲存設定查詢 OpenAI 相容端點的 `/models` 模型清單（不寫入設定；只會沿用同端點已儲存的金鑰）
 - `GET /api/engine`、`POST /api/engine/benchmark`：引擎狀態、外部 API 狀態與效能測試
-- `POST /api/generate`：本機或外部 API 生成（含 300 秒逾時、職務權限檢查；受控員工角色扮演提示，口頭禪先遮蔽再注入；正文與修訂輸出攔截員工口頭禪外洩；省略 `role` 時依技能自動對應；有 `chapter_id` 時自動注入三級大綱，`brief` 可留空但需先有章綱，回傳 `meta.outline_injected`／`meta.auto_brief`；故事聖經超過預算時依本章關鍵字聚焦注入，回傳 `meta.lore_keyword_mode`／`meta.lore_focus`／`meta.lore_omitted`）
+- `POST /api/generate`：本機或外部 API 生成（含 300 秒逾時、職務權限檢查；受控員工角色扮演提示，口頭禪先遮蔽再注入；正文與修訂輸出攔截員工口頭禪外洩；省略 `role` 時依技能自動對應；有 `chapter_id` 時自動注入三級大綱，`brief` 可留空但需先有章綱，回傳 `meta.outline_injected`／`meta.auto_brief`；故事聖經超過預算時依本章關鍵字聚焦注入，回傳 `meta.lore_keyword_mode`／`meta.lore_focus`／`meta.lore_omitted`；並依設定自動注入檢索到的 AI 記憶與 Obsidian 片段，回傳 `meta.rag_used`／`meta.memory_used`／`meta.rag_sources`／`meta.memory_sources`）
 - `GET /api/audit`：執行工作室健檢，回傳健康分、分級、營運指標、檢查結果與待辦動作；`GET /api/workspace` 也會附帶同一份 `audit` 報告
-- `POST /api/vault`、`GET /api/vault/notes`、`POST /api/vault/import`、`POST /api/vault/export`：Obsidian 互通
+- `POST /api/vault`、`GET /api/vault/notes`、`POST /api/vault/import`、`POST /api/vault/export`：Obsidian 互通（連接 Vault、瀏覽筆記、匯入章節—自動去除 frontmatter 並整理標題、匯出備份）
+- `GET /api/rag/status`：RAG 狀態摘要（Vault 是否連接、索引筆記／片段／字元數、建立時間、是否過期／截斷、自動注入開關、`rag_top_k`、記憶筆數）
+- `POST /api/rag/reindex`：立即重建 Obsidian Vault 索引（需先設定 Vault，回傳最新狀態）
+- `POST /api/rag/search`：手動檢索（`{query, top_k?, include_memory?, include_obsidian?}`，回傳交錯排序的 `hits`、`obsidian_error` 與狀態；關鍵字上限 1000 字）
+- `POST /api/rag/settings`：儲存檢索設定（`rag_enabled`、`memory_enabled`、`rag_top_k` 1–8），回傳公開設定與狀態
+- `GET /api/memory`、`POST /api/memory`、`DELETE /api/memory/{id}`：目前作品的 AI 記憶庫列表、新增／更新（帶 `id` 即更新，保留 `created` 與未提供的來源）與刪除（`memory.json`，上限 500 筆）
 - `GET /api/skills`、`POST /api/skills`：列出與新增 Skills；`POST /api/skills/install`：一鍵安裝 `skills/**/SKILL.md`
+
+> 測試：`cargo test` 共 87 項，涵蓋 RAG 中文切詞、Vault 解析與搜尋排序、記憶庫 CRUD 與跨作品隔離、檢索預算合併及 `/api/rag/search` 端點。
