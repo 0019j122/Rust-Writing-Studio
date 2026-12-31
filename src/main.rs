@@ -21,6 +21,7 @@ use tokio::{
 
 mod audit;
 mod engine;
+mod export;
 mod provider;
 mod studio;
 
@@ -1585,6 +1586,8 @@ struct Tracker {
     #[serde(default)]
     book_goal: u32,
     #[serde(default)]
+    deadline: String,
+    #[serde(default)]
     foreshadowing: Vec<Foreshadow>,
     #[serde(default)]
     characters: Vec<TrackerCharacter>,
@@ -1647,6 +1650,33 @@ struct CharactersImportRequest {
 struct GoalsRequest {
     daily_goal: u32,
     book_goal: u32,
+    #[serde(default)]
+    deadline: String,
+}
+
+fn validate_deadline(raw: &str) -> Result<String, ApiError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+    let bytes = trimmed.as_bytes();
+    let digits_ok = bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(index, byte)| matches!(index, 4 | 7) || byte.is_ascii_digit());
+    if !digits_ok {
+        return Err(ApiError::bad_request("截止日格式需為 YYYY-MM-DD。"));
+    }
+    let year: u32 = trimmed[0..4].parse().unwrap_or(0);
+    let month: u32 = trimmed[5..7].parse().unwrap_or(0);
+    let day: u32 = trimmed[8..10].parse().unwrap_or(0);
+    if !(1970..=2200).contains(&year) || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return Err(ApiError::bad_request("截止日不是有效日期。"));
+    }
+    Ok(trimmed.to_owned())
 }
 
 #[derive(Deserialize)]
@@ -1879,6 +1909,10 @@ async fn main() {
         .route("/api/books", get(list_books).post(create_book))
         .route("/api/books/select", post(select_book))
         .route("/api/books/import", post(import_book_backup))
+        .route(
+            "/api/export/compile",
+            post(export::compile_export).layer(DefaultBodyLimit::max(32 * 1024 * 1024)),
+        )
         .route("/api/books/{id}/backup", get(backup_book))
         .route("/api/books/{id}", put(rename_book).delete(delete_book))
         .route("/api/workspace", get(workspace))
@@ -4719,9 +4753,15 @@ fn sanitize_imported_tracker(value: &Value) -> Tracker {
                 .collect()
         })
         .unwrap_or_default();
+    let deadline = obj
+        .get("deadline")
+        .and_then(Value::as_str)
+        .and_then(|raw| validate_deadline(raw).ok())
+        .unwrap_or_default();
     Tracker {
         daily_goal,
         book_goal,
+        deadline,
         foreshadowing,
         characters,
         daily,
@@ -4732,6 +4772,7 @@ fn read_tracker_defaults() -> Tracker {
     Tracker {
         daily_goal: 2000,
         book_goal: 100_000,
+        deadline: String::new(),
         foreshadowing: Vec::new(),
         characters: Vec::new(),
         daily: BTreeMap::new(),
@@ -7123,5 +7164,27 @@ mod tests {
             "我的修改"
         );
         let _ = fs::remove_dir_all(&base).await;
+    }
+
+    #[test]
+    fn deadline_validation_accepts_iso_dates_and_rejects_invalid_values() {
+        assert_eq!(validate_deadline("").unwrap(), "");
+        assert_eq!(validate_deadline(" 2027-03-31 ").unwrap(), "2027-03-31");
+        assert!(validate_deadline("2027/03/31").is_err());
+        assert!(validate_deadline("2027-13-01").is_err());
+        assert!(validate_deadline("2027-00-10").is_err());
+        assert!(validate_deadline("2027-02-32").is_err());
+        assert!(validate_deadline("1969-12-31").is_err());
+        assert!(validate_deadline("abcd-ef-gh").is_err());
+    }
+
+    #[test]
+    fn imported_tracker_deadline_is_sanitized() {
+        let valid = sanitize_imported_tracker(&json!({ "deadline": "2027-06-30" }));
+        assert_eq!(valid.deadline, "2027-06-30");
+        let invalid = sanitize_imported_tracker(&json!({ "deadline": "tomorrow" }));
+        assert_eq!(invalid.deadline, "");
+        let missing = sanitize_imported_tracker(&json!({}));
+        assert_eq!(missing.deadline, "");
     }
 }

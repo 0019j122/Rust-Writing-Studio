@@ -1031,6 +1031,7 @@
     .pacing-link:hover { background: var(--plum-soft); border-color: var(--plum); }
     .analytics-card { margin-top: 16px; }
     .analytics-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .analytics-kpis.pace-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .analytics-kpi { padding: 10px 12px; border: 1px solid #ebe4d8; border-radius: 10px; background: #fcfaf5; }
     .analytics-kpi span { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
     .analytics-kpi b { font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -1057,7 +1058,7 @@
     .para-jump-btn { width: 100%; text-align: left; cursor: pointer; font-family: inherit; transition: border-color .15s, background .15s; }
     .para-jump-btn:hover { border-color: var(--plum); background: #fff; }
 
-    @media (max-width: 1080px) { .hub-hero { grid-template-columns: 1fr; } .hub-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } .analytics-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 1080px) { .hub-hero { grid-template-columns: 1fr; } .hub-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } .analytics-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .analytics-kpis.pace-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 900px) { .dual-engine-switch, .dual-engine-panes, .snap-grid, .compile-grid, .chat-shell, .scene-meta-bar, .analytics-split, .style-diag-grid { grid-template-columns: 1fr; } .snap-list { border-right: 0; border-bottom: 1px solid #f0ece4; padding-right: 0; padding-bottom: 10px; max-height: 180px; } }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -1788,6 +1789,35 @@
       const [y, m, d] = key.split("-").map(Number);
       const day = new Date(Date.UTC(y, m - 1, d, 4)).getUTCDay();
       return ["日", "一", "二", "三", "四", "五", "六"][day] || "";
+    }
+    function calcWritingPace(totalWords = 0, tracker = state.tracker || {}) {
+      const dailyGoal = Number(tracker.daily_goal || 2000);
+      const bookGoal = Number(tracker.book_goal || 100000);
+      const dailyMap = tracker.daily || {};
+      const today = twDateKey();
+      const todayCount = Number(dailyMap[today]?.words || 0);
+      const values = Array.from({ length: 7 }, (_, index) => Number(dailyMap[dateKeyOffset(index)]?.words || 0));
+      const avg7 = Math.round(values.reduce((sum, value) => sum + value, 0) / 7);
+      let streak = 0;
+      const startOffset = todayCount >= dailyGoal ? 0 : 1;
+      for (let index = startOffset; index < 3660; index += 1) {
+        if (Number(dailyMap[dateKeyOffset(index)]?.words || 0) >= dailyGoal) streak += 1;
+        else break;
+      }
+      const remaining = Math.max(0, bookGoal - Number(totalWords || 0));
+      const rawDeadline = String(tracker.deadline || "").trim();
+      const deadline = /^\d{4}-\d{2}-\d{2}$/.test(rawDeadline) ? rawDeadline : "";
+      let daysLeft = null;
+      if (deadline) {
+        const [ty, tm, td] = today.split("-").map(Number);
+        const [dy, dm, dd] = deadline.split("-").map(Number);
+        daysLeft = Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(ty, tm - 1, td)) / 86400000);
+      }
+      const requiredDaily = deadline && daysLeft !== null
+        ? Math.ceil(remaining / Math.max(1, daysLeft))
+        : 0;
+      const daysByAvg = avg7 > 0 ? Math.ceil(remaining / avg7) : null;
+      return { dailyGoal, bookGoal, today, todayCount, avg7, streak, remaining, deadline, daysLeft, requiredDaily, daysByAvg };
     }
     function severityLabel(value) {
       return { high: "嚴重", medium: "中等", low: "輕微" }[value] || "中等";
@@ -2707,11 +2737,58 @@
       return { content: html, mime: "text/html;charset=utf-8", ext: "html" };
     }
 
-    function executeCompileDownload() {
+    async function executeCompileDownload() {
       const list = sortedChapters();
       if (!list.length) return toast("目前沒有章節可以編譯匯出。", true);
-      const out = buildCompiledOutput(state.compileFormat, state.compileIncludeBible, state.compileIndent);
-      const slug = (state.activeBookTitle || "manuscript").replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 36);
+      const format = state.compileFormat;
+      const slug = (state.activeBookTitle || "manuscript").replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 36) || "manuscript";
+      if (format === "epub" || format === "docx") {
+        const payload = {
+          format,
+          book_title: state.activeBookTitle || "未命名作品",
+          bible: state.bible || "",
+          include_bible: Boolean(state.compileIncludeBible),
+          indent: Boolean(state.compileIndent),
+          chapters: list.map(ch => {
+            const draft = state.drafts[ch.id] || ch;
+            return {
+              title: draft.title || ch.title || "",
+              content: stripChapterHeading(draft.content || ""),
+            };
+          }),
+        };
+        const res = await fetch("/api/export/compile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          let message = `編譯失敗（HTTP ${res.status}）`;
+          try {
+            const data = await res.json();
+            if (data?.error) message = data.error;
+          } catch (_) {}
+          throw new Error(message);
+        }
+        const blob = await res.blob();
+        let filename = `${slug}-${new Date().toISOString().slice(0, 10)}.${format}`;
+        const disposition = res.headers.get("content-disposition") || "";
+        const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+        if (match) {
+          try { filename = decodeURIComponent(match[1]); } catch (_) {}
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+        recordActivity(`編譯匯出「${filename}」（${list.length} 章）`, "home");
+        toast(`已下載 ${format.toUpperCase()} 出版檔（共 ${list.length} 章）${format === "epub" ? "，可直接上架電子書平台或匯入閱讀器。" : "，可直接用 Word 開啟校對投稿。"} `);
+        closeCompileModal();
+        return;
+      }
+      const out = buildCompiledOutput(format, state.compileIncludeBible, state.compileIndent);
       const blob = new Blob([out.content], { type: out.mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -3595,6 +3672,8 @@
       const sampleParas = firstCh ? stripChapterHeading(firstCh.content).split(/\r?\n+/).map(p => p.trim()).filter(Boolean).slice(0, 2) : [];
       const fmtCards = [
         ["html", "精裝書稿 HTML", "含書名扉頁、目錄、A5 分頁，開啟後按 Ctrl+P 可直接存成出版級 PDF。"],
+        ["epub", "EPUB 電子書", "標準 EPUB 3 電子書：含封面扉頁、目錄導覽與章節分頁，可直接上架電子書平台。"],
+        ["docx", "Word DOCX 投稿稿", "標準 Office 文件：A4 版面、章標題分頁與首行縮排，適合作家投稿與編輯校對。"],
         ["md", "Markdown 合稿", "保留標題結構與分隔線，適合 Git 版控、Obsidian 或再次編輯。"],
         ["txt", "純文字投稿稿", "乾淨純文字格式，支援全形首行縮排，適合網站連載或出版社投稿。"],
       ];
@@ -3731,6 +3810,7 @@
       const bibleWords = countWords(bibleText);
       const bibleReady = bibleText.length > 30 && !bibleText.includes("作品聖經（模板）");
       const eng = engineReadySummary();
+      const pace = calcWritingPace(words, state.tracker || {});
       const pct = n => total ? `${Math.round((n / total) * 100)}%` : "0%";
       const audit = state.audit;
       const auditSummary = audit?.summary || {};
@@ -3832,7 +3912,7 @@
         : `<div class="alert-bar ok"><span><strong>全線就緒：</strong>AI 引擎與故事聖經都已備妥，可以穩定進行分段創作與陪審團審稿。</span><button class="button secondary xs" data-page="sop">開啟看板 →</button></div>`) +
       `<div class="grid stats">
         <div class="card stat"><div class="stat-top"><span>作品章節</span><span class="stat-symbol">${icon("book")}</span></div><div class="stat-number">${total}</div><div class="stat-note">定稿 ${finals} · 待檢討 ${reviews} · 草稿 ${drafts}</div></div>
-        <div class="card stat"><div class="stat-top"><span>累計字數</span><span class="stat-symbol">${icon("pen")}</span></div><div class="stat-number">${words.toLocaleString()}</div><div class="stat-note">今日 ${signed(todayWords())} 字（目標 ${fmtGoal(state.tracker.daily_goal)}）· ${Math.round((words / Math.max(1, state.tracker.book_goal)) * 100)}%</div></div>
+        <div class="card stat"><div class="stat-top"><span>累計字數</span><span class="stat-symbol">${icon("pen")}</span></div><div class="stat-number">${words.toLocaleString()}</div><div class="stat-note">今日 ${signed(todayWords())} 字（目標 ${fmtGoal(state.tracker.daily_goal)}）· 連續達標 ${pace.streak} 天${pace.daysLeft !== null ? (pace.daysLeft < 0 ? ` · 截止已逾期 ${Math.abs(pace.daysLeft)} 天` : ` · 距截止 ${pace.daysLeft} 天`) : ""} · ${Math.round((words / Math.max(1, state.tracker.book_goal)) * 100)}%</div></div>
         <div class="card stat"><div class="stat-top"><span>故事聖經</span><span class="stat-symbol">${icon("target")}</span></div><div class="stat-number" style="font-size:21px">${bibleReady ? `${bibleWords.toLocaleString()} 字` : "未建立"}</div><div class="stat-note">${state.lorePending.length ? `${state.lorePending.length} 筆設定提案待審` : bibleReady ? "生成與審稿自動聚焦注入" : "先補世界觀與角色"}</div></div>
         <div class="card stat"><div class="stat-top"><span>AI 引擎狀態</span><span class="stat-symbol">${icon("cpu")}</span></div><div class="stat-number" style="font-size:20px">${esc(eng.title)}</div><div class="stat-note">${esc(eng.detail)}</div></div>
       </div>` +
@@ -4522,6 +4602,7 @@
       const today = todayWords();
       const bookPct = Math.min(100, Math.max(0, Math.round((words / Math.max(1, bookGoal)) * 100)));
       const todayPct = Math.min(100, Math.max(0, Math.round((today / Math.max(1, dailyGoal)) * 100)));
+      const pace = calcWritingPace(words, tracker);
       const summary = state.reviewSummary || {};
       const foreshadowing = tracker.foreshadowing || [];
       const openFs = foreshadowing.filter(item => (item.status || "open") === "open");
@@ -4685,6 +4766,21 @@
         <div class="card stat"><div class="stat-top"><span>初審退修率</span><span class="stat-symbol">${icon("review")}</span></div><div class="stat-number" style="font-size:22px;color:${(summary.rejection_rate || 0) > 50 ? "var(--danger)" : "var(--ink)"}">${summary.total ? `${summary.rejection_rate || 0}%` : "—"}</div><div class="stat-note">${summary.total ? `退修 ${summary.revise} / 通過 ${summary.pass}（共 ${summary.total} 次初審）· 平均 ${summary.avg_score || 0} 分` : "尚無初審紀錄；到讀稿室產生第一張退修單"}</div></div>
         <div class="card stat"><div class="stat-top"><span>伏筆與角色</span><span class="stat-symbol">${icon("flag")}</span></div><div class="stat-number" style="font-size:22px">${openFs.length} <span style="font-size:12px;color:var(--muted);font-weight:500">條未回收</span></div><div class="stat-note">已回收 ${paidFs.length} · 棄置 ${droppedFs.length} · 追蹤角色 ${characters.length} 位</div></div>
       </div>
+      <article class="card" style="margin-bottom:16px">
+        <div class="card-head">
+          <div><div class="card-title">寫作節奏與截止倒數</div><div class="card-sub">對標 Dabble / Atticus：以每日目標自動計算連續達標、近 7 日平均與截止日前每日所需字數。</div></div>
+          <span class="eyebrow">PACE · ${pace.avg7.toLocaleString()} 字/日</span>
+        </div>
+        <div class="card-body">
+          <div class="analytics-kpis pace-kpis">
+            <div class="analytics-kpi"><span>連續達標</span><b>${pace.streak}</b><small>天</small></div>
+            <div class="analytics-kpi"><span>近 7 日平均</span><b>${pace.avg7.toLocaleString()}</b><small>字 / 日</small></div>
+            <div class="analytics-kpi"><span>${pace.daysLeft !== null && pace.daysLeft < 0 ? "截止已逾期" : "截止日剩餘"}</span><b>${pace.daysLeft === null ? "—" : Math.abs(pace.daysLeft)}</b><small>${pace.daysLeft === null ? "未設定截止日" : "天"}</small></div>
+            <div class="analytics-kpi"><span>每日需寫</span><b>${pace.deadline ? fmtGoal(pace.requiredDaily) : "—"}</b><small>${pace.deadline ? "字 / 日" : "設定截止日後計算"}</small></div>
+          </div>
+          <div class="integration-note" style="margin-top:0">${pace.deadline ? `截止日 <b>${esc(pace.deadline)}</b>：全書目標尚差 <b>${fmtGoal(pace.remaining)}</b> 字，${pace.daysLeft < 0 ? "截止日已過，請重新設定或追趕進度" : `依目前目標每日需寫 <b>${fmtGoal(pace.requiredDaily)}</b> 字`}${pace.daysByAvg !== null ? `；以近 7 日平均推估約需 <b>${fmtGoal(pace.daysByAvg)}</b> 天完成` : "；目前尚無近 7 日產出可推估完成天數"}。` : `尚未設定截止日。到下方「目標設定」填入截止日，系統會自動計算每日所需字數與倒數。目前連續達標 <b>${pace.streak}</b> 天、近 7 日平均 <b>${pace.avg7.toLocaleString()}</b> 字／日。`}</div>
+        </div>
+      </article>
       <div class="grid dashboard-grid" style="margin-bottom:16px">
         <article class="card">
           <div class="card-head"><div><div class="card-title">近 7 日寫作產出</div><div class="card-sub">真實統計：每次建立或儲存章節的淨字數變化（UTC+8 日期）</div></div><span class="eyebrow">DAILY GOAL ${fmtGoal(dailyGoal)}</span></div>
@@ -4700,9 +4796,11 @@
             <div class="form-grid">
               <label class="field">每日字數目標<input id="goal-daily" class="text-input" type="number" min="300" max="20000" step="100" value="${dailyGoal}"></label>
               <label class="field">全書字數目標<input id="goal-book" class="text-input" type="number" min="1000" max="10000000" step="1000" value="${bookGoal}"></label>
+              <label class="field">截止日（選填）<input id="goal-deadline" class="text-input" type="date" value="${esc(pace.deadline)}"></label>
             </div>
             <div class="chip-row" style="margin-top:10px"><span class="hint">日目標快選：</span><button type="button" class="chip" data-goal-preset="1500">1,500</button><button type="button" class="chip" data-goal-preset="2000">2,000</button><button type="button" class="chip" data-goal-preset="2500">2,500</button></div>
-            <div class="gen-actions"><span class="hint">儲存後會立即反映在上方 KPI 與 7 日圖表。</span><button class="button small" data-action="save-goals">儲存目標</button></div>
+            <div class="chip-row" style="margin-top:8px"><span class="hint">截止日快選：</span><button type="button" class="chip" data-deadline-days="30">30 天後</button><button type="button" class="chip" data-deadline-days="60">60 天後</button><button type="button" class="chip" data-deadline-days="90">90 天後</button></div>
+            <div class="gen-actions"><span class="hint">儲存後會立即反映在上方 KPI、節奏卡片與 7 日圖表。</span><button class="button small" data-action="save-goals">儲存目標</button></div>
             <div class="integration-note" style="margin-top:12px">目前每日產出 <b>${signed(today)}</b> 字，目標 <b>${fmtGoal(dailyGoal)}</b> 字，達成率 <b>${todayPct}%</b>。</div>
           </div>
         </article>
@@ -6136,6 +6234,13 @@
         const input = document.getElementById("goal-daily");
         if (input) { input.value = el.dataset.goalPreset; input.focus(); }
       }));
+      document.querySelectorAll("[data-deadline-days]").forEach(el => el.addEventListener("click", () => {
+        const input = document.getElementById("goal-deadline");
+        if (input) {
+          input.value = twDateKey(new Date(Date.now() + Number(el.dataset.deadlineDays) * 86400000));
+          input.focus();
+        }
+      }));
       document.querySelectorAll("[data-review-check]").forEach(el => el.addEventListener("change", () => {
         const cid = state.reviewChapterId || state.selected;
         if (!cid) return;
@@ -6829,7 +6934,7 @@
         if (action === "font-reset") return applyEditorFontSize(16, true);
         if (action === "open-compile") return openCompileModal();
         if (action === "close-compile") return closeCompileModal();
-        if (action === "confirm-compile") return executeCompileDownload();
+        if (action === "confirm-compile") return await executeCompileDownload();
 
         if (action === "switch-engine-external") return await switchAiEngine(button, "external");
         if (action === "switch-engine-local") return await switchAiEngine(button, "local");
@@ -7559,13 +7664,15 @@
     async function saveGoals(button) {
       const daily = Number(document.getElementById("goal-daily")?.value);
       const book = Number(document.getElementById("goal-book")?.value);
+      const deadline = (document.getElementById("goal-deadline")?.value || "").trim();
       if (!Number.isFinite(daily) || !Number.isFinite(book) || daily <= 0 || book <= 0) return toast("請輸入有效的目標字數。", true);
+      if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return toast("截止日格式需為 YYYY-MM-DD。", true);
       button.disabled = true;
       try {
-        const result = await api("/api/tracker/goals", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ daily_goal: Math.round(daily), book_goal: Math.round(book) }) });
-        state.tracker = { ...state.tracker, ...(result.tracker || {}), daily_goal: result.daily_goal, book_goal: result.book_goal };
+        const result = await api("/api/tracker/goals", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ daily_goal: Math.round(daily), book_goal: Math.round(book), deadline }) });
+        state.tracker = { ...state.tracker, ...(result.tracker || {}), daily_goal: result.daily_goal, book_goal: result.book_goal, deadline: result.deadline ?? deadline };
         render();
-        toast(`目標已更新：每日 ${fmtGoal(result.daily_goal)} 字、全書 ${fmtGoal(result.book_goal)} 字。`);
+        toast(`目標已更新：每日 ${fmtGoal(result.daily_goal)} 字、全書 ${fmtGoal(result.book_goal)} 字${result.deadline ? `、截止日 ${result.deadline}` : ""}。`);
       } finally {
         if (button.isConnected) button.disabled = false;
       }

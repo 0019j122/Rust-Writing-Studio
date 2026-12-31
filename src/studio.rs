@@ -2674,11 +2674,13 @@ pub(crate) async fn save_tracker_goals(
     let mut tracker = read_tracker(&state.book_root()).await;
     tracker.daily_goal = request.daily_goal.clamp(300, 20_000);
     tracker.book_goal = request.book_goal.clamp(1_000, 10_000_000);
+    tracker.deadline = validate_deadline(&request.deadline)?;
     persist_tracker(&state.book_root(), &tracker).await?;
     Ok(Json(json!({
         "ok": true,
         "daily_goal": tracker.daily_goal,
         "book_goal": tracker.book_goal,
+        "deadline": tracker.deadline,
         "tracker": tracker,
     })))
 }
